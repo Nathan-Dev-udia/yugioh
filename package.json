@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "sync:cards": "node scripts/sync-cards.mjs",
+    "test:duel": "node --experimental-strip-types scripts/test-duel.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

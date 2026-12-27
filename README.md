@@ -1,38 +1,41 @@
 # Projeto Yugi *(título provisório)*
 
-Um jogo de cartas estilo **Yu-Gi-Oh!** combinado com uma progressão de **RPG estilo Pokémon** (mapa, duelistas/NPCs, abertura de pacotes, deckbuilder e save), construído sobre a mesma disciplina de arquitetura do `projeto-mago`: **Vite + TypeScript estrito**, **engine separada de dados**, **páginas isoladas por fatia** e **verificação automatizada**.
+Um jogo de cartas estilo **Yu-Gi-Oh!** combinado com uma progressão de **RPG estilo Pokémon** (mapa 3D estilo brinquedo, duelistas/NPCs, abertura de pacotes, deckbuilder e save), **100% em PT-BR**, construído sobre a disciplina de arquitetura do `projeto-mago`: **Vite + TypeScript estrito**, **engine separada de dados**, **páginas isoladas por fatia** e **verificação automatizada**.
 
-📌 **Proposta, pilares e decisões de arquitetura (Caminho A vs Caminho B):** [docs/VISAO_E_DIRECAO.md](docs/VISAO_E_DIRECAO.md)
+📌 **Proposta, pilares e decisões fechadas:** [docs/VISAO_E_DIRECAO.md](docs/VISAO_E_DIRECAO.md)
 
-🃏 **Como obter cartas, descrições (PT-BR/EN), imagens e efeitos:** [docs/CARTAS_E_DADOS.md](docs/CARTAS_E_DADOS.md)
+🃏 **Como obter cartas 100% PT-BR, imagens e efeitos data-driven:** [docs/CARTAS_E_DADOS.md](docs/CARTAS_E_DADOS.md)
 
-📊 **Situação atual, próximos passos e decisões abertas:** [docs/ANDAMENTO.md](docs/ANDAMENTO.md)
+📊 **Situação atual e próximos passos:** [docs/ANDAMENTO.md](docs/ANDAMENTO.md)
 
 🤖 **Regras para agentes de IA (Antigravity etc.):** [AGENTS.md](AGENTS.md)
 
-> **Momento atual (Fase 0):** base do repositório, documentação, contrato `CardDef` e esqueleto da bancada `/duelo.html` prontos e compilando. As decisões de motor de duelo e visual do mapa seguem abertas para o Nathan.
+> **Momento atual (Fase 1):** motor próprio em TypeScript (**Caminho B**), catálogo offline de **136 cartas 100% PT-BR** com artes em cache local, IA heurística genérica, 4 decks temáticos e bancada `/duelo.html` jogável do início ao fim.
 
 ---
 
 ## Como rodar
 
-Funciona igual no **Windows** e no **Linux**. Precisa de **Node.js** (20+) e **git**.
+Funciona igual no **Windows** e no **Linux**. Precisa de **Node.js** (22+) e **git**.
 
 ```bash
 npm install
+npm run sync:cards   # baixa catálogo 100% PT-BR e cache local de imagens
 npm run dev
 ```
 
 Endereços locais (porta padrão `5173`):
 
 - `http://localhost:5173/`: **Hub de desenvolvimento** (links para as bancadas e resumo das fases)
-- `http://localhost:5173/duelo.html`: **Bancada de duelo** (esqueleto feio e isolado — zonas, status, prompts do motor, log de eventos e inspetor de carta via `CardDef`)
+- `http://localhost:5173/duelo.html`: **Bancada de duelo** (jogável: Jogador vs Bot, Assistir Bot vs Bot, Bot de Teste)
+- `http://localhost:5173/duelo.html?bot=auto`: **Teste automático na UI** (roda bateria de partidas e mostra o resumo na tela e no console)
 
-Verificação de tipos e build de produção:
+Verificações:
 
 ```bash
-npm run typecheck
-npm run build
+npm run typecheck    # tsc --noEmit (obrigatório)
+npm run test:duel    # 25 partidas completas Bot vs Bot com checagem de invariantes
+npm run build        # tsc --noEmit + vite build
 ```
 
 ---
@@ -41,30 +44,30 @@ npm run build
 
 A regra central deste projeto é **validar o combate antes de construir o RPG**.
 
-### Fase 0 — Base, documentação e decisões *(atual)*
+### Fase 0 — Base, documentação e decisões *(concluída)*
 - [x] Configuração Vite + TypeScript estrito multipágina
 - [x] `AGENTS.md`, `docs/VISAO_E_DIRECAO.md`, `docs/CARTAS_E_DADOS.md` e `docs/ANDAMENTO.md`
 - [x] Contrato canônico de cartas (`src/cards/types.ts`)
-- [x] Esqueleto inicial da bancada `/duelo.html`
-- [ ] Decidir **Caminho A (`ocgcore` + `WindBot`)** vs **Caminho B (motor próprio em TypeScript)**
-- [ ] Decidir idioma do catálogo (**PT-BR com fallback EN** vs **só EN**)
-- [ ] Decidir visual futuro do mapa RPG (**3D estilo brinquedo com Three.js** vs **2D**)
+- [x] Decisões fechadas: **Caminho B (TS próprio)**, **100% PT-BR**, **3D estilo brinquedo (Three.js) na Fase 3**
 
-### Fase 1 — Teste de fogo: duelo feio de ponta a ponta
-- [ ] Conectar o motor escolhido à bancada `/duelo.html`
-- [ ] Tratar todos os prompts necessários sem congelar a partida
-- [ ] Jogar uma partida inteira (jogador vs bot) do primeiro turno até a tela de vitória/derrota
-- [ ] Criar modo de bot/teste automático para detectar travamentos e regressões
+### Fase 1 — Duelo jogável de ponta a ponta *(atual)*
+- [x] Pipeline offline `npm run sync:cards` em lotes (**136 cartas clássicas 100% PT-BR** + imagens locais em `public/cards/`)
+- [x] Tradutores PT-BR de rótulos (`src/cards/labelsPt.ts`)
+- [x] Motor puro em TypeScript (`src/duel/engine.ts`) com regras clássicas, Campo, Banidas, equipamentos, flips, triggers, ignição, Invocação-Especial, Jinzo, perfurante, indestrutíveis e janelas de resposta
+- [x] IA heurística genérica (`src/duel/ai.ts`) que pilota qualquer deck
+- [x] Quatro decks temáticos de 30 cartas (`Mago`, `Dragão`, `Guerreiros` e `Controle` em `src/duel/decks.ts`)
+- [x] Bancada `/duelo.html` jogável com prompts claros, Zona de Campo, Banidas, inspetor com imagem e log em PT-BR
+- [x] Teste automatizado de 40 partidas Bot vs Bot (`npm run test:duel`) e `?bot=auto` na UI
 
-### Fase 2 — Catálogo de cartas, Deckbuilder e pacotes
-- [ ] Script offline `scripts/sync-cards` (YGOPRODeck API + fallback + cache local de imagens)
-- [ ] Integração com `cards.cdb` / `CardScripts` (caso Caminho A) ou biblioteca de efeitos data-driven em TS (caso Caminho B)
-- [ ] Página isolada de Deckbuilder e abertura de pacotes
+### Fase 2 — Expansão do pool, Deckbuilder e pacotes
+- [ ] Expandir catálogo 100% PT-BR para ~150–250 cartas e mais handlers de efeitos em `src/duel/`
+- [ ] Página isolada `/deck.html` (montagem/validação de deck e abertura de pacotes)
+- [ ] Mais decks de NPCs (Rota 1, intermediários, chefes)
 
-### Fase 3 — Mapa RPG estilo Pokémon e Save
-- [ ] Mapa inicial com NPCs e progressão de decks/recompensas
-- [ ] Save persistente (coleção, decks, pacotes abertos, progresso no mapa)
-- [ ] Polimento visual, áudio e conferência automática por screenshot
+### Fase 3 — Mapa RPG 3D estilo Pokémon e Save
+- [ ] Instalar `three` e criar mapa 3D estilo brinquedo / câmera alta (padrão `projeto-mago`)
+- [ ] NPCs, progressão, recompensas e save persistente
+- [ ] Polimento visual da arena de duelo, áudio e conferência automática por screenshot
 
 ---
 
@@ -72,22 +75,36 @@ A regra central deste projeto é **validar o combate antes de construir o RPG**.
 
 ```text
 yugi/
-├── AGENTS.md                  # Regras do workspace para agentes de IA
-├── README.md                  # Este arquivo
-├── index.html                 # Hub de desenvolvimento (/)
-├── duelo.html                 # Bancada isolada de duelo (/duelo.html)
-├── vite.config.ts             # Configuração multipágina do Vite
-├── tsconfig.json              # TypeScript estrito
+├── AGENTS.md                   # Regras do workspace para agentes de IA
+├── README.md                   # Este arquivo
+├── index.html                  # Hub de desenvolvimento (/)
+├── duelo.html                  # Bancada jogável de duelo (/duelo.html)
+├── vite.config.ts              # Configuração multipágina do Vite
+├── tsconfig.json               # TypeScript estrito
 ├── package.json
+├── data/
+│   └── pool-fase1.json         # Pool inicial de 34 cartas e mapeamento de effectId
+├── scripts/
+│   ├── sync-cards.mjs          # Sincronizador offline YGOPRODeck PT-BR + imagens
+│   └── test-duel.ts            # Bateria de 25 partidas Bot vs Bot
+├── public/
+│   ├── data/cards-fase1.json   # Catálogo gerado 100% PT-BR
+│   └── cards/                  # Cache local de miniaturas (.jpg, ignorado no git)
 ├── docs/
-│   ├── VISAO_E_DIRECAO.md     # Arquitetura, pilares e Caminho A vs B
-│   ├── CARTAS_E_DADOS.md      # Estratégia de cartas, PT-BR/EN, imagens e efeitos
-│   └── ANDAMENTO.md           # Estado atual e decisões abertas
+│   ├── VISAO_E_DIRECAO.md      # Arquitetura, pilares e decisões fechadas
+│   ├── CARTAS_E_DADOS.md       # Estratégia de cartas 100% PT-BR, imagens e efeitos
+│   └── ANDAMENTO.md            # Estado atual e próximas etapas
 └── src/
-    ├── main.ts                # Entrada do hub
-    ├── duelMain.ts            # Entrada da bancada de duelo
+    ├── main.ts                 # Entrada do hub
+    ├── duelMain.ts             # Entrada da bancada de duelo
     ├── cards/
-    │   └── types.ts           # Contrato canônico CardDef e CardCatalog
+    │   ├── types.ts            # Contrato canônico CardDef e CardCatalog
+    │   └── labelsPt.ts         # Rótulos PT-BR (atributos, raças, fases, posições)
+    ├── duel/
+    │   ├── types.ts            # Tipos de estado, ações e prompts do duelo
+    │   ├── decks.ts            # Decks de teste (Mago e Dragão)
+    │   ├── engine.ts           # Motor puro de regras em TypeScript
+    │   └── ai.ts               # IA heurística genérica
     └── styles/
-        └── base.css           # Estilos base compartilhados
+        └── base.css            # Estilos base compartilhados
 ```

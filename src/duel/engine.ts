@@ -1,0 +1,3179 @@
+/**
+ * Motor de duelo puro em TypeScript (Caminho B) — sem dependência de DOM.
+ * Compatível com `node --experimental-strip-types`.
+ *
+ * Regras clássicas enxutas cobrindo o pool expandido de 136 cartas 100% PT-BR:
+ * - 8000 LP, 5 zonas de Monstro, 5 zonas de Magia/Armadilha, Zona de Campo e Banidas
+ * - Turno 1 sem compra extra e sem Fase de Batalha
+ * - Tributos (0/1/2), Invocação-Virar, Invocação-Especial da mão (Dragão Cibernético)
+ * - Efeitos de Ignição (Breaker, Força Exilada, Soldado Canhão)
+ * - Magias de Campo, Contínuas (Espadas da Luz Reveladora, Estandarte da Coragem),
+ *   Equipamentos (incl. Pendente Negro, Juntos Resistiremos, Poder de Mago, Queda do Meteoro Angelical, Enterro Precoce),
+ *   Rápidas (Tufão, Livro da Lua, Impulso Precipitado, Encolher, Controlador de Inimigos)
+ * - Armadilhas e Respostas (incl. Jinzo negando armadilhas, Buraco Armadilha Sem Fundo,
+ *   Tributo Torrencial, Anel da Destruição, Aparelho de Evacuação Obrigatória, Tornado de Pó,
+ *   Negativação de Ataque, Chamado dos Assombrados, Jarra da Ganância, Reforços, Muralhas do Castelo, Apenas Sobremesas)
+ * - Batalha completa: perfurante, ataque direto, indestrutíveis (Marshmallon, Ceifeiro),
+ *   Barreira Ilusória, D.D. Lady Guerreira, Newdoria, recrutadores elementais, Sangan e Bruxa da Floresta Negra
+ */
+
+import type { CardDef } from '../cards/types.ts';
+import type {
+  AvailableActions,
+  CardInstance,
+  CardLookup,
+  DuelAction,
+  DuelEventLog,
+  DuelPrompt,
+  DuelPromptKind,
+  DuelState,
+  MonsterSlot,
+  PlayerId,
+  PlayerState,
+  PromptOption,
+  SpellTrapSlot,
+} from './types.ts';
+
+interface PendingTrigger {
+  type:
+    | 'FLIP'
+    | 'GY_SEARCH_ATK1500'
+    | 'GY_SEARCH_DEF1500'
+    | 'GY_BATTLE_DESTROY'
+    | 'GY_BATTLE_RECRUIT'
+    | 'DD_WARRIOR_LADY'
+    | 'ON_SUMMON_CAPTAIN'
+    | 'ON_TRIBUTE_ZABORG'
+    | 'ON_TRIBUTE_MOBIUS';
+  owner: PlayerId;
+  cardId: number;
+  cardUid: string;
+  attr?: string;
+  maxAtk?: number;
+  oppUid?: string;
+}
+
+interface PendingBattle {
+  attackerOwner: PlayerId;
+  attackerUid: string;
+  attackerSlot: number;
+  defenderOwner: PlayerId | null;
+  defenderUid: string | null;
+  defenderSlot: number | null;
+}
+
+function createMulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function emptyPromptHistory(): Record<DuelPromptKind, number> {
+  return {
+    SELECT_TRIBUTES: 0,
+    SELECT_MONSTER_TARGET: 0,
+    SELECT_ST_TARGET: 0,
+    SELECT_HAND_DISCARD: 0,
+    SELECT_GY_CARD: 0,
+    SELECT_SUMMON_POSITION: 0,
+    SELECT_DECK_CARD: 0,
+    SELECT_ATTACK_TARGET: 0,
+    RESPONSE_WINDOW: 0,
+  };
+}
+
+function createEmptyMonsterSlot(
+  card: CardInstance,
+  position: 'ATK' | 'DEF' | 'SET',
+  turn: number,
+  counters = 0,
+): MonsterSlot {
+  return {
+    card,
+    position,
+    summonedTurn: turn,
+    hasAttacked: false,
+    changedPositionTurn: turn,
+    equippedUids: [],
+    counters,
+    tempAtkMod: 0,
+    tempDefMod: 0,
+    halveOriginalAtkUntilEnd: false,
+    cannotChangePosUntilTurn: 0,
+    effectUsedTurn: 0,
+  };
+}
+
+export function getOpponent(player: PlayerId): PlayerId {
+  return player === 'player' ? 'opponent' : 'player';
+}
+
+export function isMonsterCard(def: CardDef): boolean {
+  return def.frameType !== 'spell' && def.frameType !== 'trap';
+}
+
+export function isSpellCard(def: CardDef): boolean {
+  return def.frameType === 'spell';
+}
+
+export function isTrapCard(def: CardDef): boolean {
+  return def.frameType === 'trap';
+}
+
+export function isQuickPlaySpell(def: CardDef): boolean {
+  return def.frameType === 'spell' && def.race === 'Quick-Play';
+}
+
+export function isEquipSpell(def: CardDef): boolean {
+  return def.frameType === 'spell' && def.race === 'Equip';
+}
+
+export function isFieldSpell(def: CardDef): boolean {
+  return def.frameType === 'spell' && def.race === 'Field';
+}
+
+export function isContinuousSpell(def: CardDef): boolean {
+  return def.frameType === 'spell' && def.race === 'Continuous';
+}
+
+export function getRequiredTributes(def: CardDef): number {
+  const level = def.level ?? 0;
+  if (level >= 7) return 2;
+  if (level >= 5) return 1;
+  return 0;
+}
+
+function csvHas(csv: number | string | undefined, value: string | undefined): boolean {
+  if (!csv || !value) return false;
+  return String(csv)
+    .split(',')
+    .map((s) => s.trim())
+    .includes(value);
+}
+
+export class DuelEngine implements CardLookup {
+  private readonly catalog: Record<number, CardDef>;
+  private readonly rng: () => number;
+  private uidCounter = 1;
+  private promptCounter = 1;
+  private pendingTriggers: PendingTrigger[] = [];
+  private pendingBattle: PendingBattle | null = null;
+  public readonly state: DuelState;
+
+  constructor(options: {
+    catalog: Record<number, CardDef>;
+    playerDeck: number[];
+    opponentDeck: number[];
+    playerName?: string;
+    opponentName?: string;
+    seed?: number;
+    firstPlayer?: PlayerId;
+  }) {
+    this.catalog = options.catalog;
+    const seed = options.seed ?? Date.now() >>> 0;
+    this.rng = createMulberry32(seed);
+
+    const player = this.createPlayerState('player', options.playerName ?? 'Jogador', options.playerDeck);
+    const opponent = this.createPlayerState('opponent', options.opponentName ?? 'Oponente (IA)', options.opponentDeck);
+
+    const firstPlayer: PlayerId = options.firstPlayer ?? 'player';
+
+    this.state = {
+      seed,
+      turn: 1,
+      activePlayer: firstPlayer,
+      phase: 'MAIN1',
+      players: { player, opponent },
+      pendingPrompt: null,
+      winner: null,
+      winReason: null,
+      log: [],
+      promptHistory: emptyPromptHistory(),
+    };
+
+    this.shuffle(player.deck);
+    this.shuffle(opponent.deck);
+
+    for (let i = 0; i < 5; i++) {
+      this.drawCard('player', true);
+      this.drawCard('opponent', true);
+    }
+
+    this.addLog(
+      `Duelo iniciado (seed ${seed}). ${this.state.players[firstPlayer].name} começa — Turno 1 (sem compra extra e sem Fase de Batalha).`,
+      'info',
+    );
+  }
+
+  public getCard(cardId: number): CardDef {
+    const def = this.catalog[cardId];
+    if (!def) {
+      throw new Error(`Carta não encontrada no catálogo: ${cardId}`);
+    }
+    return def;
+  }
+
+  public isTrapNegated(): boolean {
+    for (const owner of ['player', 'opponent'] as const) {
+      for (const m of this.state.players[owner].monsters) {
+        if (m && m.position !== 'SET' && this.getCard(m.card.cardId).effectId === 'negate_all_traps') {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  public hasSwordsBlocking(attackerOwner: PlayerId): boolean {
+    const opp = getOpponent(attackerOwner);
+    return this.state.players[opp].spellsTraps.some(
+      (st) => st !== null && st.faceUp && this.getCard(st.card.cardId).effectId === 'swords_of_revealing_light',
+    );
+  }
+
+  public getEffectiveAtk(slot: MonsterSlot): number {
+    const def = this.getCard(slot.card.cardId);
+    const controller = this.getMonsterController(slot.card.uid);
+    let val = slot.halveOriginalAtkUntilEnd ? Math.floor((def.atk ?? 0) / 2) : (def.atk ?? 0);
+
+    // Modificadores temporários
+    val += slot.tempAtkMod;
+
+    // Passivas do próprio monstro (somente se virado para cima)
+    if (slot.position !== 'SET') {
+      if (def.effectId === 'breaker_magical_warrior') {
+        val += slot.counters * 300;
+      } else if (def.effectId === 'buster_blader' && controller) {
+        const opp = getOpponent(controller);
+        const fieldDragons = this.state.players[opp].monsters.filter(
+          (m) => m !== null && m.position !== 'SET' && this.getCard(m.card.cardId).race === 'Dragon',
+        ).length;
+        const gyDragons = this.state.players[opp].graveyard.filter(
+          (c) => this.getCard(c.cardId).race === 'Dragon',
+        ).length;
+        val += (fieldDragons + gyDragons) * 500;
+      } else if (def.effectId === 'dark_magician_girl') {
+        let count = 0;
+        for (const p of ['player', 'opponent'] as const) {
+          count += this.state.players[p].graveyard.filter((c) => c.cardId === 46986415).length;
+        }
+        val += count * 300;
+      }
+
+      // Estandarte da Coragem (durante a Fase de Batalha do controlador)
+      if (controller && this.state.activePlayer === controller && this.state.phase === 'BATTLE') {
+        const banners = this.state.players[controller].spellsTraps.filter(
+          (st) => st !== null && st.faceUp && this.getCard(st.card.cardId).effectId === 'banner_of_courage',
+        ).length;
+        val += banners * 200;
+      }
+
+      // Magias de Campo ativas em ambos os lados
+      for (const owner of ['player', 'opponent'] as const) {
+        const field = this.state.players[owner].fieldSpell;
+        if (field && field.faceUp) {
+          const fDef = this.getCard(field.card.cardId);
+          if (fDef.effectId === 'field_stat_mod') {
+            val += this.computeFieldMod(fDef, def, 'atk');
+          }
+        }
+      }
+    }
+
+    // Equipamentos
+    for (const eqUid of slot.equippedUids) {
+      const found = this.findSpellTrapByUid(eqUid);
+      if (found) {
+        const eqDef = this.getCard(found.slot.card.cardId);
+        val += this.computeEquipBonus(eqDef, found.owner, 'atk');
+      }
+    }
+
+    return Math.max(0, val);
+  }
+
+  public getEffectiveDef(slot: MonsterSlot): number {
+    const def = this.getCard(slot.card.cardId);
+    let val = def.def ?? 0;
+
+    val += slot.tempDefMod;
+
+    if (slot.position !== 'SET') {
+      for (const owner of ['player', 'opponent'] as const) {
+        const field = this.state.players[owner].fieldSpell;
+        if (field && field.faceUp) {
+          const fDef = this.getCard(field.card.cardId);
+          if (fDef.effectId === 'field_stat_mod') {
+            val += this.computeFieldMod(fDef, def, 'def');
+          }
+        }
+      }
+    }
+
+    for (const eqUid of slot.equippedUids) {
+      const found = this.findSpellTrapByUid(eqUid);
+      if (found) {
+        const eqDef = this.getCard(found.slot.card.cardId);
+        val += this.computeEquipBonus(eqDef, found.owner, 'def');
+      }
+    }
+
+    return Math.max(0, val);
+  }
+
+  private computeFieldMod(fieldDef: CardDef, monsterDef: CardDef, stat: 'atk' | 'def'): number {
+    const params = fieldDef.effectParams ?? {};
+    let delta = 0;
+    const boostKey = stat === 'atk' ? 'atkBoost' : 'defBoost';
+    const nerfKey = stat === 'atk' ? 'atkNerf' : 'defNerf';
+
+    if (csvHas(params.boostRaces, monsterDef.race) || csvHas(params.boostAttr, monsterDef.attribute)) {
+      delta += Number(params[boostKey] ?? 0);
+    }
+    if (csvHas(params.nerfRaces, monsterDef.race) || csvHas(params.nerfAttr, monsterDef.attribute)) {
+      delta -= Number(params[nerfKey] ?? 0);
+    }
+    return delta;
+  }
+
+  private computeEquipBonus(eqDef: CardDef, equipController: PlayerId, stat: 'atk' | 'def'): number {
+    const params = eqDef.effectParams ?? {};
+    switch (eqDef.effectId) {
+      case 'equip_atk_boost':
+      case 'equip_black_pendant':
+        return stat === 'atk' ? Number(params.atk ?? 0) : 0;
+      case 'equip_stat_boost':
+        return Number(stat === 'atk' ? (params.atk ?? 0) : (params.def ?? 0));
+      case 'equip_united_we_stand': {
+        const faceUpCount = this.state.players[equipController].monsters.filter(
+          (m) => m !== null && m.position !== 'SET',
+        ).length;
+        return faceUpCount * 800;
+      }
+      case 'equip_mage_power': {
+        const stCount =
+          this.state.players[equipController].spellsTraps.filter((s) => s !== null).length +
+          (this.state.players[equipController].fieldSpell ? 1 : 0);
+        return stCount * 500;
+      }
+      default:
+        return 0;
+    }
+  }
+
+  private hasPiercing(slot: MonsterSlot): boolean {
+    const def = this.getCard(slot.card.cardId);
+    if (
+      def.effectId === 'piercing' ||
+      def.effectId === 'spear_dragon' ||
+      def.effectId === 'piercing_draw_1' ||
+      def.effectId === 'piercing_races'
+    ) {
+      return true;
+    }
+    for (const eqUid of slot.equippedUids) {
+      const found = this.findSpellTrapByUid(eqUid);
+      if (found && this.getCard(found.slot.card.cardId).effectId === 'equip_piercing') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private ownerHasBeastsPiercing(owner: PlayerId): boolean {
+    return this.state.players[owner].monsters.some(
+      (m) => m !== null && m.position !== 'SET' && this.getCard(m.card.cardId).effectId === 'piercing_races',
+    );
+  }
+
+  private getMonsterController(uid: string): PlayerId | null {
+    const found = this.findMonsterByUid(uid);
+    return found ? found.owner : null;
+  }
+
+  public getAvailableActions(player: PlayerId): AvailableActions {
+    const empty: AvailableActions = {
+      canSummon: [],
+      canSetMonster: [],
+      canSpecialSummonHand: [],
+      canActivateSpellHand: [],
+      canSetSpellTrap: [],
+      canActivateSetST: [],
+      canActivateMonsterEffect: [],
+      canChangePosition: [],
+      canFlipSummon: [],
+      canAttack: [],
+      canToBattle: false,
+      canToMain2: false,
+      canEndTurn: false,
+    };
+
+    if (this.state.winner || this.state.pendingPrompt || this.state.activePlayer !== player) {
+      return empty;
+    }
+
+    const ps = this.state.players[player];
+    const opp = getOpponent(player);
+    const phase = this.state.phase;
+
+    if (phase === 'MAIN1' || phase === 'MAIN2') {
+      const monsterCount = this.countMonsters(player);
+      const emptyMonsterSlots = 5 - monsterCount;
+
+      for (const inst of ps.hand) {
+        const def = this.getCard(inst.cardId);
+        if (isMonsterCard(def)) {
+          if (!ps.normalSummonUsed) {
+            const req = getRequiredTributes(def);
+            if (req === 0 && emptyMonsterSlots > 0) {
+              empty.canSummon.push(inst.uid);
+              empty.canSetMonster.push(inst.uid);
+            } else if (req > 0 && monsterCount >= req) {
+              empty.canSummon.push(inst.uid);
+              empty.canSetMonster.push(inst.uid);
+            }
+          }
+          // Invocação-Especial da mão: Dragão Cibernético
+          if (def.effectId === 'cyber_dragon' && monsterCount === 0 && this.countMonsters(opp) > 0) {
+            empty.canSpecialSummonHand.push(inst.uid);
+          }
+        } else if (isSpellCard(def)) {
+          if (this.canActivateSpell(player, inst.uid, true)) {
+            empty.canActivateSpellHand.push(inst.uid);
+          }
+          if (isFieldSpell(def) || this.findEmptySTSlot(player) !== -1) {
+            empty.canSetSpellTrap.push(inst.uid);
+          }
+        } else if (isTrapCard(def)) {
+          if (this.findEmptySTSlot(player) !== -1) {
+            empty.canSetSpellTrap.push(inst.uid);
+          }
+        }
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const st = ps.spellsTraps[i];
+        if (st && !st.faceUp) {
+          const def = this.getCard(st.card.cardId);
+          if (isSpellCard(def)) {
+            const canTiming = isQuickPlaySpell(def) ? st.setTurn < this.state.turn : true;
+            if (canTiming && this.canActivateSpell(player, st.card.uid, false)) {
+              empty.canActivateSetST.push(i);
+            }
+          } else if (isTrapCard(def) && st.setTurn < this.state.turn && !this.isTrapNegated()) {
+            if (this.canActivateFreeTrap(player, def)) {
+              empty.canActivateSetST.push(i);
+            }
+          }
+        }
+
+        const m = ps.monsters[i];
+        if (m) {
+          const mDef = this.getCard(m.card.cardId);
+          if (
+            m.summonedTurn < this.state.turn &&
+            m.changedPositionTurn < this.state.turn &&
+            !m.hasAttacked &&
+            this.state.turn >= m.cannotChangePosUntilTurn
+          ) {
+            if (m.position === 'SET') {
+              empty.canFlipSummon.push(i);
+            } else {
+              empty.canChangePosition.push(i);
+            }
+          }
+
+          if (m.position !== 'SET' && m.effectUsedTurn < this.state.turn) {
+            if (
+              mDef.effectId === 'breaker_magical_warrior' &&
+              m.counters > 0 &&
+              this.getAllSpellsTraps().length > 0
+            ) {
+              empty.canActivateMonsterEffect.push(i);
+            } else if (mDef.effectId === 'tribute_self_destroy_monster' && this.getAllMonsters().length > 0) {
+              empty.canActivateMonsterEffect.push(i);
+            } else if (mDef.effectId === 'tribute_burn' && monsterCount > 0) {
+              empty.canActivateMonsterEffect.push(i);
+            }
+          }
+        }
+      }
+
+      if (phase === 'MAIN1' && this.state.turn > 1) {
+        empty.canToBattle = true;
+      }
+      empty.canEndTurn = true;
+    } else if (phase === 'BATTLE') {
+      const blocked = this.hasSwordsBlocking(player);
+      if (!blocked) {
+        for (let i = 0; i < 5; i++) {
+          const m = ps.monsters[i];
+          if (m && m.position === 'ATK' && !m.hasAttacked) {
+            empty.canAttack.push(i);
+          }
+        }
+      }
+      empty.canToMain2 = true;
+      empty.canEndTurn = true;
+    }
+
+    return empty;
+  }
+
+  public dispatch(action: DuelAction): { ok: boolean; error?: string } {
+    if (this.state.winner) {
+      return { ok: false, error: 'O duelo já terminou.' };
+    }
+
+    if (action.type === 'PROMPT_SUBMIT') {
+      return this.handlePromptSubmit(action.optionIds);
+    }
+    if (action.type === 'PROMPT_CANCEL') {
+      return this.handlePromptCancel();
+    }
+
+    if (this.state.pendingPrompt) {
+      return { ok: false, error: 'Responda ao prompt pendente antes de realizar outra ação.' };
+    }
+
+    const player = this.state.activePlayer;
+    const avail = this.getAvailableActions(player);
+
+    switch (action.type) {
+      case 'NORMAL_SUMMON': {
+        if (!avail.canSummon.includes(action.handUid)) {
+          return { ok: false, error: 'Não é possível Invocar este monstro agora.' };
+        }
+        return this.startNormalSummon(player, action.handUid, 'ATK');
+      }
+      case 'SET_MONSTER': {
+        if (!avail.canSetMonster.includes(action.handUid)) {
+          return { ok: false, error: 'Não é possível Baixar este monstro agora.' };
+        }
+        return this.startNormalSummon(player, action.handUid, 'SET');
+      }
+      case 'SPECIAL_SUMMON_HAND': {
+        if (!avail.canSpecialSummonHand.includes(action.handUid)) {
+          return { ok: false, error: 'Não é possível Invocar Especialmente esta carta agora.' };
+        }
+        return this.specialSummonFromHand(player, action.handUid);
+      }
+      case 'ACTIVATE_SPELL_HAND': {
+        if (!avail.canActivateSpellHand.includes(action.handUid)) {
+          return { ok: false, error: 'Não é possível ativar esta Magia agora.' };
+        }
+        return this.activateSpellFromHand(player, action.handUid);
+      }
+      case 'SET_SPELL_TRAP': {
+        if (!avail.canSetSpellTrap.includes(action.handUid)) {
+          return { ok: false, error: 'Sem espaço para Baixar Magia/Armadilha.' };
+        }
+        return this.setSpellTrapFromHand(player, action.handUid);
+      }
+      case 'ACTIVATE_SET_ST': {
+        if (!avail.canActivateSetST.includes(action.slotIndex)) {
+          return { ok: false, error: 'Não é possível ativar esta carta baixada agora.' };
+        }
+        return this.activateSetST(player, action.slotIndex);
+      }
+      case 'ACTIVATE_MONSTER_EFFECT': {
+        if (!avail.canActivateMonsterEffect.includes(action.slotIndex)) {
+          return { ok: false, error: 'Não é possível ativar o efeito deste monstro agora.' };
+        }
+        return this.activateMonsterIgnition(player, action.slotIndex);
+      }
+      case 'CHANGE_POSITION': {
+        if (!avail.canChangePosition.includes(action.slotIndex)) {
+          return { ok: false, error: 'Este monstro não pode mudar de posição agora.' };
+        }
+        const slot = this.state.players[player].monsters[action.slotIndex]!;
+        const def = this.getCard(slot.card.cardId);
+        slot.position = slot.position === 'ATK' ? 'DEF' : 'ATK';
+        slot.changedPositionTurn = this.state.turn;
+        this.addLog(
+          `${this.state.players[player].name} mudou ${def.name} para Posição de ${slot.position === 'ATK' ? 'Ataque' : 'Defesa'}.`,
+          'info',
+        );
+        return { ok: true };
+      }
+      case 'FLIP_SUMMON': {
+        if (!avail.canFlipSummon.includes(action.slotIndex)) {
+          return { ok: false, error: 'Este monstro não pode ser Invocado por Virar agora.' };
+        }
+        const slot = this.state.players[player].monsters[action.slotIndex]!;
+        const def = this.getCard(slot.card.cardId);
+        slot.position = 'ATK';
+        slot.changedPositionTurn = this.state.turn;
+        this.addLog(`${this.state.players[player].name} fez Invocação-Virar de ${def.name}!`, 'summon');
+        if (this.isFlipEffect(def)) {
+          this.pendingTriggers.push({
+            type: 'FLIP',
+            owner: player,
+            cardId: def.id,
+            cardUid: slot.card.uid,
+          });
+        }
+        this.drainPendingTriggers();
+        if (!this.state.pendingPrompt && !this.state.winner) {
+          this.maybeOpenSummonResponse(player, slot, action.slotIndex, 'flip');
+        }
+        return { ok: true };
+      }
+      case 'DECLARE_ATTACK': {
+        if (!avail.canAttack.includes(action.slotIndex)) {
+          return { ok: false, error: 'Este monstro não pode atacar agora.' };
+        }
+        return this.startDeclareAttack(player, action.slotIndex);
+      }
+      case 'TO_BATTLE': {
+        if (!avail.canToBattle) {
+          return { ok: false, error: 'Não é possível entrar na Fase de Batalha agora.' };
+        }
+        this.state.phase = 'BATTLE';
+        this.addLog(`${this.state.players[player].name} entrou na Fase de Batalha.`, 'info');
+        return { ok: true };
+      }
+      case 'TO_MAIN2': {
+        if (!avail.canToMain2) {
+          return { ok: false, error: 'Não é possível ir para a Fase Principal 2 agora.' };
+        }
+        this.state.phase = 'MAIN2';
+        this.addLog(`${this.state.players[player].name} entrou na Fase Principal 2.`, 'info');
+        return { ok: true };
+      }
+      case 'END_TURN': {
+        if (!avail.canEndTurn) {
+          return { ok: false, error: 'Não é possível encerrar o turno agora.' };
+        }
+        this.endTurn();
+        return { ok: true };
+      }
+    }
+  }
+
+  private isFlipEffect(def: CardDef): boolean {
+    return (
+      def.effectId === 'flip_destroy_monster' ||
+      def.effectId === 'flip_recover_spell' ||
+      def.effectId === 'flip_bounce_up_to_2'
+    );
+  }
+
+  private createPlayerState(id: PlayerId, name: string, deckIds: number[]): PlayerState {
+    const deck: CardInstance[] = deckIds.map((cardId) => ({
+      uid: `c${this.uidCounter++}`,
+      cardId,
+      owner: id,
+    }));
+    return {
+      id,
+      name,
+      lp: 8000,
+      deck,
+      hand: [],
+      monsters: [null, null, null, null, null],
+      spellsTraps: [null, null, null, null, null],
+      fieldSpell: null,
+      graveyard: [],
+      banished: [],
+      normalSummonUsed: false,
+      wabokuActive: false,
+      kuribohActive: false,
+    };
+  }
+
+  private shuffle(arr: CardInstance[]): void {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+  }
+
+  private addLog(text: string, kind: DuelEventLog['kind']): void {
+    this.state.log.push({
+      turn: this.state.turn,
+      phase: this.state.phase,
+      text,
+      kind,
+    });
+  }
+
+  private setPrompt(prompt: Omit<DuelPrompt, 'id'>): void {
+    this.state.pendingPrompt = {
+      ...prompt,
+      id: `p${this.promptCounter++}`,
+    };
+    this.state.promptHistory[prompt.kind] += 1;
+    this.addLog(`Prompt [${prompt.kind}] para ${this.state.players[prompt.player].name}: ${prompt.title}`, 'prompt');
+  }
+
+  private drawCard(player: PlayerId, silent = false): boolean {
+    const ps = this.state.players[player];
+    if (ps.deck.length === 0) {
+      const winner = getOpponent(player);
+      this.finishDuel(winner, `${ps.name} não tem mais cartas no Deck para comprar!`);
+      return false;
+    }
+    const card = ps.deck.pop()!;
+    ps.hand.push(card);
+    if (!silent) {
+      const def = this.getCard(card.cardId);
+      const label = player === 'player' ? def.name : 'uma carta';
+      this.addLog(`${ps.name} comprou ${label}.`, 'info');
+    }
+    return true;
+  }
+
+  private finishDuel(winner: PlayerId, reason: string): void {
+    if (this.state.winner) return;
+    this.state.winner = winner;
+    this.state.winReason = reason;
+    this.state.pendingPrompt = null;
+    this.pendingTriggers = [];
+    this.pendingBattle = null;
+    this.addLog(`FIM DE DUELO! Vitória de ${this.state.players[winner].name} — ${reason}`, 'end');
+  }
+
+  private checkLpWinner(): void {
+    if (this.state.winner) return;
+    const pLp = this.state.players.player.lp;
+    const oLp = this.state.players.opponent.lp;
+    if (pLp <= 0 && oLp <= 0) {
+      this.finishDuel(this.state.activePlayer, 'Ambos chegaram a 0 LP!');
+    } else if (oLp <= 0) {
+      this.finishDuel('player', 'Os Pontos de Vida do oponente chegaram a 0!');
+    } else if (pLp <= 0) {
+      this.finishDuel('opponent', 'Seus Pontos de Vida chegaram a 0!');
+    }
+  }
+
+  private countMonsters(player: PlayerId): number {
+    return this.state.players[player].monsters.filter((m) => m !== null).length;
+  }
+
+  private findEmptyMonsterSlot(player: PlayerId): number {
+    return this.state.players[player].monsters.findIndex((m) => m === null);
+  }
+
+  private findEmptySTSlot(player: PlayerId): number {
+    return this.state.players[player].spellsTraps.findIndex((s) => s === null);
+  }
+
+  private findMonsterByUid(uid: string): { owner: PlayerId; slotIndex: number; slot: MonsterSlot } | null {
+    for (const owner of ['player', 'opponent'] as const) {
+      const monsters = this.state.players[owner].monsters;
+      for (let i = 0; i < 5; i++) {
+        const slot = monsters[i];
+        if (slot && slot.card.uid === uid) {
+          return { owner, slotIndex: i, slot };
+        }
+      }
+    }
+    return null;
+  }
+
+  private findSpellTrapByUid(uid: string): { owner: PlayerId; slotIndex: number; slot: SpellTrapSlot } | null {
+    for (const owner of ['player', 'opponent'] as const) {
+      const field = this.state.players[owner].fieldSpell;
+      if (field && field.card.uid === uid) {
+        return { owner, slotIndex: -1, slot: field };
+      }
+      const sts = this.state.players[owner].spellsTraps;
+      for (let i = 0; i < 5; i++) {
+        const slot = sts[i];
+        if (slot && slot.card.uid === uid) {
+          return { owner, slotIndex: i, slot };
+        }
+      }
+    }
+    return null;
+  }
+
+  private getAllMonsters(): { owner: PlayerId; slotIndex: number; slot: MonsterSlot }[] {
+    const out: { owner: PlayerId; slotIndex: number; slot: MonsterSlot }[] = [];
+    for (const owner of ['player', 'opponent'] as const) {
+      const monsters = this.state.players[owner].monsters;
+      for (let i = 0; i < 5; i++) {
+        if (monsters[i]) {
+          out.push({ owner, slotIndex: i, slot: monsters[i]! });
+        }
+      }
+    }
+    return out;
+  }
+
+  private getAllSpellsTraps(excludeUid?: string): { owner: PlayerId; slotIndex: number; slot: SpellTrapSlot; isFieldSpell: boolean }[] {
+    const out: { owner: PlayerId; slotIndex: number; slot: SpellTrapSlot; isFieldSpell: boolean }[] = [];
+    for (const owner of ['player', 'opponent'] as const) {
+      const field = this.state.players[owner].fieldSpell;
+      if (field && field.card.uid !== excludeUid) {
+        out.push({ owner, slotIndex: -1, slot: field, isFieldSpell: true });
+      }
+      const sts = this.state.players[owner].spellsTraps;
+      for (let i = 0; i < 5; i++) {
+        const st = sts[i];
+        if (st && st.card.uid !== excludeUid) {
+          out.push({ owner, slotIndex: i, slot: st, isFieldSpell: false });
+        }
+      }
+    }
+    return out;
+  }
+
+  private detachAndDestroyEquipsForMonster(monsterUid: string): void {
+    const toDestroy: { owner: PlayerId; slotIndex: number }[] = [];
+    for (const owner of ['player', 'opponent'] as const) {
+      const sts = this.state.players[owner].spellsTraps;
+      for (let i = 0; i < 5; i++) {
+        const st = sts[i];
+        if (st && st.equippedToUid === monsterUid) {
+          toDestroy.push({ owner, slotIndex: i });
+        }
+      }
+    }
+    for (const d of toDestroy) {
+      this.sendSTToGraveyard(d.owner, d.slotIndex, 'monstro equipado saiu do campo');
+    }
+  }
+
+  private clearLinkedTrapForMonster(slot: MonsterSlot): void {
+    if (!slot.linkedTrapUid) return;
+    const linkUid = slot.linkedTrapUid;
+    slot.linkedTrapUid = undefined;
+    const found = this.findSpellTrapByUid(linkUid);
+    if (found) {
+      found.slot.linkedMonsterUid = undefined;
+      this.sendSTToGraveyard(found.owner, found.slotIndex, 'monstro vinculado saiu do campo');
+    }
+  }
+
+  private sendMonsterToGraveyard(
+    owner: PlayerId,
+    slotIndex: number,
+    reason: string,
+    destroyedByBattle = false,
+  ): CardInstance | null {
+    const slot = this.state.players[owner].monsters[slotIndex];
+    if (!slot) return null;
+    this.state.players[owner].monsters[slotIndex] = null;
+    const def = this.getCard(slot.card.cardId);
+
+    this.detachAndDestroyEquipsForMonster(slot.card.uid);
+    this.clearLinkedTrapForMonster(slot);
+
+    this.state.players[slot.card.owner].graveyard.push(slot.card);
+    this.addLog(`${def.name} foi enviado ao Cemitério (${reason}).`, 'info');
+
+    if (def.effectId === 'gy_search_monster_1500') {
+      this.pendingTriggers.push({
+        type: 'GY_SEARCH_ATK1500',
+        owner: slot.card.owner,
+        cardId: def.id,
+        cardUid: slot.card.uid,
+      });
+    } else if (def.effectId === 'gy_search_monster_def_1500') {
+      this.pendingTriggers.push({
+        type: 'GY_SEARCH_DEF1500',
+        owner: slot.card.owner,
+        cardId: def.id,
+        cardUid: slot.card.uid,
+      });
+    } else if (destroyedByBattle && def.effectId === 'gy_battle_destroy_monster') {
+      this.pendingTriggers.push({
+        type: 'GY_BATTLE_DESTROY',
+        owner: slot.card.owner,
+        cardId: def.id,
+        cardUid: slot.card.uid,
+      });
+    } else if (destroyedByBattle && def.effectId === 'gy_battle_recruit') {
+      this.pendingTriggers.push({
+        type: 'GY_BATTLE_RECRUIT',
+        owner: slot.card.owner,
+        cardId: def.id,
+        cardUid: slot.card.uid,
+        attr: String(def.effectParams?.attr ?? ''),
+        maxAtk: Number(def.effectParams?.maxAtk ?? 1500),
+      });
+    }
+
+    return slot.card;
+  }
+
+  private banishMonster(owner: PlayerId, slotIndex: number, reason: string): CardInstance | null {
+    const slot = this.state.players[owner].monsters[slotIndex];
+    if (!slot) return null;
+    this.state.players[owner].monsters[slotIndex] = null;
+    const def = this.getCard(slot.card.cardId);
+
+    this.detachAndDestroyEquipsForMonster(slot.card.uid);
+    this.clearLinkedTrapForMonster(slot);
+
+    this.state.players[slot.card.owner].banished.push(slot.card);
+    this.addLog(`${def.name} foi BANIDO (${reason}).`, 'info');
+    return slot.card;
+  }
+
+  private bounceMonster(owner: PlayerId, slotIndex: number, reason: string): CardInstance | null {
+    const slot = this.state.players[owner].monsters[slotIndex];
+    if (!slot) return null;
+    this.state.players[owner].monsters[slotIndex] = null;
+    const def = this.getCard(slot.card.cardId);
+
+    this.detachAndDestroyEquipsForMonster(slot.card.uid);
+    this.clearLinkedTrapForMonster(slot);
+
+    this.state.players[slot.card.owner].hand.push(slot.card);
+    this.addLog(`${def.name} voltou para a mão de ${this.state.players[slot.card.owner].name} (${reason}).`, 'info');
+    return slot.card;
+  }
+
+  private sendSTToGraveyard(owner: PlayerId, slotIndex: number, reason: string): CardInstance | null {
+    const ps = this.state.players[owner];
+    const slot = slotIndex === -1 ? ps.fieldSpell : ps.spellsTraps[slotIndex];
+    if (!slot) return null;
+
+    if (slotIndex === -1) ps.fieldSpell = null;
+    else ps.spellsTraps[slotIndex] = null;
+
+    const def = this.getCard(slot.card.cardId);
+
+    if (slot.equippedToUid) {
+      const target = this.findMonsterByUid(slot.equippedToUid);
+      if (target) {
+        target.slot.equippedUids = target.slot.equippedUids.filter((u) => u !== slot.card.uid);
+      }
+      slot.equippedToUid = undefined;
+    }
+
+    const linkedUid = slot.linkedMonsterUid;
+    slot.linkedMonsterUid = undefined;
+
+    ps.graveyard.push(slot.card);
+    this.addLog(`${def.name} foi enviada ao Cemitério (${reason}).`, 'info');
+
+    if (linkedUid) {
+      const target = this.findMonsterByUid(linkedUid);
+      if (target) {
+        target.slot.linkedTrapUid = undefined;
+        this.sendMonsterToGraveyard(target.owner, target.slotIndex, def.name);
+      }
+    }
+
+    if (def.effectId === 'equip_black_pendant') {
+      const opp = getOpponent(slot.card.owner);
+      const burn = Number(def.effectParams?.burn ?? 500);
+      this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - burn);
+      this.addLog(`${def.name} causou ${burn} de dano em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
+      this.checkLpWinner();
+    }
+
+    return slot.card;
+  }
+
+  private startNormalSummon(player: PlayerId, handUid: string, position: 'ATK' | 'SET'): { ok: boolean; error?: string } {
+    const ps = this.state.players[player];
+    const inst = ps.hand.find((c) => c.uid === handUid);
+    if (!inst) return { ok: false, error: 'Carta não encontrada na mão.' };
+    const def = this.getCard(inst.cardId);
+    const req = getRequiredTributes(def);
+
+    if (req === 0) {
+      this.completeNormalSummon(player, handUid, position, []);
+      return { ok: true };
+    }
+
+    const options: PromptOption[] = [];
+    for (let i = 0; i < 5; i++) {
+      const m = ps.monsters[i];
+      if (m) {
+        const mDef = this.getCard(m.card.cardId);
+        options.push({
+          id: m.card.uid,
+          label: `${mDef.name} (Zona M${i + 1})`,
+          detail: m.position === 'SET' ? 'Baixado' : `ATK ${this.getEffectiveAtk(m)} / DEF ${this.getEffectiveDef(m)}`,
+          cardId: m.card.cardId,
+          uid: m.card.uid,
+          owner: player,
+          zoneIndex: i,
+        });
+      }
+    }
+
+    this.setPrompt({
+      kind: 'SELECT_TRIBUTES',
+      player,
+      title: `Escolha ${req} tributo(s) para ${def.name}`,
+      description: `${def.name} (Nível ${def.level}) exige ${req} tributo(s) do seu campo.`,
+      minSelect: req,
+      maxSelect: req,
+      options,
+      canCancel: true,
+      context: {
+        type: 'NORMAL_SUMMON_TRIBUTE',
+        handUid,
+        position,
+      },
+    });
+    return { ok: true };
+  }
+
+  private completeNormalSummon(
+    player: PlayerId,
+    handUid: string,
+    position: 'ATK' | 'SET',
+    tributeUids: string[],
+  ): void {
+    const ps = this.state.players[player];
+    for (const tUid of tributeUids) {
+      const found = this.findMonsterByUid(tUid);
+      if (found && found.owner === player) {
+        this.sendMonsterToGraveyard(player, found.slotIndex, 'tributo');
+      }
+    }
+
+    const idx = ps.hand.findIndex((c) => c.uid === handUid);
+    if (idx === -1) return;
+    const [card] = ps.hand.splice(idx, 1);
+    const slotIndex = this.findEmptyMonsterSlot(player);
+    if (slotIndex === -1) return;
+
+    const def = this.getCard(card.cardId);
+    const initialCounters = position === 'ATK' && def.effectId === 'breaker_magical_warrior' ? 1 : 0;
+    const slot = createEmptyMonsterSlot(card, position, this.state.turn, initialCounters);
+    ps.monsters[slotIndex] = slot;
+    ps.normalSummonUsed = true;
+
+    if (position === 'SET') {
+      this.addLog(`${ps.name} baixou um monstro em Posição de Defesa.`, 'summon');
+    } else {
+      const counterInfo = initialCounters > 0 ? ` (+${initialCounters} Contador Mágico)` : '';
+      this.addLog(`${ps.name} Invocou ${def.name} em Posição de Ataque (ATK ${this.getEffectiveAtk(slot)})${counterInfo}.`, 'summon');
+
+      if (def.effectId === 'on_summon_special_hand_lv4') {
+        this.pendingTriggers.push({
+          type: 'ON_SUMMON_CAPTAIN',
+          owner: player,
+          cardId: def.id,
+          cardUid: card.uid,
+        });
+      } else if (tributeUids.length > 0 && def.effectId === 'tribute_summon_destroy_monster') {
+        this.pendingTriggers.push({
+          type: 'ON_TRIBUTE_ZABORG',
+          owner: player,
+          cardId: def.id,
+          cardUid: card.uid,
+        });
+      } else if (tributeUids.length > 0 && def.effectId === 'tribute_summon_destroy_st_up_to_2') {
+        this.pendingTriggers.push({
+          type: 'ON_TRIBUTE_MOBIUS',
+          owner: player,
+          cardId: def.id,
+          cardUid: card.uid,
+        });
+      }
+    }
+
+    this.drainPendingTriggers();
+    if (!this.state.pendingPrompt && !this.state.winner && position === 'ATK') {
+      this.maybeOpenSummonResponse(player, slot, slotIndex, 'normal');
+    }
+  }
+
+  private specialSummonFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+    const ps = this.state.players[player];
+    const slotIndex = this.findEmptyMonsterSlot(player);
+    if (slotIndex === -1) return { ok: false, error: 'Sem zona de monstro livre.' };
+    const idx = ps.hand.findIndex((c) => c.uid === handUid);
+    if (idx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
+
+    const [card] = ps.hand.splice(idx, 1);
+    const slot = createEmptyMonsterSlot(card, 'ATK', this.state.turn);
+    ps.monsters[slotIndex] = slot;
+
+    const def = this.getCard(card.cardId);
+    this.addLog(`${ps.name} fez Invocação-Especial de ${def.name} em Ataque (ATK ${this.getEffectiveAtk(slot)})!`, 'summon');
+    this.maybeOpenSummonResponse(player, slot, slotIndex, 'special');
+    return { ok: true };
+  }
+
+  private activateMonsterIgnition(player: PlayerId, slotIndex: number): { ok: boolean; error?: string } {
+    const slot = this.state.players[player].monsters[slotIndex];
+    if (!slot) return { ok: false, error: 'Monstro não encontrado.' };
+    const def = this.getCard(slot.card.cardId);
+
+    if (def.effectId === 'breaker_magical_warrior') {
+      if (slot.counters <= 0) return { ok: false, error: 'Sem Contadores Mágicos.' };
+      slot.counters -= 1;
+      slot.effectUsedTurn = this.state.turn;
+      this.addLog(`${this.state.players[player].name} removeu 1 Contador Mágico de ${def.name}.`, 'spell');
+      this.openDestroySTPrompt(player, '', def.name, 1, false);
+      return { ok: true };
+    }
+
+    if (def.effectId === 'tribute_self_destroy_monster') {
+      this.addLog(`${this.state.players[player].name} tributou ${def.name} para ativar seu efeito!`, 'spell');
+      this.sendMonsterToGraveyard(player, slotIndex, 'efeito próprio');
+      this.openDestroyMonsterPrompt(player, 'exiled_force', `${def.name}: escolha 1 monstro para destruir`);
+      return { ok: true };
+    }
+
+    if (def.effectId === 'tribute_burn') {
+      const amount = Number(def.effectParams?.amount ?? 500);
+      const options: PromptOption[] = [];
+      for (let i = 0; i < 5; i++) {
+        const m = this.state.players[player].monsters[i];
+        if (m) {
+          const mDef = this.getCard(m.card.cardId);
+          options.push({
+            id: m.card.uid,
+            label: `${mDef.name} (M${i + 1})`,
+            detail: m.position === 'SET' ? 'Baixado' : `ATK ${this.getEffectiveAtk(m)} / DEF ${this.getEffectiveDef(m)}`,
+            cardId: mDef.id,
+            uid: m.card.uid,
+            owner: player,
+            zoneIndex: i,
+          });
+        }
+      }
+      this.setPrompt({
+        kind: 'SELECT_TRIBUTES',
+        player,
+        title: `${def.name}: tributar 1 monstro (${amount} dano)`,
+        description: `O monstro tributado é enviado ao Cemitério e o oponente sofre ${amount} de dano.`,
+        minSelect: 1,
+        maxSelect: 1,
+        options,
+        canCancel: true,
+        context: { type: 'CANNON_SOLDIER_TRIBUTE', caster: player, amount },
+      });
+      return { ok: true };
+    }
+
+    return { ok: false, error: 'Este monstro não tem efeito ativável.' };
+  }
+
+  private maybeOpenSummonResponse(
+    summoner: PlayerId,
+    summonedSlot: MonsterSlot,
+    slotIndex: number,
+    summonKind: 'normal' | 'flip' | 'special',
+  ): void {
+    const responder = getOpponent(summoner);
+    const rs = this.state.players[responder];
+    const trapsNegated = this.isTrapNegated();
+    const atk = this.getEffectiveAtk(summonedSlot);
+    const options: PromptOption[] = [];
+
+    for (let i = 0; i < 5; i++) {
+      const st = rs.spellsTraps[i];
+      if (!st || st.faceUp || st.setTurn >= this.state.turn) continue;
+      const stDef = this.getCard(st.card.cardId);
+
+      if (isTrapCard(stDef) && trapsNegated) continue;
+
+      if (stDef.effectId === 'trap_hole' && (summonKind === 'normal' || summonKind === 'flip') && atk >= 1000) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Destrói o monstro invocado (ATK ≥ 1000)',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (stDef.effectId === 'bottomless_trap_hole' && atk >= 1500) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Destrói e BANE o monstro invocado (ATK ≥ 1500)',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (stDef.effectId === 'torrential_tribute') {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Destrói TODOS os monstros no campo',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (
+        stDef.effectId === 'bounce_monster' ||
+        stDef.effectId === 'book_of_moon' ||
+        stDef.effectId === 'ring_of_destruction'
+      ) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: stDef.desc.slice(0, 68),
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      }
+    }
+
+    if (options.length === 0) return;
+
+    const sDef = this.getCard(summonedSlot.card.cardId);
+    options.push({
+      id: 'PASS',
+      label: 'Não ativar (Passar)',
+      detail: 'Deixa a invocação prosseguir',
+      isPass: true,
+    });
+
+    this.setPrompt({
+      kind: 'RESPONSE_WINDOW',
+      player: responder,
+      title: `Responder à Invocação de ${sDef.name}?`,
+      description: `${this.state.players[summoner].name} invocou ${sDef.name} (ATK ${atk}).`,
+      minSelect: 1,
+      maxSelect: 1,
+      options,
+      canCancel: false,
+      context: {
+        type: 'SUMMON_RESPONSE',
+        responder,
+        summonedUid: summonedSlot.card.uid,
+        summonedOwner: summoner,
+        summonedSlot: slotIndex,
+        summonKind,
+      },
+    });
+  }
+
+  private canActivateFreeTrap(player: PlayerId, def: CardDef): boolean {
+    const opp = getOpponent(player);
+    switch (def.effectId) {
+      case 'draw_cards':
+        return true;
+      case 'burn_per_opp_monster':
+        return this.countMonsters(opp) > 0;
+      case 'call_of_the_haunted':
+        return this.findEmptyMonsterSlot(player) !== -1 && this.hasMonsterInGy(player);
+      case 'destroy_spell_trap':
+        return this.getAllSpellsTraps().length > 1;
+      case 'ring_of_destruction':
+        return this.getAllMonsters().some((m) => m.slot.position !== 'SET');
+      case 'bounce_monster':
+        return this.getAllMonsters().length > 0;
+      case 'temp_atk_boost':
+      case 'temp_def_boost':
+      case 'halve_atk_until_end':
+        return this.getAllMonsters().some((m) => m.slot.position !== 'SET');
+      default:
+        return false;
+    }
+  }
+
+  private canActivateSpell(player: PlayerId, uid: string, fromHand: boolean): boolean {
+    const ps = this.state.players[player];
+    const inst = fromHand
+      ? ps.hand.find((c) => c.uid === uid)
+      : ps.spellsTraps.find((s) => s?.card.uid === uid)?.card;
+    if (!inst) return false;
+    const def = this.getCard(inst.cardId);
+    if (!isSpellCard(def)) return false;
+
+    if (fromHand && !isFieldSpell(def) && this.findEmptySTSlot(player) === -1) {
+      return false;
+    }
+
+    const opp = getOpponent(player);
+    switch (def.effectId) {
+      case 'draw_cards':
+      case 'burn_lp':
+      case 'burn_both':
+      case 'heal_lp':
+      case 'field_stat_mod':
+      case 'swords_of_revealing_light':
+      case 'banner_of_courage':
+        return true;
+      case 'draw_and_discard':
+        return ps.deck.length >= Number(def.effectParams?.draw ?? 3);
+      case 'card_destruction':
+        return ps.hand.length > 1 || this.state.players[opp].hand.length > 0;
+      case 'destroy_all_monsters':
+        return this.getAllMonsters().length > 0;
+      case 'destroy_opp_monsters':
+        return this.countMonsters(opp) > 0;
+      case 'destroy_lowest_atk_opp_monster':
+      case 'destroy_highest_def_opp_monster':
+        return this.state.players[opp].monsters.some((m) => m !== null && m.position !== 'SET');
+      case 'nobleman_of_crossout':
+        return this.getAllMonsters().some((m) => m.slot.position === 'SET');
+      case 'change_of_heart':
+        return this.findEmptyMonsterSlot(player) !== -1 && this.countMonsters(opp) > 0;
+      case 'search_deck_race': {
+        const race = String(def.effectParams?.race ?? '');
+        const maxLv = Number(def.effectParams?.maxLevel ?? 4);
+        return ps.deck.some((c) => {
+          const d = this.getCard(c.cardId);
+          return isMonsterCard(d) && d.race === race && (d.level ?? 99) <= maxLv;
+        });
+      }
+      case 'reborn_any_gy_monster':
+        return (
+          this.findEmptyMonsterSlot(player) !== -1 &&
+          (this.hasMonsterInGy(player) || this.hasMonsterInGy(opp))
+        );
+      case 'premature_burial': {
+        const cost = Number(def.effectParams?.cost ?? 800);
+        return ps.lp > cost && this.findEmptyMonsterSlot(player) !== -1 && this.hasMonsterInGy(player);
+      }
+      case 'destroy_spell_trap':
+      case 'destroy_all_spell_traps':
+        return this.getAllSpellsTraps(uid).length > 0;
+      case 'equip_atk_boost':
+      case 'equip_stat_boost':
+      case 'equip_black_pendant':
+      case 'equip_united_we_stand':
+      case 'equip_mage_power':
+      case 'equip_piercing':
+      case 'temp_atk_boost':
+      case 'temp_def_boost':
+      case 'halve_atk_until_end':
+      case 'book_of_moon':
+        return this.getAllMonsters().some((m) => m.slot.position !== 'SET');
+      case 'enemy_controller':
+        return this.state.players[opp].monsters.some((m) => m !== null && m.position !== 'SET');
+      case 'discard_destroy_monster': {
+        const otherHandCount = fromHand ? ps.hand.length - 1 : ps.hand.length;
+        return otherHandCount >= 1 && this.getAllMonsters().length > 0;
+      }
+      default:
+        return false;
+    }
+  }
+
+  private hasMonsterInGy(player: PlayerId): boolean {
+    return this.state.players[player].graveyard.some((c) => isMonsterCard(this.getCard(c.cardId)));
+  }
+
+  private setSpellTrapFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+    const ps = this.state.players[player];
+    const handIdx = ps.hand.findIndex((c) => c.uid === handUid);
+    if (handIdx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
+    const def = this.getCard(ps.hand[handIdx].cardId);
+
+    if (isFieldSpell(def)) {
+      if (ps.fieldSpell) {
+        this.sendSTToGraveyard(player, -1, 'substituída');
+      }
+      const [card] = ps.hand.splice(handIdx, 1);
+      ps.fieldSpell = { card, faceUp: false, setTurn: this.state.turn };
+      this.addLog(`${ps.name} baixou uma Magia de Campo.`, 'spell');
+      return { ok: true };
+    }
+
+    const slotIndex = this.findEmptySTSlot(player);
+    if (slotIndex === -1) return { ok: false, error: 'Zonas de Magia/Armadilha cheias.' };
+    const [card] = ps.hand.splice(handIdx, 1);
+    ps.spellsTraps[slotIndex] = {
+      card,
+      faceUp: false,
+      setTurn: this.state.turn,
+    };
+    this.addLog(`${ps.name} baixou uma carta na Zona M/A S${slotIndex + 1}.`, 'spell');
+    return { ok: true };
+  }
+
+  private activateSpellFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+    const ps = this.state.players[player];
+    const handIdx = ps.hand.findIndex((c) => c.uid === handUid);
+    if (handIdx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
+    const def = this.getCard(ps.hand[handIdx].cardId);
+
+    if (isFieldSpell(def)) {
+      if (ps.fieldSpell) {
+        this.sendSTToGraveyard(player, -1, 'substituída');
+      }
+      const [card] = ps.hand.splice(handIdx, 1);
+      ps.fieldSpell = { card, faceUp: true, setTurn: this.state.turn };
+      this.addLog(`${ps.name} ativou a Magia de Campo: ${def.name}!`, 'spell');
+      return { ok: true };
+    }
+
+    const slotIndex = this.findEmptySTSlot(player);
+    if (slotIndex === -1) return { ok: false, error: 'Sem zona livre de Magia/Armadilha.' };
+    const [card] = ps.hand.splice(handIdx, 1);
+    ps.spellsTraps[slotIndex] = {
+      card,
+      faceUp: true,
+      setTurn: this.state.turn,
+    };
+    this.resolveSpellOrTrapEffect(player, slotIndex, false);
+    return { ok: true };
+  }
+
+  private activateSetST(player: PlayerId, slotIndex: number): { ok: boolean; error?: string } {
+    const st = this.state.players[player].spellsTraps[slotIndex];
+    if (!st) return { ok: false, error: 'Zona vazia.' };
+    st.faceUp = true;
+    this.resolveSpellOrTrapEffect(player, slotIndex, false);
+    return { ok: true };
+  }
+
+  private resolveSpellOrTrapEffect(caster: PlayerId, slotIndex: number, resumeBattle: boolean): void {
+    const ps = this.state.players[caster];
+    const opp = getOpponent(caster);
+    const slot = ps.spellsTraps[slotIndex];
+    if (!slot) return;
+    const def = this.getCard(slot.card.cardId);
+
+    this.addLog(`${ps.name} ativou ${def.name}!`, isTrapCard(def) ? 'trap' : 'spell');
+
+    if (def.effectId === 'swords_of_revealing_light') {
+      slot.turnsRemaining = 3;
+      for (let i = 0; i < 5; i++) {
+        const m = this.state.players[opp].monsters[i];
+        if (m && m.position === 'SET') {
+          m.position = 'DEF';
+          const mDef = this.getCard(m.card.cardId);
+          this.addLog(`${mDef.name} foi revelado por Espadas da Luz Reveladora!`, 'spell');
+          if (this.isFlipEffect(mDef)) {
+            this.pendingTriggers.push({
+              type: 'FLIP',
+              owner: opp,
+              cardId: mDef.id,
+              cardUid: m.card.uid,
+            });
+          }
+        }
+      }
+      this.drainPendingTriggers();
+      return;
+    }
+
+    if (isContinuousSpell(def) || def.effectId === 'banner_of_courage') {
+      return;
+    }
+
+    if (def.effectId === 'call_of_the_haunted') {
+      const options = this.buildGyMonsterOptions(caster);
+      this.setPrompt({
+        kind: 'SELECT_GY_CARD',
+        player: caster,
+        title: `${def.name}: escolha 1 monstro do seu Cemitério`,
+        description: 'Invoca em Posição de Ataque vinculado a esta Armadilha.',
+        minSelect: 1,
+        maxSelect: 1,
+        options,
+        canCancel: false,
+        context: {
+          type: 'REBORN_SELECT_GY',
+          caster,
+          mode: 'call_of_the_haunted',
+          linkUid: slot.card.uid,
+          resumeBattle,
+        },
+      });
+      return;
+    }
+
+    if (def.effectId === 'premature_burial') {
+      const cost = Number(def.effectParams?.cost ?? 800);
+      ps.lp = Math.max(0, ps.lp - cost);
+      this.addLog(`${ps.name} pagou ${cost} LP por ${def.name}. LP: ${ps.lp}`, 'damage');
+      const options = this.buildGyMonsterOptions(caster);
+      this.setPrompt({
+        kind: 'SELECT_GY_CARD',
+        player: caster,
+        title: `${def.name}: escolha 1 monstro do seu Cemitério`,
+        description: 'Invoca em Posição de Ataque vinculado a este Equipamento.',
+        minSelect: 1,
+        maxSelect: 1,
+        options,
+        canCancel: false,
+        context: {
+          type: 'REBORN_SELECT_GY',
+          caster,
+          mode: 'premature_burial',
+          linkUid: slot.card.uid,
+        },
+      });
+      return;
+    }
+
+    if (isEquipSpell(def)) {
+      const options = this.buildFaceUpMonsterOptions(caster);
+      this.setPrompt({
+        kind: 'SELECT_MONSTER_TARGET',
+        player: caster,
+        title: `Equipar ${def.name} em qual monstro?`,
+        description: def.desc,
+        minSelect: 1,
+        maxSelect: 1,
+        options,
+        canCancel: false,
+        context: {
+          type: 'EQUIP_TARGET',
+          spellSlotIndex: slotIndex,
+          spellUid: slot.card.uid,
+          caster,
+        },
+      });
+      return;
+    }
+
+    const spellUid = slot.card.uid;
+    ps.spellsTraps[slotIndex] = null;
+    ps.graveyard.push(slot.card);
+
+    switch (def.effectId) {
+      case 'draw_cards': {
+        const count = Number(def.effectParams?.count ?? 1);
+        for (let i = 0; i < count; i++) {
+          if (!this.drawCard(caster)) break;
+        }
+        break;
+      }
+      case 'draw_and_discard': {
+        const drawN = Number(def.effectParams?.draw ?? 3);
+        const discN = Number(def.effectParams?.discard ?? 2);
+        for (let i = 0; i < drawN; i++) {
+          if (!this.drawCard(caster)) return;
+        }
+        if (ps.hand.length === 0) break;
+        const actualDiscard = Math.min(discN, ps.hand.length);
+        this.setPrompt({
+          kind: 'SELECT_HAND_DISCARD',
+          player: caster,
+          title: `${def.name}: descarte ${actualDiscard} carta(s)`,
+          description: 'Escolha as cartas da sua mão para enviar ao Cemitério.',
+          minSelect: actualDiscard,
+          maxSelect: actualDiscard,
+          options: ps.hand.map((c) => {
+            const cDef = this.getCard(c.cardId);
+            return {
+              id: c.uid,
+              label: cDef.name,
+              detail: isMonsterCard(cDef) ? `ATK ${cDef.atk ?? 0} / DEF ${cDef.def ?? 0}` : cDef.race,
+              cardId: cDef.id,
+              uid: c.uid,
+              owner: caster,
+            };
+          }),
+          canCancel: false,
+          context: { type: 'GRACEFUL_DISCARD', caster, count: actualDiscard },
+        });
+        break;
+      }
+      case 'card_destruction': {
+        const pCount = ps.hand.length;
+        const oCount = this.state.players[opp].hand.length;
+        while (ps.hand.length > 0) {
+          ps.graveyard.push(ps.hand.pop()!);
+        }
+        while (this.state.players[opp].hand.length > 0) {
+          this.state.players[opp].graveyard.push(this.state.players[opp].hand.pop()!);
+        }
+        this.addLog(`${def.name}: ${ps.name} descartou ${pCount} e comprou ${pCount}; ${this.state.players[opp].name} descartou ${oCount} e comprou ${oCount}.`, 'spell');
+        for (let i = 0; i < pCount; i++) {
+          if (!this.drawCard(caster, true)) return;
+        }
+        for (let i = 0; i < oCount; i++) {
+          if (!this.drawCard(opp, true)) return;
+        }
+        break;
+      }
+      case 'destroy_all_monsters': {
+        for (const m of this.getAllMonsters()) {
+          this.sendMonsterToGraveyard(m.owner, m.slotIndex, def.name);
+        }
+        this.drainPendingTriggers();
+        break;
+      }
+      case 'destroy_opp_monsters': {
+        for (let i = 0; i < 5; i++) {
+          if (this.state.players[opp].monsters[i]) {
+            this.sendMonsterToGraveyard(opp, i, def.name);
+          }
+        }
+        this.drainPendingTriggers();
+        break;
+      }
+      case 'destroy_lowest_atk_opp_monster': {
+        const faceUp = this.getAllMonsters().filter((m) => m.owner === opp && m.slot.position !== 'SET');
+        if (faceUp.length === 0) break;
+        const minAtk = Math.min(...faceUp.map((m) => this.getEffectiveAtk(m.slot)));
+        const lowest = faceUp.filter((m) => this.getEffectiveAtk(m.slot) === minAtk);
+        if (lowest.length === 1) {
+          this.sendMonsterToGraveyard(opp, lowest[0].slotIndex, def.name);
+          this.drainPendingTriggers();
+        } else {
+          this.setPrompt({
+            kind: 'SELECT_MONSTER_TARGET',
+            player: caster,
+            title: `${def.name}: escolha qual monstro empatado destruir`,
+            description: `Monstros com o menor ATK (${minAtk}):`,
+            minSelect: 1,
+            maxSelect: 1,
+            options: lowest.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster)),
+            canCancel: false,
+            context: { type: 'DESTROY_MONSTER_TARGET', reason: 'fissure_tie', caster },
+          });
+        }
+        break;
+      }
+      case 'destroy_highest_def_opp_monster': {
+        const faceUp = this.getAllMonsters().filter((m) => m.owner === opp && m.slot.position !== 'SET');
+        if (faceUp.length === 0) break;
+        const maxDef = Math.max(...faceUp.map((m) => this.getEffectiveDef(m.slot)));
+        const highest = faceUp.filter((m) => this.getEffectiveDef(m.slot) === maxDef);
+        if (highest.length === 1) {
+          this.sendMonsterToGraveyard(opp, highest[0].slotIndex, def.name);
+          this.drainPendingTriggers();
+        } else {
+          this.setPrompt({
+            kind: 'SELECT_MONSTER_TARGET',
+            player: caster,
+            title: `${def.name}: escolha qual monstro empatado destruir`,
+            description: `Monstros com a maior DEF (${maxDef}):`,
+            minSelect: 1,
+            maxSelect: 1,
+            options: highest.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster)),
+            canCancel: false,
+            context: { type: 'DESTROY_MONSTER_TARGET', reason: 'smashing_tie', caster },
+          });
+        }
+        break;
+      }
+      case 'nobleman_of_crossout': {
+        const faceDown = this.getAllMonsters().filter((m) => m.slot.position === 'SET');
+        if (faceDown.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: escolha 1 monstro baixado para banir`,
+          description: 'O monstro será destruído e removido do jogo.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: faceDown.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster)),
+          canCancel: false,
+          context: { type: 'NOBLEMAN_TARGET', caster },
+        });
+        break;
+      }
+      case 'change_of_heart': {
+        const oppMonsters = this.getAllMonsters().filter((m) => m.owner === opp);
+        if (oppMonsters.length === 0 || this.findEmptyMonsterSlot(caster) === -1) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: tome controle de 1 monstro do oponente`,
+          description: 'O controle volta para o dono no final deste turno.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: oppMonsters.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster)),
+          canCancel: false,
+          context: { type: 'CHANGE_OF_HEART_TARGET', caster },
+        });
+        break;
+      }
+      case 'search_deck_race': {
+        const race = String(def.effectParams?.race ?? '');
+        const maxLv = Number(def.effectParams?.maxLevel ?? 4);
+        const matches = ps.deck.filter((c) => {
+          const d = this.getCard(c.cardId);
+          return isMonsterCard(d) && d.race === race && (d.level ?? 99) <= maxLv;
+        });
+        if (matches.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_DECK_CARD',
+          player: caster,
+          title: `${def.name}: escolha 1 Guerreiro (NV ≤ ${maxLv})`,
+          description: 'A carta escolhida vai para a sua mão e o Deck será embaralhado.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: matches.map((c) => {
+            const mDef = this.getCard(c.cardId);
+            return {
+              id: c.uid,
+              label: mDef.name,
+              detail: `NV ${mDef.level ?? 0} • ATK ${mDef.atk ?? 0} / DEF ${mDef.def ?? 0}`,
+              cardId: mDef.id,
+              uid: c.uid,
+              owner: caster,
+            };
+          }),
+          canCancel: false,
+          context: { type: 'SEARCH_DECK_TO_HAND', caster, sourceLabel: def.name },
+        });
+        break;
+      }
+      case 'reborn_any_gy_monster': {
+        const options = this.buildGyMonsterOptions();
+        this.setPrompt({
+          kind: 'SELECT_GY_CARD',
+          player: caster,
+          title: `${def.name}: escolha um monstro do Cemitério`,
+          description: 'Você pode escolher qualquer monstro no seu Cemitério ou no do oponente.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'REBORN_SELECT_GY', caster, mode: 'reborn' },
+        });
+        break;
+      }
+      case 'destroy_spell_trap': {
+        this.openDestroySTPrompt(caster, spellUid, def.name, 1, resumeBattle);
+        break;
+      }
+      case 'destroy_all_spell_traps': {
+        for (const st of this.getAllSpellsTraps(spellUid)) {
+          this.sendSTToGraveyard(st.owner, st.slotIndex, def.name);
+        }
+        break;
+      }
+      case 'book_of_moon': {
+        const options = this.buildFaceUpMonsterOptions(caster);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: coloque 1 monstro em Defesa (Baixada)`,
+          description: 'Se virar o monstro atacante, o ataque é interrompido.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'BOOK_OF_MOON_TARGET', caster, resumeBattle },
+        });
+        break;
+      }
+      case 'enemy_controller': {
+        const options = this.buildFaceUpMonsterOptions(caster, opp);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: mude a posição de 1 monstro do oponente`,
+          description: 'Troca Ataque ↔ Defesa.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'ENEMY_CONTROLLER_TARGET', caster, resumeBattle },
+        });
+        break;
+      }
+      case 'temp_atk_boost': {
+        const amount = Number(def.effectParams?.atk ?? 700);
+        const options = this.buildFaceUpMonsterOptions(caster);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: +${amount} ATK até o fim do turno`,
+          description: 'Escolha 1 monstro virado para cima.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'TEMP_ATK_TARGET', caster, amount, label: def.name, resumeBattle },
+        });
+        break;
+      }
+      case 'temp_def_boost': {
+        const amount = Number(def.effectParams?.def ?? 500);
+        const options = this.buildFaceUpMonsterOptions(caster);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: +${amount} DEF até o fim do turno`,
+          description: 'Escolha 1 monstro virado para cima.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'TEMP_DEF_TARGET', caster, amount, label: def.name, resumeBattle },
+        });
+        break;
+      }
+      case 'halve_atk_until_end': {
+        const options = this.buildFaceUpMonsterOptions(caster);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: metade do ATK original até o fim do turno`,
+          description: 'Escolha 1 monstro virado para cima.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'HALVE_ATK_TARGET', caster, label: def.name, resumeBattle },
+        });
+        break;
+      }
+      case 'ring_of_destruction': {
+        const options = this.buildFaceUpMonsterOptions(caster);
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: destrua 1 monstro e cause seu ATK de dano aos dois`,
+          description: 'Ambos os jogadores sofrem dano igual ao ATK do monstro.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'RING_OF_DESTRUCTION_TARGET', caster, resumeBattle },
+        });
+        break;
+      }
+      case 'bounce_monster': {
+        const options = this.getAllMonsters().map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster));
+        if (options.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: caster,
+          title: `${def.name}: devolva 1 monstro para a mão`,
+          description: 'O monstro volta para a mão do dono original.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'BOUNCE_MONSTER_TARGET', caster, reason: 'compulsory', resumeBattle },
+        });
+        break;
+      }
+      case 'discard_destroy_monster': {
+        const options = ps.hand.map((c) => {
+          const cDef = this.getCard(c.cardId);
+          return {
+            id: c.uid,
+            label: cDef.name,
+            detail: isSpellCard(cDef) ? 'Magia' : isTrapCard(cDef) ? 'Armadilha' : `ATK ${cDef.atk ?? 0}`,
+            cardId: cDef.id,
+            uid: c.uid,
+            owner: caster,
+          };
+        });
+        this.setPrompt({
+          kind: 'SELECT_HAND_DISCARD',
+          player: caster,
+          title: `${def.name}: descarte 1 carta da mão`,
+          description: 'Depois você escolherá 1 monstro no campo para destruir.',
+          minSelect: 1,
+          maxSelect: 1,
+          options,
+          canCancel: false,
+          context: { type: 'DISCARD_FOR_SPELL', spellUid, caster },
+        });
+        break;
+      }
+      case 'burn_lp': {
+        const amount = Number(def.effectParams?.amount ?? 800);
+        this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - amount);
+        this.addLog(`${this.state.players[opp].name} sofreu ${amount} de dano de efeito (${def.name})! LP: ${this.state.players[opp].lp}`, 'damage');
+        this.checkLpWinner();
+        break;
+      }
+      case 'burn_both': {
+        const oppDmg = Number(def.effectParams?.opp ?? 1000);
+        const selfDmg = Number(def.effectParams?.self ?? 500);
+        this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - oppDmg);
+        ps.lp = Math.max(0, ps.lp - selfDmg);
+        this.addLog(`${def.name}: ${this.state.players[opp].name} sofreu ${oppDmg} (LP ${this.state.players[opp].lp}) e ${ps.name} sofreu ${selfDmg} (LP ${ps.lp}).`, 'damage');
+        this.checkLpWinner();
+        break;
+      }
+      case 'burn_per_opp_monster': {
+        const per = Number(def.effectParams?.amount ?? 500);
+        const dmg = this.countMonsters(opp) * per;
+        if (dmg > 0) {
+          this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - dmg);
+          this.addLog(`${def.name} causou ${dmg} de dano em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
+          this.checkLpWinner();
+        }
+        break;
+      }
+      case 'heal_lp': {
+        const amount = Number(def.effectParams?.amount ?? 1000);
+        ps.lp += amount;
+        this.addLog(`${ps.name} recuperou ${amount} Pontos de Vida (${def.name})! LP: ${ps.lp}`, 'spell');
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private makeMonsterOption(owner: PlayerId, slotIndex: number, viewer: PlayerId): PromptOption {
+    const slot = this.state.players[owner].monsters[slotIndex]!;
+    const mDef = this.getCard(slot.card.cardId);
+    const isHidden = slot.position === 'SET' && owner !== viewer;
+    return {
+      id: slot.card.uid,
+      label: isHidden
+        ? `Monstro baixado (${this.state.players[owner].name} • M${slotIndex + 1})`
+        : `${mDef.name} (${this.state.players[owner].name} • M${slotIndex + 1})`,
+      detail: isHidden ? 'Defesa (Baixada)' : `ATK ${this.getEffectiveAtk(slot)} / DEF ${this.getEffectiveDef(slot)}`,
+      cardId: isHidden ? undefined : mDef.id,
+      uid: slot.card.uid,
+      owner,
+      zoneIndex: slotIndex,
+    };
+  }
+
+  private buildFaceUpMonsterOptions(viewer: PlayerId, onlyOwner?: PlayerId): PromptOption[] {
+    return this.getAllMonsters()
+      .filter((m) => m.slot.position !== 'SET' && (!onlyOwner || m.owner === onlyOwner))
+      .map((m) => this.makeMonsterOption(m.owner, m.slotIndex, viewer));
+  }
+
+  private openDestroySTPrompt(
+    caster: PlayerId,
+    excludeUid: string,
+    titlePrefix: string,
+    maxCount: number,
+    resumeBattle: boolean,
+  ): void {
+    const options = this.getAllSpellsTraps(excludeUid).map((st) => {
+      const stDef = this.getCard(st.slot.card.cardId);
+      const isHidden = !st.slot.faceUp && st.owner !== caster;
+      const zoneLabel = st.isFieldSpell ? 'Campo' : `S${st.slotIndex + 1}`;
+      return {
+        id: st.slot.card.uid,
+        label: isHidden
+          ? `Carta baixada (${this.state.players[st.owner].name} • ${zoneLabel})`
+          : `${stDef.name} (${this.state.players[st.owner].name} • ${zoneLabel})`,
+        detail: isHidden ? 'Magia/Armadilha baixada' : st.slot.faceUp ? 'Virada para cima' : 'Baixada (sua)',
+        cardId: isHidden ? undefined : stDef.id,
+        uid: st.slot.card.uid,
+        owner: st.owner,
+        zoneIndex: st.slotIndex,
+        isFieldSpell: st.isFieldSpell,
+      };
+    });
+
+    if (options.length === 0) {
+      if (resumeBattle) this.resumePendingBattleIfAny();
+      else this.drainPendingTriggers();
+      return;
+    }
+
+    const actualMax = Math.min(maxCount, options.length);
+    this.setPrompt({
+      kind: 'SELECT_ST_TARGET',
+      player: caster,
+      title: `${titlePrefix}: destrua ${actualMax > 1 ? `até ${actualMax} Magias/Armadilhas` : '1 Magia/Armadilha'}`,
+      description: 'Inclui Zonas de Magia/Armadilha e Magias de Campo.',
+      minSelect: actualMax > 1 ? 0 : 1,
+      maxSelect: actualMax,
+      options,
+      canCancel: actualMax > 1,
+      context: { type: 'DESTROY_ST_TARGET', caster, excludeUid, label: titlePrefix, maxCount: actualMax, resumeBattle },
+    });
+  }
+
+  private buildGyMonsterOptions(onlyOwner?: PlayerId): PromptOption[] {
+    const out: PromptOption[] = [];
+    const owners: PlayerId[] = onlyOwner ? [onlyOwner] : ['player', 'opponent'];
+    for (const owner of owners) {
+      for (const c of this.state.players[owner].graveyard) {
+        const def = this.getCard(c.cardId);
+        if (isMonsterCard(def)) {
+          out.push({
+            id: c.uid,
+            label: `${def.name} (Cemitério: ${this.state.players[owner].name})`,
+            detail: `NV ${def.level ?? 0} • ATK ${def.atk ?? 0} / DEF ${def.def ?? 0}`,
+            cardId: def.id,
+            uid: c.uid,
+            owner,
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  private openDestroyMonsterPrompt(
+    caster: PlayerId,
+    reason: 'flip_bug' | 'tribute_doomed' | 'exiled_force' | 'zaborg' | 'newdoria',
+    title: string,
+  ): void {
+    const options = this.getAllMonsters().map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster));
+    if (options.length === 0) {
+      this.drainPendingTriggers();
+      return;
+    }
+
+    this.setPrompt({
+      kind: 'SELECT_MONSTER_TARGET',
+      player: caster,
+      title,
+      description: 'Escolha 1 monstro no campo para destruir.',
+      minSelect: 1,
+      maxSelect: 1,
+      options,
+      canCancel: false,
+      context: { type: 'DESTROY_MONSTER_TARGET', reason, caster },
+    });
+  }
+
+  private startDeclareAttack(attackerOwner: PlayerId, attackerSlot: number): { ok: boolean; error?: string } {
+    const slot = this.state.players[attackerOwner].monsters[attackerSlot];
+    if (!slot) return { ok: false, error: 'Atacante não encontrado.' };
+    const atkDef = this.getCard(slot.card.cardId);
+    const opp = getOpponent(attackerOwner);
+    const isDirectCapable = atkDef.effectId === 'direct_attacker';
+
+    const oppMonsters = this.state.players[opp].monsters
+      .map((m, idx) => ({ m, idx }))
+      .filter((x): x is { m: MonsterSlot; idx: number } => x.m !== null);
+
+    if (oppMonsters.length === 0) {
+      this.proceedAttackDeclaration(attackerOwner, attackerSlot, null);
+      return { ok: true };
+    }
+
+    const options: PromptOption[] = oppMonsters.map(({ idx }) =>
+      this.makeMonsterOption(opp, idx, attackerOwner),
+    );
+
+    if (isDirectCapable) {
+      options.unshift({
+        id: 'DIRECT',
+        label: `ATAQUE DIRETO em ${this.state.players[opp].name}!`,
+        detail: `${atkDef.name} pode atacar diretamente (${this.getEffectiveAtk(slot)} dano)`,
+        isDirectAttack: true,
+      });
+    }
+
+    this.setPrompt({
+      kind: 'SELECT_ATTACK_TARGET',
+      player: attackerOwner,
+      title: `Escolha o alvo de ataque de ${atkDef.name}`,
+      description: `ATK efetivo: ${this.getEffectiveAtk(slot)}.`,
+      minSelect: 1,
+      maxSelect: 1,
+      options,
+      canCancel: true,
+      context: {
+        type: 'ATTACK_TARGET',
+        attackerUid: slot.card.uid,
+        attackerSlot,
+      },
+    });
+    return { ok: true };
+  }
+
+  private proceedAttackDeclaration(
+    attackerOwner: PlayerId,
+    attackerSlot: number,
+    defenderSlot: number | null,
+  ): void {
+    const attacker = this.state.players[attackerOwner].monsters[attackerSlot];
+    if (!attacker) return;
+    attacker.hasAttacked = true;
+
+    const opp = getOpponent(attackerOwner);
+    const defender = defenderSlot !== null ? this.state.players[opp].monsters[defenderSlot] : null;
+    const atkDef = this.getCard(attacker.card.cardId);
+
+    if (defender) {
+      const defLabel = defender.position === 'SET' ? 'monstro baixado' : this.getCard(defender.card.cardId).name;
+      this.addLog(`${this.state.players[attackerOwner].name} declarou ataque: ${atkDef.name} → ${defLabel}!`, 'battle');
+    } else {
+      this.addLog(`${this.state.players[attackerOwner].name} declarou ATAQUE DIRETO com ${atkDef.name}!`, 'battle');
+    }
+
+    const battle: PendingBattle = {
+      attackerOwner,
+      attackerUid: attacker.card.uid,
+      attackerSlot,
+      defenderOwner: defender ? opp : null,
+      defenderUid: defender ? defender.card.uid : null,
+      defenderSlot,
+    };
+
+    const responseOptions = this.getAttackResponseOptions(opp);
+    if (responseOptions.length > 0) {
+      this.pendingBattle = battle;
+      responseOptions.push({
+        id: 'PASS',
+        label: 'Não responder (Passar)',
+        detail: 'Deixa o ataque continuar',
+        isPass: true,
+      });
+      this.setPrompt({
+        kind: 'RESPONSE_WINDOW',
+        player: opp,
+        title: `Responder ao ataque de ${atkDef.name}?`,
+        description: defender
+          ? `Alvo: ${defender.position === 'SET' ? 'monstro baixado' : this.getCard(defender.card.cardId).name}.`
+          : 'Este é um ataque direto aos seus Pontos de Vida!',
+        minSelect: 1,
+        maxSelect: 1,
+        options: responseOptions,
+        canCancel: false,
+        context: {
+          type: 'ATTACK_RESPONSE',
+          responder: opp,
+          attackerUid: battle.attackerUid,
+          attackerOwner: battle.attackerOwner,
+          attackerSlot: battle.attackerSlot,
+          defenderUid: battle.defenderUid,
+          defenderOwner: battle.defenderOwner,
+          defenderSlot: battle.defenderSlot,
+        },
+      });
+      return;
+    }
+
+    this.resolveBattle(battle);
+  }
+
+  private getAttackResponseOptions(responder: PlayerId): PromptOption[] {
+    const rs = this.state.players[responder];
+    const trapsNegated = this.isTrapNegated();
+    const options: PromptOption[] = [];
+
+    for (let i = 0; i < 5; i++) {
+      const st = rs.spellsTraps[i];
+      if (!st || st.faceUp || st.setTurn >= this.state.turn) continue;
+      const stDef = this.getCard(st.card.cardId);
+
+      if (isTrapCard(stDef) && trapsNegated) continue;
+
+      const isAttackTrap =
+        stDef.effectId === 'mirror_force' ||
+        stDef.effectId === 'magic_cylinder' ||
+        stDef.effectId === 'sakuretsu_armor' ||
+        stDef.effectId === 'waboku' ||
+        stDef.effectId === 'negate_attack' ||
+        stDef.effectId === 'ring_of_destruction' ||
+        stDef.effectId === 'bounce_monster';
+
+      if (isAttackTrap) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: stDef.desc.slice(0, 68),
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (
+        stDef.effectId === 'call_of_the_haunted' &&
+        this.findEmptyMonsterSlot(responder) !== -1 &&
+        this.hasMonsterInGy(responder)
+      ) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Revive 1 monstro do seu Cemitério',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (
+        (stDef.effectId === 'book_of_moon' ||
+          stDef.effectId === 'temp_atk_boost' ||
+          stDef.effectId === 'temp_def_boost' ||
+          stDef.effectId === 'halve_atk_until_end') &&
+        this.getAllMonsters().some((m) => m.slot.position !== 'SET')
+      ) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: stDef.desc.slice(0, 68),
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (
+        stDef.effectId === 'enemy_controller' &&
+        this.state.players[getOpponent(responder)].monsters.some((m) => m !== null && m.position !== 'SET')
+      ) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Muda a posição de 1 monstro do oponente',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      } else if (stDef.effectId === 'destroy_spell_trap' && this.getAllSpellsTraps(st.card.uid).length > 0) {
+        options.push({
+          id: st.card.uid,
+          label: `Ativar ${stDef.name} (S${i + 1})`,
+          detail: 'Destrói 1 Magia/Armadilha no campo',
+          cardId: stDef.id,
+          uid: st.card.uid,
+          owner: responder,
+          zoneIndex: i,
+          source: 'field_st',
+        });
+      }
+    }
+
+    for (const c of rs.hand) {
+      const cDef = this.getCard(c.cardId);
+      if (cDef.effectId === 'hand_negate_battle_damage') {
+        options.push({
+          id: c.uid,
+          label: `Descartar ${cDef.name} da mão`,
+          detail: 'Reduz o dano desta batalha a 0',
+          cardId: cDef.id,
+          uid: c.uid,
+          owner: responder,
+          source: 'hand',
+        });
+      }
+    }
+
+    return options;
+  }
+
+  private resumePendingBattleIfAny(): void {
+    if (!this.pendingBattle) return;
+    if (this.state.pendingPrompt || this.state.winner) return;
+    const battle = this.pendingBattle;
+    this.pendingBattle = null;
+    this.resolveBattle(battle);
+  }
+
+  private resolveBattle(battle: PendingBattle): void {
+    const atkFound = this.findMonsterByUid(battle.attackerUid);
+    if (!atkFound || atkFound.owner !== battle.attackerOwner || atkFound.slot.position !== 'ATK') {
+      this.drainPendingTriggers();
+      return;
+    }
+
+    const atkSlot = atkFound.slot;
+    const atkDef = this.getCard(atkSlot.card.cardId);
+    const atkVal = this.getEffectiveAtk(atkSlot);
+    const opp = getOpponent(battle.attackerOwner);
+    let damageDealtToDefender = 0;
+    let wasDirectAttack = false;
+    let defenderSurvivedForWall: { owner: PlayerId; slotIndex: number; uid: string } | null = null;
+    let ddLadyTrigger: PendingTrigger | null = null;
+
+    if (!battle.defenderUid || battle.defenderOwner === null) {
+      if (atkDef.effectId !== 'direct_attacker' && this.state.players[opp].monsters.some((m) => m !== null)) {
+        this.addLog(`O ataque direto de ${atkDef.name} não encontrou campo aberto.`, 'battle');
+        this.drainPendingTriggers();
+        return;
+      }
+      wasDirectAttack = true;
+      damageDealtToDefender = this.applyBattleDamage(opp, atkVal);
+      if (damageDealtToDefender > 0) {
+        this.addLog(`${atkDef.name} causou ${damageDealtToDefender} de dano direto em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
+      } else {
+        this.addLog(`O dano direto de ${atkDef.name} foi reduzido a 0!`, 'battle');
+      }
+    } else {
+      const defFound = this.findMonsterByUid(battle.defenderUid);
+      if (!defFound) {
+        this.addLog('O alvo de ataque saiu do campo antes da batalha resolver.', 'battle');
+        this.drainPendingTriggers();
+        return;
+      }
+
+      const defSlot = defFound.slot;
+      const defDef = this.getCard(defSlot.card.cardId);
+      const wasSet = defSlot.position === 'SET';
+
+      if (wasSet) {
+        defSlot.position = 'DEF';
+        this.addLog(`${defDef.name} foi virado para cima em Posição de Defesa!`, 'battle');
+        if (this.isFlipEffect(defDef)) {
+          this.pendingTriggers.push({
+            type: 'FLIP',
+            owner: defFound.owner,
+            cardId: defDef.id,
+            cardUid: defSlot.card.uid,
+          });
+        }
+        if (defDef.effectId === 'marshmallon') {
+          this.state.players[battle.attackerOwner].lp = Math.max(0, this.state.players[battle.attackerOwner].lp - 1000);
+          this.addLog(`Marshmallon causou 1000 de dano em ${this.state.players[battle.attackerOwner].name}! LP: ${this.state.players[battle.attackerOwner].lp}`, 'damage');
+        }
+      }
+
+      const waboku = this.state.players[defFound.owner].wabokuActive;
+      const defIndestructible = defDef.effectId === 'marshmallon' || defDef.effectId === 'spirit_reaper';
+      const atkIndestructible = atkDef.effectId === 'marshmallon' || atkDef.effectId === 'spirit_reaper';
+
+      if (defSlot.position === 'ATK') {
+        const defVal = this.getEffectiveAtk(defSlot);
+        if (atkVal > defVal) {
+          damageDealtToDefender = this.applyBattleDamage(defFound.owner, atkVal - defVal);
+          if (!waboku && !defIndestructible) {
+            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, `batalha contra ${atkDef.name}`, true);
+          } else {
+            this.addLog(`${defDef.name} não foi destruído em batalha!`, 'battle');
+          }
+          this.addLog(
+            `${atkDef.name} (${atkVal}) venceu ${defDef.name} (${defVal})! Dano em ${this.state.players[defFound.owner].name}: ${damageDealtToDefender} (LP: ${this.state.players[defFound.owner].lp}).`,
+            'damage',
+          );
+        } else if (atkVal < defVal) {
+          const dmg = this.applyBattleDamage(atkFound.owner, defVal - atkVal);
+          if (!atkIndestructible) {
+            this.sendMonsterToGraveyard(atkFound.owner, atkFound.slotIndex, `batalha contra ${defDef.name}`, true);
+          }
+          this.addLog(
+            `${defDef.name} (${defVal}) destruiu o atacante ${atkDef.name} (${atkVal})! Dano em ${this.state.players[atkFound.owner].name}: ${dmg} (LP: ${this.state.players[atkFound.owner].lp}).`,
+            'damage',
+          );
+        } else {
+          if (!atkIndestructible) {
+            this.sendMonsterToGraveyard(atkFound.owner, atkFound.slotIndex, 'empate de batalha', true);
+          }
+          if (!waboku && !defIndestructible) {
+            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, 'empate de batalha', true);
+          }
+          this.addLog(`Empate! ${atkDef.name} e ${defDef.name} (${atkVal}) se enfrentaram.`, 'battle');
+        }
+      } else {
+        const defVal = this.getEffectiveDef(defSlot);
+        if (atkVal > defVal) {
+          const hasPierce =
+            this.hasPiercing(atkSlot) ||
+            (this.ownerHasBeastsPiercing(atkFound.owner) &&
+              (atkDef.race === 'Beast' || atkDef.race === 'Beast-Warrior' || atkDef.race === 'Winged Beast'));
+
+          if (hasPierce) {
+            damageDealtToDefender = this.applyBattleDamage(defFound.owner, atkVal - defVal);
+          }
+
+          if (!waboku && !defIndestructible) {
+            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, `batalha contra ${atkDef.name}`, true);
+            this.addLog(
+              `${atkDef.name} (${atkVal}) destruiu ${defDef.name} em Defesa (${defVal})${damageDealtToDefender > 0 ? ` • Dano perfurante: ${damageDealtToDefender}` : ''}!`,
+              damageDealtToDefender > 0 ? 'damage' : 'battle',
+            );
+          } else {
+            this.addLog(
+              `${defDef.name} (${defVal}) resistiu ao ataque de ${atkDef.name} (${atkVal})${damageDealtToDefender > 0 ? ` • Dano perfurante: ${damageDealtToDefender}` : ''}!`,
+              damageDealtToDefender > 0 ? 'damage' : 'battle',
+            );
+          }
+        } else if (atkVal < defVal) {
+          const dmg = this.applyBattleDamage(atkFound.owner, defVal - atkVal);
+          this.addLog(
+            `${defDef.name} (DEF ${defVal}) bloqueou ${atkDef.name} (ATK ${atkVal})! Dano em ${this.state.players[atkFound.owner].name}: ${dmg} (LP: ${this.state.players[atkFound.owner].lp}).`,
+            'damage',
+          );
+        } else {
+          this.addLog(`${defDef.name} (DEF ${defVal}) segurou o ataque de ${atkDef.name} (ATK ${atkVal}) sem destruição.`, 'battle');
+        }
+      }
+
+      if (defDef.effectId === 'wall_of_illusion') {
+        defenderSurvivedForWall = { owner: battle.attackerOwner, slotIndex: atkFound.slotIndex, uid: atkSlot.card.uid };
+      }
+
+      const atkStill = this.findMonsterByUid(battle.attackerUid);
+      const defStill = this.findMonsterByUid(battle.defenderUid);
+      if (atkStill && defStill) {
+        if (atkDef.effectId === 'dd_warrior_lady') {
+          ddLadyTrigger = { type: 'DD_WARRIOR_LADY', owner: atkStill.owner, cardId: atkDef.id, cardUid: atkStill.slot.card.uid, oppUid: defStill.slot.card.uid };
+        } else if (defDef.effectId === 'dd_warrior_lady') {
+          ddLadyTrigger = { type: 'DD_WARRIOR_LADY', owner: defStill.owner, cardId: defDef.id, cardUid: defStill.slot.card.uid, oppUid: atkStill.slot.card.uid };
+        }
+      }
+    }
+
+    if (damageDealtToDefender > 0 && !this.state.winner) {
+      if (atkDef.effectId === 'piercing_draw_1' || atkDef.effectId === 'battle_damage_draw_1') {
+        this.addLog(`${atkDef.name} permitiu comprar 1 carta!`, 'spell');
+        this.drawCard(battle.attackerOwner);
+      } else if (atkDef.effectId === 'battle_damage_discard_1' || (wasDirectAttack && atkDef.effectId === 'spirit_reaper')) {
+        const oppHand = this.state.players[opp].hand;
+        if (oppHand.length > 0) {
+          const idx = Math.floor(this.rng() * oppHand.length);
+          const [disc] = oppHand.splice(idx, 1);
+          this.state.players[opp].graveyard.push(disc);
+          this.addLog(`${atkDef.name} descartou ${this.getCard(disc.cardId).name} da mão de ${this.state.players[opp].name}!`, 'battle');
+        }
+      }
+    }
+
+    const atkAfter = this.findMonsterByUid(battle.attackerUid);
+    if (atkAfter && !this.state.winner) {
+      if (atkDef.effectId === 'spear_dragon' && atkAfter.slot.position === 'ATK') {
+        atkAfter.slot.position = 'DEF';
+        this.addLog(`${atkDef.name} mudou para Posição de Defesa após atacar.`, 'info');
+      } else if (atkDef.effectId === 'goblin_attack_force' && atkAfter.slot.position === 'ATK') {
+        atkAfter.slot.position = 'DEF';
+        atkAfter.slot.cannotChangePosUntilTurn = this.state.turn + 2;
+        this.addLog(`${atkDef.name} mudou para Defesa (bloqueado até o próximo turno).`, 'info');
+      }
+    }
+
+    if (defenderSurvivedForWall && !this.state.winner) {
+      const stillAtk = this.findMonsterByUid(defenderSurvivedForWall.uid);
+      if (stillAtk) {
+        this.bounceMonster(stillAtk.owner, stillAtk.slotIndex, 'Barreira Ilusória');
+      }
+    }
+
+    if (ddLadyTrigger && !this.state.winner) {
+      this.pendingTriggers.push(ddLadyTrigger);
+    }
+
+    this.checkLpWinner();
+    this.drainPendingTriggers();
+  }
+
+  private applyBattleDamage(target: PlayerId, rawDamage: number): number {
+    const ps = this.state.players[target];
+    if (rawDamage <= 0) return 0;
+    if (ps.wabokuActive) return 0;
+    if (ps.kuribohActive) {
+      ps.kuribohActive = false;
+      this.addLog(`Kuriboh protegeu ${ps.name}: dano desta batalha reduzido a 0!`, 'trap');
+      return 0;
+    }
+    ps.lp = Math.max(0, ps.lp - rawDamage);
+    return rawDamage;
+  }
+
+  private drainPendingTriggers(): void {
+    while (this.pendingTriggers.length > 0 && !this.state.pendingPrompt && !this.state.winner) {
+      const trig = this.pendingTriggers.shift()!;
+      const def = this.getCard(trig.cardId);
+
+      if (trig.type === 'FLIP') {
+        if (def.effectId === 'flip_destroy_monster') {
+          this.addLog(`Efeito de Virar ativado: ${def.name}!`, 'spell');
+          this.openDestroyMonsterPrompt(trig.owner, 'flip_bug', `${def.name}: escolha 1 monstro para destruir`);
+        } else if (def.effectId === 'flip_recover_spell') {
+          const gySpells = this.state.players[trig.owner].graveyard.filter((c) => isSpellCard(this.getCard(c.cardId)));
+          if (gySpells.length === 0) {
+            this.addLog(`${def.name} ativou, mas não há Magias no Cemitério.`, 'info');
+            continue;
+          }
+          this.addLog(`Efeito de Virar ativado: ${def.name}!`, 'spell');
+          this.setPrompt({
+            kind: 'SELECT_GY_CARD',
+            player: trig.owner,
+            title: `${def.name}: recupere 1 Magia do Cemitério`,
+            description: 'A Magia escolhida voltará para a sua mão.',
+            minSelect: 1,
+            maxSelect: 1,
+            options: gySpells.map((c) => {
+              const sDef = this.getCard(c.cardId);
+              return {
+                id: c.uid,
+                label: sDef.name,
+                detail: sDef.desc.slice(0, 68),
+                cardId: sDef.id,
+                uid: c.uid,
+                owner: trig.owner,
+              };
+            }),
+            canCancel: false,
+            context: { type: 'RECOVER_SPELL_GY', caster: trig.owner },
+          });
+        } else if (def.effectId === 'flip_bounce_up_to_2') {
+          const allM = this.getAllMonsters();
+          if (allM.length === 0) continue;
+          const maxC = Math.min(2, allM.length);
+          this.addLog(`Efeito de Virar ativado: ${def.name}!`, 'spell');
+          this.setPrompt({
+            kind: 'SELECT_MONSTER_TARGET',
+            player: trig.owner,
+            title: `${def.name}: devolva até ${maxC} monstro(s) para a mão`,
+            description: 'Selecione de 0 a 2 monstros no campo.',
+            minSelect: 0,
+            maxSelect: maxC,
+            options: allM.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, trig.owner)),
+            canCancel: true,
+            context: { type: 'BOUNCE_MONSTER_TARGET', caster: trig.owner, reason: 'penguin_soldier', resumeBattle: false },
+          });
+        }
+      } else if (trig.type === 'GY_SEARCH_ATK1500' || trig.type === 'GY_SEARCH_DEF1500') {
+        const isAtk = trig.type === 'GY_SEARCH_ATK1500';
+        const deckMatches = this.state.players[trig.owner].deck.filter((c) => {
+          const cDef = this.getCard(c.cardId);
+          return isMonsterCard(cDef) && (isAtk ? (cDef.atk ?? 9999) <= 1500 : (cDef.def ?? 9999) <= 1500);
+        });
+        if (deckMatches.length === 0) continue;
+        this.addLog(`Efeito de ${def.name} ativado no Cemitério!`, 'spell');
+        this.setPrompt({
+          kind: 'SELECT_DECK_CARD',
+          player: trig.owner,
+          title: `${def.name}: busque 1 monstro com ${isAtk ? 'ATK' : 'DEF'} ≤ 1500`,
+          description: 'O monstro escolhido vai para a sua mão e o Deck será embaralhado.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: deckMatches.map((c) => {
+            const mDef = this.getCard(c.cardId);
+            return {
+              id: c.uid,
+              label: mDef.name,
+              detail: `NV ${mDef.level ?? 0} • ATK ${mDef.atk ?? 0} / DEF ${mDef.def ?? 0}`,
+              cardId: mDef.id,
+              uid: c.uid,
+              owner: trig.owner,
+            };
+          }),
+          canCancel: false,
+          context: { type: 'SEARCH_DECK_TO_HAND', caster: trig.owner, sourceLabel: def.name },
+        });
+      } else if (trig.type === 'GY_BATTLE_DESTROY') {
+        this.openDestroyMonsterPrompt(trig.owner, 'newdoria', `${def.name}: escolha 1 monstro para destruir`);
+      } else if (trig.type === 'GY_BATTLE_RECRUIT') {
+        if (this.findEmptyMonsterSlot(trig.owner) === -1) continue;
+        const attr = trig.attr ?? '';
+        const maxAtk = trig.maxAtk ?? 1500;
+        const matches = this.state.players[trig.owner].deck.filter((c) => {
+          const mDef = this.getCard(c.cardId);
+          return isMonsterCard(mDef) && mDef.attribute === attr && (mDef.atk ?? 9999) <= maxAtk;
+        });
+        if (matches.length === 0) continue;
+        this.addLog(`Efeito de ${def.name}: recrute do Deck!`, 'summon');
+        this.setPrompt({
+          kind: 'SELECT_DECK_CARD',
+          player: trig.owner,
+          title: `${def.name}: invoque 1 monstro (${attr}, ATK ≤ ${maxAtk})`,
+          description: 'O monstro será Invocado Especialmente em Posição de Ataque.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: matches.map((c) => {
+            const mDef = this.getCard(c.cardId);
+            return {
+              id: c.uid,
+              label: mDef.name,
+              detail: `ATK ${mDef.atk ?? 0} / DEF ${mDef.def ?? 0}`,
+              cardId: mDef.id,
+              uid: c.uid,
+              owner: trig.owner,
+            };
+          }),
+          canCancel: true,
+          context: { type: 'RECRUIT_FROM_DECK', caster: trig.owner, sourceLabel: def.name },
+        });
+      } else if (trig.type === 'ON_SUMMON_CAPTAIN') {
+        if (this.findEmptyMonsterSlot(trig.owner) === -1) continue;
+        const lv4 = this.state.players[trig.owner].hand.filter((c) => {
+          const d = this.getCard(c.cardId);
+          return isMonsterCard(d) && (d.level ?? 99) <= 4;
+        });
+        if (lv4.length === 0) continue;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: trig.owner,
+          title: `${def.name}: Invocar Especialmente 1 monstro NV ≤ 4 da mão?`,
+          description: 'Opcional.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: lv4.map((c) => {
+            const mDef = this.getCard(c.cardId);
+            return {
+              id: c.uid,
+              label: mDef.name,
+              detail: `NV ${mDef.level ?? 0} • ATK ${mDef.atk ?? 0} / DEF ${mDef.def ?? 0}`,
+              cardId: mDef.id,
+              uid: c.uid,
+              owner: trig.owner,
+            };
+          }),
+          canCancel: true,
+          context: { type: 'MARAUDING_SPECIAL_HAND', caster: trig.owner },
+        });
+      } else if (trig.type === 'ON_TRIBUTE_ZABORG') {
+        this.openDestroyMonsterPrompt(trig.owner, 'zaborg', `${def.name}: escolha 1 monstro para destruir`);
+      } else if (trig.type === 'ON_TRIBUTE_MOBIUS') {
+        this.openDestroySTPrompt(trig.owner, '', def.name, 2, false);
+      } else if (trig.type === 'DD_WARRIOR_LADY' && trig.oppUid) {
+        if (!this.findMonsterByUid(trig.cardUid) || !this.findMonsterByUid(trig.oppUid)) continue;
+        this.setPrompt({
+          kind: 'RESPONSE_WINDOW',
+          player: trig.owner,
+          title: `${def.name}: banir ambos os monstros?`,
+          description: 'Efeito opcional após cálculo de dano.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: [
+            { id: 'YES', label: 'Sim, banir ambos os monstros', detail: 'Remove os dois do jogo' },
+            { id: 'PASS', label: 'Não (Passar)', detail: 'Mantém ambos em campo', isPass: true },
+          ],
+          canCancel: false,
+          context: { type: 'DD_WARRIOR_LADY_CONFIRM', caster: trig.owner, selfUid: trig.cardUid, oppUid: trig.oppUid },
+        });
+      }
+    }
+  }
+
+  private handlePromptCancel(): { ok: boolean; error?: string } {
+    const prompt = this.state.pendingPrompt;
+    if (!prompt) return { ok: false, error: 'Nenhum prompt pendente.' };
+    if (!prompt.canCancel) return { ok: false, error: 'Este prompt não pode ser cancelado.' };
+
+    const ctx = prompt.context;
+    this.state.pendingPrompt = null;
+    if (ctx.type === 'SUMMON_RESPONSE') {
+      this.addLog(`${this.state.players[prompt.player].name} não respondeu à invocação.`, 'info');
+    } else if (ctx.type === 'ATTACK_RESPONSE') {
+      this.addLog(`${this.state.players[prompt.player].name} não respondeu ao ataque.`, 'info');
+      this.resumePendingBattleIfAny();
+    } else if (ctx.type === 'DESTROY_ST_TARGET' && ctx.resumeBattle) {
+      this.resumePendingBattleIfAny();
+    } else {
+      this.addLog(`Ação cancelada por ${this.state.players[prompt.player].name}.`, 'info');
+    }
+    this.drainPendingTriggers();
+    return { ok: true };
+  }
+
+  private handlePromptSubmit(optionIds: string[]): { ok: boolean; error?: string } {
+    const prompt = this.state.pendingPrompt;
+    if (!prompt) return { ok: false, error: 'Nenhum prompt pendente.' };
+
+    const unique = Array.from(new Set(optionIds));
+    if (unique.length < prompt.minSelect || unique.length > prompt.maxSelect) {
+      return {
+        ok: false,
+        error: `Selecione entre ${prompt.minSelect} e ${prompt.maxSelect} opção(ões).`,
+      };
+    }
+
+    const validIds = new Set(prompt.options.map((o) => o.id));
+    for (const id of unique) {
+      if (!validIds.has(id)) {
+        return { ok: false, error: `Opção inválida no prompt: ${id}` };
+      }
+    }
+
+    const ctx = prompt.context;
+    this.state.pendingPrompt = null;
+
+    switch (ctx.type) {
+      case 'NORMAL_SUMMON_TRIBUTE': {
+        this.completeNormalSummon(prompt.player, ctx.handUid, ctx.position, unique);
+        return { ok: true };
+      }
+      case 'CANNON_SOLDIER_TRIBUTE': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target && target.owner === ctx.caster) {
+          this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Soldado Canhão');
+          const opp = getOpponent(ctx.caster);
+          this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - ctx.amount);
+          this.addLog(`Soldado Canhão causou ${ctx.amount} de dano em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
+          this.checkLpWinner();
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'EQUIP_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        const st = this.state.players[ctx.caster].spellsTraps[ctx.spellSlotIndex];
+        if (target && st && st.card.uid === ctx.spellUid) {
+          st.equippedToUid = target.slot.card.uid;
+          target.slot.equippedUids.push(st.card.uid);
+          const eqDef = this.getCard(st.card.cardId);
+          const mDef = this.getCard(target.slot.card.cardId);
+          this.addLog(`${eqDef.name} equipado em ${mDef.name} (ATK efetivo: ${this.getEffectiveAtk(target.slot)}).`, 'spell');
+          if (mDef.effectId === 'spirit_reaper') {
+            this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'efeito do Ceifeiro de Espíritos (alvo)');
+          }
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'DISCARD_FOR_SPELL': {
+        const ps = this.state.players[ctx.caster];
+        const idx = ps.hand.findIndex((c) => c.uid === unique[0]);
+        if (idx !== -1) {
+          const [discarded] = ps.hand.splice(idx, 1);
+          ps.graveyard.push(discarded);
+          this.addLog(`${ps.name} descartou ${this.getCard(discarded.cardId).name}.`, 'spell');
+        }
+        const spellDef = this.getCard(79759861);
+        this.openDestroyMonsterPrompt(ctx.caster, 'tribute_doomed', `${spellDef.name}: escolha 1 monstro para destruir`);
+        return { ok: true };
+      }
+      case 'GRACEFUL_DISCARD': {
+        const ps = this.state.players[ctx.caster];
+        for (const uid of unique) {
+          const idx = ps.hand.findIndex((c) => c.uid === uid);
+          if (idx !== -1) {
+            const [discarded] = ps.hand.splice(idx, 1);
+            ps.graveyard.push(discarded);
+            this.addLog(`${ps.name} descartou ${this.getCard(discarded.cardId).name}.`, 'spell');
+          }
+        }
+        return { ok: true };
+      }
+      case 'DESTROY_MONSTER_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          const reasonMap: Record<typeof ctx.reason, string> = {
+            flip_bug: 'Inseto Devorador de Homens',
+            tribute_doomed: 'Tributo aos Condenados',
+            fissure_tie: 'Fissura',
+            smashing_tie: 'Esmagando o Chão',
+            exiled_force: 'Força Exilada',
+            zaborg: 'Zaborg o Trovão Monarca',
+            newdoria: 'Newdoria',
+          };
+          this.sendMonsterToGraveyard(target.owner, target.slotIndex, reasonMap[ctx.reason]);
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'RING_OF_DESTRUCTION_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          const dmg = this.getEffectiveAtk(target.slot);
+          this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Anel da Destruição');
+          this.state.players.player.lp = Math.max(0, this.state.players.player.lp - dmg);
+          this.state.players.opponent.lp = Math.max(0, this.state.players.opponent.lp - dmg);
+          this.addLog(`Anel da Destruição causou ${dmg} de dano em AMBOS os jogadores!`, 'damage');
+          this.checkLpWinner();
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'BOUNCE_MONSTER_TARGET': {
+        for (const uid of unique) {
+          const target = this.findMonsterByUid(uid);
+          if (target) {
+            const label = ctx.reason === 'penguin_soldier' ? 'Soldado Pinguim' : 'Aparelho de Evacuação Obrigatória';
+            this.bounceMonster(target.owner, target.slotIndex, label);
+          }
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'BOOK_OF_MOON_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          target.slot.position = 'SET';
+          const mDef = this.getCard(target.slot.card.cardId);
+          this.addLog(`Livro da Lua colocou ${mDef.name} em Defesa (Baixada).`, 'spell');
+          if (this.pendingBattle && this.pendingBattle.attackerUid === target.slot.card.uid) {
+            this.addLog('O ataque foi interrompido porque o atacante foi virado para baixo!', 'battle');
+            this.pendingBattle = null;
+          }
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'ENEMY_CONTROLLER_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target && target.slot.position !== 'SET') {
+          target.slot.position = target.slot.position === 'ATK' ? 'DEF' : 'ATK';
+          const mDef = this.getCard(target.slot.card.cardId);
+          this.addLog(`Controlador de Inimigos mudou ${mDef.name} para ${target.slot.position === 'ATK' ? 'Ataque' : 'Defesa'}.`, 'spell');
+          if (this.pendingBattle && this.pendingBattle.attackerUid === target.slot.card.uid && target.slot.position !== 'ATK') {
+            this.addLog('O ataque foi interrompido!', 'battle');
+            this.pendingBattle = null;
+          }
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'TEMP_ATK_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          target.slot.tempAtkMod += ctx.amount;
+          this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} ATK (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'TEMP_DEF_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          target.slot.tempDefMod += ctx.amount;
+          this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} DEF (DEF ${this.getEffectiveDef(target.slot)}).`, 'spell');
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'HALVE_ATK_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          target.slot.halveOriginalAtkUntilEnd = true;
+          this.addLog(`${ctx.label}: ATK original de ${this.getCard(target.slot.card.cardId).name} caiu pela metade (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'CHANGE_OF_HEART_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        const emptySlot = this.findEmptyMonsterSlot(ctx.caster);
+        if (target && target.owner !== ctx.caster && emptySlot !== -1) {
+          const origOwner = target.owner;
+          const slot = target.slot;
+          this.state.players[origOwner].monsters[target.slotIndex] = null;
+          slot.controlReturnsTo = origOwner;
+          slot.hasAttacked = false;
+          this.state.players[ctx.caster].monsters[emptySlot] = slot;
+          this.addLog(`${this.state.players[ctx.caster].name} tomou controle de ${this.getCard(slot.card.cardId).name} até o fim do turno!`, 'spell');
+        }
+        return { ok: true };
+      }
+      case 'NOBLEMAN_TARGET': {
+        const target = this.findMonsterByUid(unique[0]);
+        if (target) {
+          this.banishMonster(target.owner, target.slotIndex, 'O Nobre de Crossout');
+        }
+        return { ok: true };
+      }
+      case 'DESTROY_ST_TARGET': {
+        for (const uid of unique) {
+          const target = this.findSpellTrapByUid(uid);
+          if (target) {
+            this.sendSTToGraveyard(target.owner, target.slotIndex, ctx.label);
+          }
+        }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'REBORN_SELECT_GY': {
+        const opt = prompt.options.find((o) => o.id === unique[0])!;
+        const targetOwner = opt.owner!;
+        const targetUid = opt.uid!;
+        if (ctx.mode === 'premature_burial' || ctx.mode === 'call_of_the_haunted') {
+          this.completeSpecialSummonFromGy(ctx.caster, targetOwner, targetUid, 'ATK', ctx.linkUid);
+          if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+          return { ok: true };
+        }
+        const card = this.state.players[targetOwner].graveyard.find((c) => c.uid === targetUid);
+        if (!card) return { ok: true };
+        const def = this.getCard(card.cardId);
+        this.setPrompt({
+          kind: 'SELECT_SUMMON_POSITION',
+          player: ctx.caster,
+          title: `Invocar ${def.name} em qual posição?`,
+          description: `ATK ${def.atk ?? 0} / DEF ${def.def ?? 0}.`,
+          minSelect: 1,
+          maxSelect: 1,
+          options: [
+            { id: 'ATK', label: 'Posição de Ataque', detail: `ATK ${def.atk ?? 0}`, position: 'ATK' },
+            { id: 'DEF', label: 'Posição de Defesa', detail: `DEF ${def.def ?? 0}`, position: 'DEF' },
+          ],
+          canCancel: false,
+          context: {
+            type: 'REBORN_SELECT_POSITION',
+            caster: ctx.caster,
+            targetUid,
+            targetOwner,
+            mode: ctx.mode,
+          },
+        });
+        return { ok: true };
+      }
+      case 'REBORN_SELECT_POSITION': {
+        const position = unique[0] === 'DEF' ? 'DEF' : 'ATK';
+        this.completeSpecialSummonFromGy(ctx.caster, ctx.targetOwner, ctx.targetUid, position);
+        return { ok: true };
+      }
+      case 'RECOVER_SPELL_GY': {
+        const gy = this.state.players[ctx.caster].graveyard;
+        const idx = gy.findIndex((c) => c.uid === unique[0]);
+        if (idx !== -1) {
+          const [card] = gy.splice(idx, 1);
+          this.state.players[ctx.caster].hand.push(card);
+          this.addLog(`${this.state.players[ctx.caster].name} recuperou ${this.getCard(card.cardId).name} para a mão.`, 'spell');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'SEARCH_DECK_TO_HAND': {
+        const deck = this.state.players[ctx.caster].deck;
+        const idx = deck.findIndex((c) => c.uid === unique[0]);
+        if (idx !== -1) {
+          const [card] = deck.splice(idx, 1);
+          this.state.players[ctx.caster].hand.push(card);
+          this.shuffle(deck);
+          const def = this.getCard(card.cardId);
+          const label = ctx.caster === 'player' ? def.name : '1 monstro do Deck';
+          this.addLog(`${this.state.players[ctx.caster].name} buscou ${label} (${ctx.sourceLabel}) e embaralhou o Deck.`, 'spell');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'RECRUIT_FROM_DECK': {
+        const deck = this.state.players[ctx.caster].deck;
+        const idx = deck.findIndex((c) => c.uid === unique[0]);
+        const slotIndex = this.findEmptyMonsterSlot(ctx.caster);
+        if (idx !== -1 && slotIndex !== -1) {
+          const [card] = deck.splice(idx, 1);
+          this.shuffle(deck);
+          const slot = createEmptyMonsterSlot(card, 'ATK', this.state.turn);
+          this.state.players[ctx.caster].monsters[slotIndex] = slot;
+          const def = this.getCard(card.cardId);
+          this.addLog(`${this.state.players[ctx.caster].name} recrutou ${def.name} do Deck (${ctx.sourceLabel})!`, 'summon');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'MARAUDING_SPECIAL_HAND': {
+        const ps = this.state.players[ctx.caster];
+        const idx = ps.hand.findIndex((c) => c.uid === unique[0]);
+        const slotIndex = this.findEmptyMonsterSlot(ctx.caster);
+        if (idx !== -1 && slotIndex !== -1) {
+          const [card] = ps.hand.splice(idx, 1);
+          const slot = createEmptyMonsterSlot(card, 'ATK', this.state.turn);
+          ps.monsters[slotIndex] = slot;
+          this.addLog(`${ps.name} Invocou Especialmente ${this.getCard(card.cardId).name} (Capitão Saqueador)!`, 'summon');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'DD_WARRIOR_LADY_CONFIRM': {
+        if (unique[0] === 'YES') {
+          const s = this.findMonsterByUid(ctx.selfUid);
+          if (s) this.banishMonster(s.owner, s.slotIndex, 'D.D. Lady Guerreira');
+          const o = this.findMonsterByUid(ctx.oppUid);
+          if (o) this.banishMonster(o.owner, o.slotIndex, 'D.D. Lady Guerreira');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'ATTACK_TARGET': {
+        const opt = prompt.options.find((o) => o.id === unique[0])!;
+        if (opt.isDirectAttack) {
+          this.proceedAttackDeclaration(prompt.player, ctx.attackerSlot, null);
+        } else {
+          this.proceedAttackDeclaration(prompt.player, ctx.attackerSlot, opt.zoneIndex ?? null);
+        }
+        return { ok: true };
+      }
+      case 'SUMMON_RESPONSE': {
+        if (unique[0] === 'PASS') {
+          this.addLog(`${this.state.players[ctx.responder].name} deixou a invocação acontecer.`, 'info');
+          return { ok: true };
+        }
+        const stFound = this.findSpellTrapByUid(unique[0]);
+        if (stFound) {
+          const stDef = this.getCard(stFound.slot.card.cardId);
+          if (stDef.effectId === 'trap_hole') {
+            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+            const summoned = this.findMonsterByUid(ctx.summonedUid);
+            if (summoned) this.sendMonsterToGraveyard(summoned.owner, summoned.slotIndex, stDef.name);
+          } else if (stDef.effectId === 'bottomless_trap_hole') {
+            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+            const summoned = this.findMonsterByUid(ctx.summonedUid);
+            if (summoned) this.banishMonster(summoned.owner, summoned.slotIndex, stDef.name);
+          } else if (stDef.effectId === 'torrential_tribute') {
+            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+            for (const m of this.getAllMonsters()) {
+              this.sendMonsterToGraveyard(m.owner, m.slotIndex, stDef.name);
+            }
+          } else {
+            stFound.slot.faceUp = true;
+            this.resolveSpellOrTrapEffect(stFound.owner, stFound.slotIndex, false);
+          }
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'ATTACK_RESPONSE': {
+        if (unique[0] === 'PASS') {
+          this.addLog(`${this.state.players[ctx.responder].name} não respondeu ao ataque.`, 'info');
+          this.resumePendingBattleIfAny();
+          return { ok: true };
+        }
+
+        const opt = prompt.options.find((o) => o.id === unique[0])!;
+        if (opt.source === 'hand') {
+          const rs = this.state.players[ctx.responder];
+          const hIdx = rs.hand.findIndex((c) => c.uid === unique[0]);
+          if (hIdx !== -1) {
+            const [card] = rs.hand.splice(hIdx, 1);
+            rs.graveyard.push(card);
+            rs.kuribohActive = true;
+            this.addLog(`${rs.name} descartou ${this.getCard(card.cardId).name} para zerar o próximo dano de batalha!`, 'trap');
+          }
+          this.resumePendingBattleIfAny();
+          return { ok: true };
+        }
+
+        const stFound = this.findSpellTrapByUid(unique[0]);
+        if (!stFound) {
+          this.resumePendingBattleIfAny();
+          return { ok: true };
+        }
+        const stDef = this.getCard(stFound.slot.card.cardId);
+
+        if (stDef.effectId === 'mirror_force') {
+          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+          const atkOwner = ctx.attackerOwner;
+          for (let i = 0; i < 5; i++) {
+            const m = this.state.players[atkOwner].monsters[i];
+            if (m && m.position === 'ATK') {
+              this.sendMonsterToGraveyard(atkOwner, i, stDef.name);
+            }
+          }
+          this.pendingBattle = null;
+          this.drainPendingTriggers();
+        } else if (stDef.effectId === 'magic_cylinder') {
+          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+          const atk = this.findMonsterByUid(ctx.attackerUid);
+          if (atk) {
+            const dmg = this.getEffectiveAtk(atk.slot);
+            this.state.players[ctx.attackerOwner].lp = Math.max(0, this.state.players[ctx.attackerOwner].lp - dmg);
+            this.addLog(`${stDef.name} refletiu ${dmg} de dano em ${this.state.players[ctx.attackerOwner].name}! LP: ${this.state.players[ctx.attackerOwner].lp}`, 'damage');
+          }
+          this.pendingBattle = null;
+          this.checkLpWinner();
+          this.drainPendingTriggers();
+        } else if (stDef.effectId === 'sakuretsu_armor') {
+          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+          const atk = this.findMonsterByUid(ctx.attackerUid);
+          if (atk) {
+            this.sendMonsterToGraveyard(atk.owner, atk.slotIndex, stDef.name);
+          }
+          this.pendingBattle = null;
+          this.drainPendingTriggers();
+        } else if (stDef.effectId === 'negate_attack') {
+          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}! Fase de Batalha encerrada.`, 'trap');
+          this.pendingBattle = null;
+          this.state.phase = 'MAIN2';
+          this.drainPendingTriggers();
+        } else if (stDef.effectId === 'waboku') {
+          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
+          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
+          this.state.players[ctx.responder].wabokuActive = true;
+          this.resumePendingBattleIfAny();
+        } else {
+          stFound.slot.faceUp = true;
+          this.resolveSpellOrTrapEffect(stFound.owner, stFound.slotIndex, true);
+        }
+        return { ok: true };
+      }
+    }
+  }
+
+  private completeSpecialSummonFromGy(
+    caster: PlayerId,
+    targetOwner: PlayerId,
+    targetUid: string,
+    position: 'ATK' | 'DEF',
+    linkUid?: string,
+  ): void {
+    const gy = this.state.players[targetOwner].graveyard;
+    const idx = gy.findIndex((c) => c.uid === targetUid);
+    const slotIndex = this.findEmptyMonsterSlot(caster);
+    if (idx === -1 || slotIndex === -1) return;
+
+    const [card] = gy.splice(idx, 1);
+    const slot = createEmptyMonsterSlot(card, position, this.state.turn);
+    if (linkUid) {
+      slot.linkedTrapUid = linkUid;
+      const linkFound = this.findSpellTrapByUid(linkUid);
+      if (linkFound) {
+        linkFound.slot.linkedMonsterUid = card.uid;
+      }
+    }
+    this.state.players[caster].monsters[slotIndex] = slot;
+    const def = this.getCard(card.cardId);
+    this.addLog(
+      `${this.state.players[caster].name} reviveu ${def.name} em Posição de ${position === 'ATK' ? 'Ataque' : 'Defesa'}!`,
+      'summon',
+    );
+  }
+
+  private endTurn(): void {
+    const ending = this.state.activePlayer;
+    const next = getOpponent(ending);
+
+    for (const owner of ['player', 'opponent'] as const) {
+      const monsters = this.state.players[owner].monsters;
+      for (let i = 0; i < 5; i++) {
+        const m = monsters[i];
+        if (m && m.controlReturnsTo) {
+          const destOwner = m.controlReturnsTo;
+          m.controlReturnsTo = undefined;
+          const emptySlot = this.findEmptyMonsterSlot(destOwner);
+          monsters[i] = null;
+          if (emptySlot !== -1) {
+            this.state.players[destOwner].monsters[emptySlot] = m;
+            this.addLog(`${this.getCard(m.card.cardId).name} retornou para o controle de ${this.state.players[destOwner].name}.`, 'info');
+          } else {
+            this.detachAndDestroyEquipsForMonster(m.card.uid);
+            this.clearLinkedTrapForMonster(m);
+            this.state.players[m.card.owner].graveyard.push(m.card);
+            this.addLog(`${this.getCard(m.card.cardId).name} foi ao Cemitério (sem zona livre para retorno).`, 'info');
+          }
+        }
+      }
+    }
+
+    for (const owner of ['player', 'opponent'] as const) {
+      this.state.players[owner].wabokuActive = false;
+      this.state.players[owner].kuribohActive = false;
+      for (const m of this.state.players[owner].monsters) {
+        if (m) {
+          m.hasAttacked = false;
+          m.tempAtkMod = 0;
+          m.tempDefMod = 0;
+          m.halveOriginalAtkUntilEnd = false;
+        }
+      }
+    }
+
+    const oppST = this.state.players[next].spellsTraps;
+    for (let i = 0; i < 5; i++) {
+      const st = oppST[i];
+      if (st && st.faceUp && this.getCard(st.card.cardId).effectId === 'swords_of_revealing_light') {
+        st.turnsRemaining = (st.turnsRemaining ?? 1) - 1;
+        if (st.turnsRemaining <= 0) {
+          this.sendSTToGraveyard(next, i, 'expirou após 3 turnos');
+        }
+      }
+    }
+
+    this.state.players[ending].normalSummonUsed = false;
+    this.state.turn += 1;
+    this.state.activePlayer = next;
+    this.state.phase = 'MAIN1';
+    this.state.players[next].normalSummonUsed = false;
+
+    this.addLog(`--- Turno ${this.state.turn}: vez de ${this.state.players[next].name} ---`, 'info');
+    this.drawCard(next);
+  }
+}

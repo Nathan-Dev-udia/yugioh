@@ -2,8 +2,7 @@
  * Contrato canônico de cartas do Projeto Yugi.
  *
  * Toda a interface (bancada de duelo, inspetor de carta, deckbuilder e pacotes)
- * lê exclusivamente este formato, independente de o motor de regras por trás
- * ser `ocgcore` + `WindBot` (Caminho A) ou TypeScript próprio (Caminho B).
+ * lê exclusivamente este formato. O jogo opera em modo 100% PT-BR.
  */
 
 export type CardLang = 'pt' | 'en';
@@ -39,7 +38,7 @@ export type CardAttribute =
 export interface CardImages {
   /** Carta completa (normal) — URL remota de referência ou caminho local em cache */
   full?: string;
-  /** Miniatura para mão e deckbuilder */
+  /** Miniatura para mão, campo e deckbuilder */
   small?: string;
   /** Apenas a ilustração (sem moldura/texto) */
   cropped?: string;
@@ -52,20 +51,19 @@ export interface CardSetEntry {
 }
 
 /**
- * Mensagens específicas de prompt (`str1`..`str16`) vindas do `cards.cdb`.
- * Usadas no Caminho A quando o `ocgcore` referencia uma descrição de escolha
- * da própria carta. Índice 0 corresponde a `str1`.
+ * Mensagens específicas de prompt (`str1`..`str16`) vindas de um `cards.cdb`.
+ * Mantidas como opcionais no contrato apenas por compatibilidade futura.
  */
 export type CardPromptStrings = string[];
 
 export interface CardDef {
-  /** Passcode oficial de 8 dígitos (chave única em API, cards.cdb, Lua e .ydk) */
+  /** Passcode oficial de 8 dígitos (chave única em API, catálogo e decks) */
   id: number;
-  /** Nome exibido ao jogador (PT-BR quando disponível, fallback em EN) */
+  /** Nome exibido ao jogador (100% PT-BR) */
   name: string;
-  /** Nome original em inglês (útil para busca, logs e debug) */
+  /** Nome original em inglês (útil para busca, logs técnicos e debug) */
   originalName: string;
-  /** Descrição/texto de efeito exibido ao jogador */
+  /** Descrição/texto de efeito exibido ao jogador (100% PT-BR) */
   desc: string;
   /** Idioma efetivamente resolvido para `name` e `desc` */
   lang: CardLang;
@@ -90,10 +88,12 @@ export interface CardDef {
   archetype?: string;
   sets?: CardSetEntry[];
   images: CardImages;
-  /** Opcional (Caminho A): textos `str1`..`str16` do `cards.cdb` */
+  /** Opcional: textos `str1`..`str16` de um `cards.cdb` */
   promptStrings?: CardPromptStrings;
-  /** Opcional (Caminho B): identificador do handler/receita executável em TS */
+  /** Identificador do handler/receita executável no motor TypeScript */
   effectId?: string;
+  /** Parâmetros numéricos ou textuais do efeito (ex.: `{ count: 2 }`, `{ atk: 1000 }`) */
+  effectParams?: Record<string, number | string>;
 }
 
 export interface CardCatalog {

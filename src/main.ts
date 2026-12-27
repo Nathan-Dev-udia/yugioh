@@ -9,12 +9,15 @@ app.innerHTML = `
   <main class="page">
     <header class="hub-header">
       <div>
-        <h1>Projeto Yugi <span class="badge badge-warn">Fase 0 — Base</span></h1>
+        <h1>Projeto Yugi <span class="badge badge-ok">Fase 1 — Duelo Jogável</span></h1>
         <p class="subtitle">
-          Yu-Gi-Oh! + progressão RPG estilo Pokémon • Arquitetura multipágina inspirada no <code>projeto-mago</code>
+          100% PT-BR • Motor próprio em TypeScript (Caminho B) • Mapa 3D estilo brinquedo previsto na Fase 3
         </p>
       </div>
-      <a class="btn btn-primary" href="/duelo.html">Abrir bancada /duelo.html →</a>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <a class="btn btn-primary" href="/duelo.html">Abrir /duelo.html →</a>
+        <a class="btn" href="/duelo.html?bot=auto">Rodar teste automático</a>
+      </div>
     </header>
 
     <section class="grid-2">
@@ -24,19 +27,20 @@ app.innerHTML = `
           Cada sistema é construído e validado em uma página própria antes de integrar tudo no jogo.
         </p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          <a class="btn btn-primary" href="/duelo.html">/duelo.html — Bancada feia de duelo (Fase 1)</a>
+          <a class="btn btn-primary" href="/duelo.html">/duelo.html — Duelo jogável vs IA (Fase 1)</a>
+          <a class="btn" href="/duelo.html?bot=auto">/duelo.html?bot=auto — Bot de teste na UI</a>
           <button class="btn" disabled>/deck.html — Deckbuilder &amp; pacotes (Fase 2)</button>
-          <button class="btn" disabled>/mapa.html — Mapa RPG estilo Pokémon (Fase 3)</button>
+          <button class="btn" disabled>/mapa.html — Mapa RPG 3D estilo Pokémon (Fase 3)</button>
         </div>
       </article>
 
       <article class="panel">
         <h2>Roteiro resumido</h2>
         <ol class="phase-list">
-          <li><strong>Fase 0 (atual):</strong> base Vite + TS estrito, documentação, contrato <code>CardDef</code> e esqueleto da bancada.</li>
-          <li><strong>Fase 1 (teste de fogo):</strong> duelo feio de ponta a ponta sem travar em prompts + bot de teste.</li>
-          <li><strong>Fase 2:</strong> script offline de cartas (PT-BR/EN + imagens locais), deckbuilder e pacotes.</li>
-          <li><strong>Fase 3:</strong> mapa estilo Pokémon, NPCs, progressão e save.</li>
+          <li><strong>Fase 0 (concluída):</strong> base Vite + TS estrito, docs e decisões fechadas (Caminho B, 100% PT-BR, 3D na Fase 3).</li>
+          <li><strong>Fase 1 (atual):</strong> 34 cartas PT-BR em cache local, motor TS puro, IA genérica e bancada <code>/duelo.html</code> jogável.</li>
+          <li><strong>Fase 2:</strong> expandir pool para ~150–250 cartas PT-BR, deckbuilder e abertura de pacotes.</li>
+          <li><strong>Fase 3:</strong> instalar <code>three</code>, mapa 3D estilo brinquedo, NPCs, progressão e save.</li>
         </ol>
       </article>
     </section>
@@ -45,9 +49,9 @@ app.innerHTML = `
       <h2>Documentação do repositório</h2>
       <ul class="phase-list">
         <li><code>AGENTS.md</code> — regras do workspace para agentes de IA.</li>
-        <li><code>docs/VISAO_E_DIRECAO.md</code> — proposta, comparação Caminho A (<code>ocgcore</code> + <code>WindBot</code>) vs Caminho B (TS próprio) e decisão 3D vs 2D.</li>
-        <li><code>docs/CARTAS_E_DADOS.md</code> — YGOPRODeck API v7, fallback PT-BR/EN, cache offline, <code>cards.cdb</code> / <code>CardScripts</code> e separação texto vs lógica.</li>
-        <li><code>docs/ANDAMENTO.md</code> — retrato atual e decisões abertas do Nathan.</li>
+        <li><code>docs/VISAO_E_DIRECAO.md</code> — proposta, pilares e decisões fechadas (27/12/2026).</li>
+        <li><code>docs/CARTAS_E_DADOS.md</code> — sincronizador offline 100% PT-BR, imagens locais e efeitos data-driven.</li>
+        <li><code>docs/ANDAMENTO.md</code> — retrato atual e próximas etapas.</li>
       </ul>
     </section>
   </main>

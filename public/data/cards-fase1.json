@@ -1,0 +1,2392 @@
+{
+  "version": "fase1-v2",
+  "generatedAt": "2026-12-27T04:02:30.964Z",
+  "source": "ygoprodeck",
+  "cards": {
+    "549481": {
+      "id": 549481,
+      "name": "Rato Prevenido",
+      "originalName": "Prevent Rat",
+      "desc": "Esta criatura é protegida por uma rigída camada de pêlos e é excelente ao defender-se.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast",
+      "images": {
+        "small": "/cards/549481.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 500,
+      "def": 2000,
+      "level": 4
+    },
+    "1784619": {
+      "id": 1784619,
+      "name": "Uraby",
+      "originalName": "Uraby",
+      "desc": "Rápido como o vento, este dinossauro dilacera os inimigos com suas garras afiadas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dinosaur",
+      "images": {
+        "small": "/cards/1784619.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1500,
+      "def": 800,
+      "level": 4
+    },
+    "2460565": {
+      "id": 2460565,
+      "name": "Capitão Saqueador",
+      "originalName": "Marauding Captain",
+      "desc": "Seu oponente não pode escolher atacar monstros Guerreiro, exceto este. Quando este card for Invocado por Invocação-Normal: você pode Invocar por Invocação-Especial 1 monstro de Nível 4 ou menos da sua mão.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/2460565.jpg"
+      },
+      "effectId": "on_summon_special_hand_lv4",
+      "attribute": "EARTH",
+      "atk": 1200,
+      "def": 400,
+      "level": 3
+    },
+    "4031928": {
+      "id": 4031928,
+      "name": "Mudança de Opinião",
+      "originalName": "Change of Heart",
+      "desc": "Escolha 1 monstro no Campo do seu adversário e controle-o até o final do seu turno.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/4031928.jpg"
+      },
+      "effectId": "change_of_heart"
+    },
+    "4206964": {
+      "id": 4206964,
+      "name": "Buraco Armadilha",
+      "originalName": "Trap Hole",
+      "desc": "Quando seu oponente Invocar por Invocação-Normal ou Virar 1 monstro com 1000 ou mais de ATK: escolha o monstro; destrua o alvo.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/4206964.jpg"
+      },
+      "effectId": "trap_hole",
+      "archetype": "Hole"
+    },
+    "4335645": {
+      "id": 4335645,
+      "name": "Newdoria",
+      "originalName": "Newdoria",
+      "desc": "Se este card for destruído em batalha e enviado para o Cemitério: escolha 1 monstro no campo; destrua o alvo.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/4335645.jpg"
+      },
+      "effectId": "gy_battle_destroy_monster",
+      "attribute": "DARK",
+      "atk": 1200,
+      "def": 800,
+      "level": 4
+    },
+    "4929256": {
+      "id": 4929256,
+      "name": "Mebius, o Monarca Frio como o Gelo",
+      "originalName": "Mobius the Frost Monarch",
+      "desc": "Quando este card for Invocado por Invocação-Tributo: você pode escolher até 2 Cards de Magia/Armadilha no campo; destrua os alvos.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Aqua",
+      "images": {
+        "small": "/cards/4929256.jpg"
+      },
+      "effectId": "tribute_summon_destroy_st_up_to_2",
+      "attribute": "WATER",
+      "atk": 2400,
+      "def": 1000,
+      "level": 6,
+      "archetype": "Monarch"
+    },
+    "5053103": {
+      "id": 5053103,
+      "name": "Touro Guerreiro",
+      "originalName": "Battle Ox",
+      "desc": "Um monstro com tremendo poder que destrói seus inimigos com um único golpe do seu machado.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/5053103.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1700,
+      "def": 1000,
+      "level": 4
+    },
+    "5318639": {
+      "id": 5318639,
+      "name": "Tufão Espacial Místico",
+      "originalName": "Mystical Space Typhoon",
+      "desc": "Escolha 1 Magia/Armadilha no campo; destrua o alvo.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Quick-Play",
+      "images": {
+        "small": "/cards/5318639.jpg"
+      },
+      "effectId": "destroy_spell_trap"
+    },
+    "5464695": {
+      "id": 5464695,
+      "name": "Inpachi em Chamas",
+      "originalName": "Blazing Inpachi",
+      "desc": "Um espírito de madeira perverso, agora a arder em chamas. O seu ataque de fogo é poderoso, mas em breve ele não será nada a não ser cinzas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Pyro",
+      "images": {
+        "small": "/cards/5464695.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "FIRE",
+      "atk": 1850,
+      "def": 0,
+      "level": 4
+    },
+    "6631034": {
+      "id": 6631034,
+      "name": "Gelidossauro",
+      "originalName": "Frostosaurus",
+      "desc": "O metabolismo desse monstro permite que ele suporte longos períodos de frio, acumulando poder para se tornar uma criatura de gelo sólido! Nada pode suportar essas temperaturas, especialmente as vítimas dessa torrente glacial.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dinosaur",
+      "images": {
+        "small": "/cards/6631034.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WATER",
+      "atk": 2600,
+      "def": 1700,
+      "level": 6
+    },
+    "7359741": {
+      "id": 7359741,
+      "name": "Caçador Mecânico",
+      "originalName": "Mechanicalchaser",
+      "desc": "Um caçador que persegue incansavelmente seu alvo por ordem do Rei Máquina.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/7359741.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1850,
+      "def": 800,
+      "level": 4
+    },
+    "7572887": {
+      "id": 7572887,
+      "name": "D.D. Lady Guerreira",
+      "originalName": "D.D. Warrior Lady",
+      "desc": "Depois do cálculo de dano, quando este card batalhar um monstro do oponente: você pode banir esse monstro e, além disso, bana este card.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/7572887.jpg"
+      },
+      "effectId": "dd_warrior_lady",
+      "attribute": "LIGHT",
+      "atk": 1500,
+      "def": 1600,
+      "level": 4,
+      "archetype": "D.D."
+    },
+    "10012614": {
+      "id": 10012614,
+      "name": "Estandarte da Coragem",
+      "originalName": "Banner of Courage",
+      "desc": "Apenas durante sua Fase de Batalha, todos os monstros que você controla ganham 200 de ATK.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Continuous",
+      "images": {
+        "small": "/cards/10012614.jpg"
+      },
+      "effectId": "banner_of_courage"
+    },
+    "10189126": {
+      "id": 10189126,
+      "name": "Feiticeiro Mascarado",
+      "originalName": "Masked Sorcerer",
+      "desc": "Quando este card inflige dano de batalha ao seu adversário, compre 1 card do seu Deck.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/10189126.jpg"
+      },
+      "effectId": "battle_damage_draw_1",
+      "attribute": "DARK",
+      "atk": 900,
+      "def": 1400,
+      "level": 4
+    },
+    "11091375": {
+      "id": 11091375,
+      "name": "Dragão do Brilho",
+      "originalName": "Luster Dragon",
+      "desc": "Um lindo dragão coberto com safiras. Ele não gosta de lutar, mas tem um poder de ataque incrível.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/11091375.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 1900,
+      "def": 1600,
+      "level": 4
+    },
+    "11321183": {
+      "id": 11321183,
+      "name": "Lâmina Sombria",
+      "originalName": "Dark Blade",
+      "desc": "Dizem que ele é um guerreiro manipulador de dragões do mundo sombrio. O seu ataque é tremendo, usando as suas grandes espadas com poder malicioso.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/11321183.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1800,
+      "def": 1500,
+      "level": 4,
+      "archetype": "Dark World"
+    },
+    "11384280": {
+      "id": 11384280,
+      "name": "Soldado Canhão",
+      "originalName": "Cannon Soldier",
+      "desc": "Ofereça 1 monstro no seu Campo como Tributo para infligir 500 pontos de dano aos Life Points do seu adversário.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/11384280.jpg"
+      },
+      "effectId": "tribute_burn",
+      "attribute": "DARK",
+      "atk": 1400,
+      "def": 1300,
+      "level": 4,
+      "effectParams": {
+        "amount": 500
+      }
+    },
+    "12580477": {
+      "id": 12580477,
+      "name": "Raigeki",
+      "originalName": "Raigeki",
+      "desc": "Destrua todos os monstros que seu oponente controla.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/12580477.jpg"
+      },
+      "effectId": "destroy_opp_monsters"
+    },
+    "12607053": {
+      "id": 12607053,
+      "name": "Waboku",
+      "originalName": "Waboku",
+      "desc": "Você não sofre dano de batalha neste turno. Seus monstros não podem ser destruídos em batalha neste turno.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/12607053.jpg"
+      },
+      "effectId": "waboku"
+    },
+    "13039848": {
+      "id": 13039848,
+      "name": "Soldado de Pedra Gigante",
+      "originalName": "Giant Soldier of Stone",
+      "desc": "Um guerreiro gigante feito de pedra. Um soco desta criatura faz com que a terra estremeça.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Rock",
+      "images": {
+        "small": "/cards/13039848.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1300,
+      "def": 2000,
+      "level": 3
+    },
+    "13179332": {
+      "id": 13179332,
+      "name": "Carvão Inpachi",
+      "originalName": "Charcoal Inpachi",
+      "desc": "Um perverso espírito de madeira que se extinguiu. O churrasco na brasa com esse carvão é tão incrível que todos dizem que não tem preço.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Pyro",
+      "images": {
+        "small": "/cards/13179332.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "FIRE",
+      "atk": 100,
+      "def": 2100,
+      "level": 1
+    },
+    "13945283": {
+      "id": 13945283,
+      "name": "Barreira Ilusória",
+      "originalName": "Wall of Illusion",
+      "desc": "Se este card for atacado por um monstro, depois do cálculo de dano: devolva esse monstro para a mão.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/13945283.jpg"
+      },
+      "effectId": "wall_of_illusion",
+      "attribute": "DARK",
+      "atk": 1000,
+      "def": 1850,
+      "level": 4
+    },
+    "14087893": {
+      "id": 14087893,
+      "name": "Livro da Lua",
+      "originalName": "Book of Moon",
+      "desc": "Escolha 1 monstro com a face para cima no campo; coloque o alvo com a face para baixo em Posição de Defesa.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Quick-Play",
+      "images": {
+        "small": "/cards/14087893.jpg"
+      },
+      "effectId": "book_of_moon",
+      "archetype": "Book of"
+    },
+    "14315573": {
+      "id": 14315573,
+      "name": "Negativação de Ataque",
+      "originalName": "Negate Attack",
+      "desc": "Quando um monstro do oponente declarar um ataque: escolha o monstro atacante; negue o ataque e, depois, encerre a Fase de Batalha.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Counter",
+      "images": {
+        "small": "/cards/14315573.jpg"
+      },
+      "effectId": "negate_attack"
+    },
+    "14531242": {
+      "id": 14531242,
+      "name": "Opticlope",
+      "originalName": "Opticlops",
+      "desc": "Um gigante com um só olho que serve o \"Governante Sombrio Ha Des\". Ele empala os seus inimigos com um chifre afiado, partindo-os em pedaços.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/14531242.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1800,
+      "def": 1700,
+      "level": 4
+    },
+    "14898066": {
+      "id": 14898066,
+      "name": "Ginete Vorse",
+      "originalName": "Vorse Raider",
+      "desc": "Esta perversa Besta-Guerreira faz todo tipo de coisas terríveis inimagináveis e adora fazê-las! O seu machado carrega as marcas das suas incontáveis vítimas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/14898066.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1900,
+      "def": 1200,
+      "level": 4
+    },
+    "15025844": {
+      "id": 15025844,
+      "name": "Elfa Mística",
+      "originalName": "Mystical Elf",
+      "desc": "Uma elfa delicada com pouco poder de ataque, mas com uma incrível defesa proveniente de poderes místicos.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/15025844.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "LIGHT",
+      "atk": 800,
+      "def": 2000,
+      "level": 4
+    },
+    "17658803": {
+      "id": 17658803,
+      "name": "Dragão do Brilho nº 2",
+      "originalName": "Luster Dragon #2",
+      "desc": "Este dragão se alimenta de esmeraldas. As pessoas são encantadas por este monstro, mesmo quando atacadas, e poucas vivem para falar de sua beleza.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/17658803.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 2400,
+      "def": 1400,
+      "level": 6
+    },
+    "17814387": {
+      "id": 17814387,
+      "name": "Reforços",
+      "originalName": "Reinforcements",
+      "desc": "Escolha 1 monstro com a face para cima no campo; ele ganha 500 de ATK até o final deste turno.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/17814387.jpg"
+      },
+      "effectId": "temp_atk_boost",
+      "effectParams": {
+        "atk": 500
+      }
+    },
+    "18036057": {
+      "id": 18036057,
+      "name": "Cavaleiro Celeste Parshath",
+      "originalName": "Airknight Parshath",
+      "desc": "Se este card atacar um monstro em Posição de Defesa, cause dano de batalha perfurante. Se este card causar dano de batalha ao seu oponente: compre 1 card.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fairy",
+      "images": {
+        "small": "/cards/18036057.jpg"
+      },
+      "effectId": "piercing_draw_1",
+      "attribute": "LIGHT",
+      "atk": 1900,
+      "def": 1400,
+      "level": 5,
+      "archetype": "Parshath"
+    },
+    "18161786": {
+      "id": 18161786,
+      "name": "Zona de Plasma Mística",
+      "originalName": "Mystic Plasma Zone",
+      "desc": "Aumente o ATK de todos os monstros das TREVAS em 500 pontos e diminua os seus DEF em 400 pontos.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/18161786.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostAttr": "DARK",
+        "atkBoost": 500,
+        "defBoost": -400
+      }
+    },
+    "19384334": {
+      "id": 19384334,
+      "name": "Destruição por Derretimento",
+      "originalName": "Molten Destruction",
+      "desc": "Aumente o ATK de todos os monstros do FOGO em 500 pontos e diminua os seus DEF em 400 pontos.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/19384334.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostAttr": "FIRE",
+        "atkBoost": 500,
+        "defBoost": -400
+      }
+    },
+    "19523799": {
+      "id": 19523799,
+      "name": "Ookazi",
+      "originalName": "Ookazi",
+      "desc": "Inflija 800 pontos de dano aos Life Points do seu adversário.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/19523799.jpg"
+      },
+      "effectId": "burn_lp",
+      "effectParams": {
+        "amount": 800
+      }
+    },
+    "19613556": {
+      "id": 19613556,
+      "name": "Tempestade Pesada",
+      "originalName": "Heavy Storm",
+      "desc": "Destrua todos os Cards de Magia e Armadilha no campo.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/19613556.jpg"
+      },
+      "effectId": "destroy_all_spell_traps"
+    },
+    "22702055": {
+      "id": 22702055,
+      "name": "Umi",
+      "originalName": "Umi",
+      "desc": "Todos os monstros Peixe, Serpente Marinha, Trovão e Aqua no campo ganham 200 de ATK/DEF e, além disso, todos os monstros Máquina e Piro no campo perdem 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/22702055.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "archetype": "Umi",
+      "effectParams": {
+        "boostRaces": "Fish,Sea Serpent,Thunder,Aqua",
+        "nerfRaces": "Machine,Pyro",
+        "atkBoost": 200,
+        "defBoost": 200,
+        "atkNerf": 200,
+        "defNerf": 200
+      }
+    },
+    "23205979": {
+      "id": 23205979,
+      "name": "Ceifeiro de Espíritos",
+      "originalName": "Spirit Reaper",
+      "desc": "Não pode ser destruído em batalha. Depois de resolver um efeito de card que escolher como alvo este card com a face para cima, destrua este card. Quando este card causar dano de batalha ao seu oponente em um ataque direto: descarte 1 card aleatório da mão dele.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Zombie",
+      "images": {
+        "small": "/cards/23205979.jpg"
+      },
+      "effectId": "spirit_reaper",
+      "attribute": "DARK",
+      "atk": 300,
+      "def": 200,
+      "level": 3
+    },
+    "23424603": {
+      "id": 23424603,
+      "name": "Terra Árida",
+      "originalName": "Wasteland",
+      "desc": "Todos os monstros Dinossauro, Zumbi e Rocha no campo ganham 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/23424603.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostRaces": "Dinosaur,Zombie,Rock",
+        "atkBoost": 200,
+        "defBoost": 200
+      }
+    },
+    "23635815": {
+      "id": 23635815,
+      "name": "Jerry, Homem Feijão",
+      "originalName": "Jerry Beans Man",
+      "desc": "Jerry, um soldado feijão, acredita que é o mais forte guerreiro do mundo, mas as suas verdadeiras habilidades ainda não foram testadas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Plant",
+      "images": {
+        "small": "/cards/23635815.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1750,
+      "def": 0,
+      "level": 3
+    },
+    "23771716": {
+      "id": 23771716,
+      "name": "Peixe de 7 Cores",
+      "originalName": "7 Colored Fish",
+      "desc": "Um raro peixe arco-íris que nunca foi apanhado por homens mortais.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fish",
+      "images": {
+        "small": "/cards/23771716.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WATER",
+      "atk": 1800,
+      "def": 800,
+      "level": 4
+    },
+    "24068492": {
+      "id": 24068492,
+      "name": "Apenas Sobremesas",
+      "originalName": "Just Desserts",
+      "desc": "Cause 500 de dano ao seu oponente para cada monstro que ele controla.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/24068492.jpg"
+      },
+      "effectId": "burn_per_opp_monster",
+      "effectParams": {
+        "amount": 500
+      }
+    },
+    "24611934": {
+      "id": 24611934,
+      "name": "Ryu-Kishin Potencializado",
+      "originalName": "Ryu-Kishin Powered",
+      "desc": "Um gárgula melhorado pelos poderes das trevas. Garras bem afiadas o tornam um forte adversário.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/24611934.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1600,
+      "def": 1200,
+      "level": 4
+    },
+    "26202165": {
+      "id": 26202165,
+      "name": "Sangan",
+      "originalName": "Sangan",
+      "desc": "Se este card for enviado do campo para o Cemitério: adicione 1 monstro com 1500 ou menos de ATK do seu Deck à sua mão, mas você não pode ativar cards, ou os efeitos de cards, com esse nome pelo resto deste turno. Você só pode usar este efeito de \"Sangan\" uma vez por turno.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/26202165.jpg"
+      },
+      "effectId": "gy_search_monster_1500",
+      "attribute": "DARK",
+      "atk": 1000,
+      "def": 600,
+      "level": 3
+    },
+    "28279543": {
+      "id": 28279543,
+      "name": "Maldição do Dragão",
+      "originalName": "Curse of Dragon",
+      "desc": "Um dragão perverso que se apoia nas forças das trevas para executar um poderoso ataque.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/28279543.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 2000,
+      "def": 1500,
+      "level": 5,
+      "archetype": "Gaia The Fierce Knight"
+    },
+    "29401950": {
+      "id": 29401950,
+      "name": "Buraco Armadilha Sem Fundo",
+      "originalName": "Bottomless Trap Hole",
+      "desc": "Quando seu oponente Invocar um ou mais monstros com 1500 ou mais de ATK: destrua esse(s) monstro(s) com 1500 ou mais de ATK e, se isso acontecer, bana-o(s).",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/29401950.jpg"
+      },
+      "effectId": "bottomless_trap_hole",
+      "archetype": "Hole"
+    },
+    "31305911": {
+      "id": 31305911,
+      "name": "Marshmallon",
+      "originalName": "Marshmallon",
+      "desc": "Não pode ser destruído em batalha. Depois do cálculo de dano, se este card foi atacado e estava com a face para baixo no começo da Etapa de Dano: o duelista atacante sofre 1000 de dano.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fairy",
+      "images": {
+        "small": "/cards/31305911.jpg"
+      },
+      "effectId": "marshmallon",
+      "attribute": "LIGHT",
+      "atk": 300,
+      "def": 500,
+      "level": 3
+    },
+    "31553716": {
+      "id": 31553716,
+      "name": "Dragão Lança",
+      "originalName": "Spear Dragon",
+      "desc": "Durante uma batalha entre esta carta atacando e um monstro na Posição de Defesa cuja DEF é menor que o ATK desta carta, inflija a diferença como Dano de Batalha ao seu oponente. Se esta carta ataca, ela é alterada para a Posição de Defesa no fim da Damage Step.\n",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/31553716.jpg"
+      },
+      "effectId": "spear_dragon",
+      "attribute": "WIND",
+      "atk": 1900,
+      "def": 0,
+      "level": 4
+    },
+    "31560081": {
+      "id": 31560081,
+      "name": "Maga da Fé",
+      "originalName": "Magician of Faith",
+      "desc": "VIRE: Escolha 1 Magia no seu Cemitério; adicione o alvo à sua mão.",
+      "lang": "pt",
+      "type": "Flip Effect Monster",
+      "frameType": "effect",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/31560081.jpg"
+      },
+      "effectId": "flip_recover_spell",
+      "attribute": "LIGHT",
+      "atk": 300,
+      "def": 400,
+      "level": 1
+    },
+    "32012842": {
+      "id": 32012842,
+      "name": "Escudo do Milênio",
+      "originalName": "Millennium Shield",
+      "desc": "Dizem que esse escudo famoso pertencia a um antigo Faraó egípcio. As lendas dizem que seu poder é capaz de bloquear qualquer ataque.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/32012842.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 0,
+      "def": 3000,
+      "level": 5
+    },
+    "32807846": {
+      "id": 32807846,
+      "name": "Reforço do Exército",
+      "originalName": "Reinforcement of the Army",
+      "desc": "Adicione 1 monstro Guerreiro de Nível 4 ou menos do seu Deck à sua mão.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/32807846.jpg"
+      },
+      "effectId": "search_deck_race",
+      "effectParams": {
+        "race": "Warrior",
+        "maxLevel": 4
+      }
+    },
+    "32809211": {
+      "id": 32809211,
+      "name": "Jinzo Nº 7",
+      "originalName": "Jinzo #7",
+      "desc": "Este monstro pode atacar diretamente os Life Points do seu adversário.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/32809211.jpg"
+      },
+      "effectId": "direct_attacker",
+      "attribute": "DARK",
+      "atk": 500,
+      "def": 400,
+      "level": 2,
+      "archetype": "Jinzo"
+    },
+    "35052053": {
+      "id": 35052053,
+      "name": "Cavaleiro Insecto",
+      "originalName": "Insect Knight",
+      "desc": "De todos os lutadores insecto, ele é o modelo dos Invasores Insecto Indestructíveis, à qual apenas a elite da elite pode entrar. Já não podemos ignorar as suas habilidade de batalha sem rival.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Insect",
+      "images": {
+        "small": "/cards/35052053.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1900,
+      "def": 1500,
+      "level": 4
+    },
+    "37265642": {
+      "id": 37265642,
+      "name": "Sabressauro",
+      "originalName": "Sabersaurus",
+      "desc": "Este dinossauro, normalmente gentil, gosta de relaxar em seu lar nas pradarias. Mas se ele se zanga, fica extremamente furioso.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dinosaur",
+      "images": {
+        "small": "/cards/37265642.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1900,
+      "def": 500,
+      "level": 4
+    },
+    "38033123": {
+      "id": 38033123,
+      "name": "Pequena Maga Negra",
+      "originalName": "Dark Magician Girl",
+      "desc": "Ganha 300 de ATK para cada \"Mago Negro\" ou \"Mago do Caos das Trevas\" nos Cemitérios.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/38033123.jpg"
+      },
+      "effectId": "dark_magician_girl",
+      "attribute": "DARK",
+      "atk": 2000,
+      "def": 1700,
+      "level": 6,
+      "archetype": "Dark Magician"
+    },
+    "38289717": {
+      "id": 38289717,
+      "name": "Dragão Rastejante #2",
+      "originalName": "Crawling Dragon #2",
+      "desc": "Um dragão poderoso com dentes capazes de transformar quase tudo em pó.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dinosaur",
+      "images": {
+        "small": "/cards/38289717.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1600,
+      "def": 1200,
+      "level": 4
+    },
+    "40619825": {
+      "id": 40619825,
+      "name": "Machado do Desespero",
+      "originalName": "Axe of Despair",
+      "desc": "(Este card deve ser sempre considerado como um card \"Arquidemônio\".)\nO monstro equipado ganha 1000 de ATK. Quando este card for enviado do campo para o Cemitério: você pode oferecer 1 monstro como Tributo; coloque este card no topo do seu Deck.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/40619825.jpg"
+      },
+      "effectId": "equip_atk_boost",
+      "archetype": "Archfiend",
+      "effectParams": {
+        "atk": 1000
+      }
+    },
+    "40640058": {
+      "id": 40640058,
+      "name": "Kuriboh",
+      "originalName": "Kuriboh",
+      "desc": "Durante o cálculo de dano, se um monstro do seu oponente atacar (Efeito Rápido): você pode descartar este card; você não sofre dano de batalha dessa batalha.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/40640058.jpg"
+      },
+      "effectId": "hand_negate_battle_damage",
+      "attribute": "DARK",
+      "atk": 300,
+      "def": 200,
+      "level": 1,
+      "archetype": "Kuriboh"
+    },
+    "41392891": {
+      "id": 41392891,
+      "name": "Diabrete Selvagem",
+      "originalName": "Feral Imp",
+      "desc": "Um pequeno demônio brincalhão que se esconde na escuridão, esperando para atacar um inimigo descuidado.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/41392891.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1300,
+      "def": 1400,
+      "level": 4
+    },
+    "43096270": {
+      "id": 43096270,
+      "name": "Dragão de Alexandrita",
+      "originalName": "Alexandrite Dragon",
+      "desc": "Muitas das joias perdidas dos czares podem ser encontradas nas escamas desse precioso dragão. Seus criadores continuam um mistério, assim como a forma como eles adquiriram os tesouros imperiais. Mas quem quer que encontre esse dragão terá encontrado o pote de ouro… sabendo disso ou não.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/43096270.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "LIGHT",
+      "atk": 2000,
+      "def": 100,
+      "level": 4
+    },
+    "44095762": {
+      "id": 44095762,
+      "name": "Força do Espelho",
+      "originalName": "Mirror Force",
+      "desc": "Quando um monstro do oponente declarar um ataque: destrua todos os monstros em Posição de Ataque do seu oponente.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/44095762.jpg"
+      },
+      "effectId": "mirror_force"
+    },
+    "44209392": {
+      "id": 44209392,
+      "name": "Muralhas do Castelo",
+      "originalName": "Castle Walls",
+      "desc": "Aumente o DEF de 1 monstro à sua escolha em 500 pontos durante o turno em que este card é Activado.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/44209392.jpg"
+      },
+      "effectId": "temp_def_boost",
+      "effectParams": {
+        "def": 500
+      }
+    },
+    "46918794": {
+      "id": 46918794,
+      "name": "Fogo Medonho",
+      "originalName": "Tremendous Fire",
+      "desc": "Inflija 1000 pontos de dano aos Life Points do seu adversário e 500 pontos de dano aos seus Life Points.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/46918794.jpg"
+      },
+      "effectId": "burn_both",
+      "effectParams": {
+        "opp": 1000,
+        "self": 500
+      }
+    },
+    "46986415": {
+      "id": 46986415,
+      "name": "Mago Negro",
+      "originalName": "Dark Magician",
+      "desc": "O mago definitivo em termos de ataque e defesa.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/46986415.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 2500,
+      "def": 2100,
+      "level": 7,
+      "archetype": "Dark Magician"
+    },
+    "48305365": {
+      "id": 48305365,
+      "name": "Predador com Machado",
+      "originalName": "Axe Raider",
+      "desc": "Um monstro de tremenda força e agilidade que brande seu machado.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/48305365.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1700,
+      "def": 1150,
+      "level": 4
+    },
+    "49003308": {
+      "id": 49003308,
+      "name": "Gagagigo",
+      "originalName": "Gagagigo",
+      "desc": "Este pequeno malvado costumava ter um mau coração, mas ao conhecer uma pessoa especial, ele descobriu a justiça.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Reptile",
+      "images": {
+        "small": "/cards/49003308.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WATER",
+      "atk": 1850,
+      "def": 1000,
+      "level": 4
+    },
+    "49881766": {
+      "id": 49881766,
+      "name": "Soldado Archfiend",
+      "originalName": "Archfiend Soldier",
+      "desc": "Um perito em batalha que pertence a uma unidade diabólica. Ele é famoso porque faz sempre o seu trabalho.\n\n(Este card deve ser sempre considerado como um card \"Arquidemônio\".)",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/49881766.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1900,
+      "def": 1500,
+      "level": 4,
+      "archetype": "Archfiend"
+    },
+    "50913601": {
+      "id": 50913601,
+      "name": "Montanha",
+      "originalName": "Mountain",
+      "desc": "Todos os monstros Dragão, Besta Alada e Trovão no campo ganham 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/50913601.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostRaces": "Dragon,Winged Beast,Thunder",
+        "atkBoost": 200,
+        "defBoost": 200
+      }
+    },
+    "50930991": {
+      "id": 50930991,
+      "name": "Neo, o Espadachim Mágico",
+      "originalName": "Neo the Magic Swordsman",
+      "desc": "Um viajante dimensional que além de praticar as artes mágicas, também é um mestre com a espada e artes marciais.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/50930991.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "LIGHT",
+      "atk": 1700,
+      "def": 1000,
+      "level": 4
+    },
+    "51945556": {
+      "id": 51945556,
+      "name": "Zaborg o Trovão Monarca",
+      "originalName": "Zaborg the Thunder Monarch",
+      "desc": "Se este card for Invocado por Invocação-Tributo: escolha 1 monstro no campo; destrua o alvo.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Thunder",
+      "images": {
+        "small": "/cards/51945556.jpg"
+      },
+      "effectId": "tribute_summon_destroy_monster",
+      "attribute": "LIGHT",
+      "atk": 2400,
+      "def": 1000,
+      "level": 5,
+      "archetype": "Monarch"
+    },
+    "53129443": {
+      "id": 53129443,
+      "name": "Buraco Negro",
+      "originalName": "Dark Hole",
+      "desc": "Destrua todos os monstros no campo.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/53129443.jpg"
+      },
+      "effectId": "destroy_all_monsters",
+      "archetype": "Hole"
+    },
+    "53582587": {
+      "id": 53582587,
+      "name": "Tributo Torrencial",
+      "originalName": "Torrential Tribute",
+      "desc": "Quando um ou mais monstros forem Invocados: destrua todos os monstros no campo.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/53582587.jpg"
+      },
+      "effectId": "torrential_tribute"
+    },
+    "54652250": {
+      "id": 54652250,
+      "name": "Inseto Devorador de Homens",
+      "originalName": "Man-Eater Bug",
+      "desc": "VIRE: Escolha 1 monstro no campo; destrua-o.",
+      "lang": "pt",
+      "type": "Flip Effect Monster",
+      "frameType": "effect",
+      "race": "Insect",
+      "images": {
+        "small": "/cards/54652250.jpg"
+      },
+      "effectId": "flip_destroy_monster",
+      "attribute": "EARTH",
+      "atk": 450,
+      "def": 600,
+      "level": 2
+    },
+    "55144522": {
+      "id": 55144522,
+      "name": "Pote da Ganância",
+      "originalName": "Pot of Greed",
+      "desc": "Compre 2 cards.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/55144522.jpg"
+      },
+      "effectId": "draw_cards",
+      "archetype": "Greed",
+      "effectParams": {
+        "count": 2
+      }
+    },
+    "55713623": {
+      "id": 55713623,
+      "name": "Encolher",
+      "originalName": "Shrink",
+      "desc": "Escolha 1 monstro com a face para cima no campo; o ATK original dele é diminuído pela metade até o final deste turno.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Quick-Play",
+      "images": {
+        "small": "/cards/55713623.jpg"
+      },
+      "effectId": "halve_atk_until_end"
+    },
+    "56120475": {
+      "id": 56120475,
+      "name": "Armadura Sakuretsu",
+      "originalName": "Sakuretsu Armor",
+      "desc": "Quando um monstro do oponente declarar um ataque: escolha o monstro atacante; destrua o alvo.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/56120475.jpg"
+      },
+      "effectId": "sakuretsu_armor"
+    },
+    "56594520": {
+      "id": 56594520,
+      "name": "Poder de Gaia",
+      "originalName": "Gaia Power",
+      "desc": "Todos os monstros de TERRA ganham 500 de ATK e perdem 400 de DEF.\n",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/56594520.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostAttr": "EARTH",
+        "atkBoost": 500,
+        "defBoost": -400
+      }
+    },
+    "56747793": {
+      "id": 56747793,
+      "name": "Juntos Resistiremos",
+      "originalName": "United We Stand",
+      "desc": "O monstro equipado ganha 800 de ATK/DEF para cada monstro com a face para cima que você controla.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/56747793.jpg"
+      },
+      "effectId": "equip_united_we_stand"
+    },
+    "57839750": {
+      "id": 57839750,
+      "name": "Mãe Ursa Parda",
+      "originalName": "Mother Grizzly",
+      "desc": "Quando este card é enviado para o cemitério como resultado de um combate, você pode Invocar, por Invocação-Especial, 1 monstro da ÁGUA do seu Deck, com ATK de 1500 ou menos, em Posição de Ataque com a face para cima. Em seguida, embaralhe o seu Deck.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/57839750.jpg"
+      },
+      "effectId": "gy_battle_recruit",
+      "attribute": "WATER",
+      "atk": 1400,
+      "def": 1000,
+      "level": 4,
+      "effectParams": {
+        "attr": "WATER",
+        "maxAtk": 1500
+      }
+    },
+    "59197169": {
+      "id": 59197169,
+      "name": "Yami",
+      "originalName": "Yami",
+      "desc": "Todos os monstros Demônio e Mago no campo ganham 200 de ATK/DEF e, além disso, todos os monstros Fada no campo perdem 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/59197169.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostRaces": "Fiend,Spellcaster",
+        "nerfRaces": "Fairy",
+        "atkBoost": 200,
+        "defBoost": 200,
+        "atkNerf": 200,
+        "defNerf": 200
+      }
+    },
+    "60082869": {
+      "id": 60082869,
+      "name": "Tornado de Pó",
+      "originalName": "Dust Tornado",
+      "desc": "Escolha 1 Magia/Armadilha que seu oponente controla; destrua o alvo e, depois, você pode Baixar 1 Magia/Armadilha da sua mão.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/60082869.jpg"
+      },
+      "effectId": "destroy_spell_trap"
+    },
+    "60806437": {
+      "id": 60806437,
+      "name": "Tartaruga Disco Voador",
+      "originalName": "UFO Turtle",
+      "desc": "Quando este card for destruído em batalha e enviado para o Cemitério: você pode Invocar por Invocação-Especial 1 monstro de FOGO com 1500 ou menos de ATK do seu Deck, em Posição de Ataque.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/60806437.jpg"
+      },
+      "effectId": "gy_battle_recruit",
+      "attribute": "FIRE",
+      "atk": 1400,
+      "def": 1200,
+      "level": 4,
+      "effectParams": {
+        "attr": "FIRE",
+        "maxAtk": 1500
+      }
+    },
+    "62279055": {
+      "id": 62279055,
+      "name": "Cilindro Mágico",
+      "originalName": "Magic Cylinder",
+      "desc": "Quando um monstro do oponente declarar um ataque: escolha o monstro atacante; negue o ataque e, se isso acontecer, cause dano ao seu oponente igual ao ATK do monstro.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/62279055.jpg"
+      },
+      "effectId": "magic_cylinder"
+    },
+    "64047146": {
+      "id": 64047146,
+      "name": "Chifre do Unicórnio",
+      "originalName": "Horn of the Unicorn",
+      "desc": "O monstro equipado ganha 700 de ATK e DEF. Quando este card for enviado do campo para o Cemitério: devolva-o para o topo do Deck.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/64047146.jpg"
+      },
+      "effectId": "equip_stat_boost",
+      "effectParams": {
+        "atk": 700,
+        "def": 700
+      }
+    },
+    "65169794": {
+      "id": 65169794,
+      "name": "Pendente Negro",
+      "originalName": "Black Pendant",
+      "desc": "O monstro equipado ganha 500 de ATK. Quando este card for enviado do campo para o Cemitério: cause 500 de dano ao seu oponente.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/65169794.jpg"
+      },
+      "effectId": "equip_black_pendant",
+      "effectParams": {
+        "atk": 500,
+        "burn": 500
+      }
+    },
+    "66788016": {
+      "id": 66788016,
+      "name": "Fissura",
+      "originalName": "Fissure",
+      "desc": "Destrua o 1 monstro com a face para cima que seu oponente controla com o menor ATK (em caso de empate, você escolhe).",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/66788016.jpg"
+      },
+      "effectId": "destroy_lowest_atk_opp_monster"
+    },
+    "67284908": {
+      "id": 67284908,
+      "name": "Paredes do Labirinto",
+      "originalName": "Labyrinth Wall",
+      "desc": "Estas paredes formam um labirinto sem saída para os inimigos.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Rock",
+      "images": {
+        "small": "/cards/67284908.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 0,
+      "def": 3000,
+      "level": 5
+    },
+    "69140098": {
+      "id": 69140098,
+      "name": "Elfos Gêmeos",
+      "originalName": "Gemini Elf",
+      "desc": "Elfos gêmeos que alternam os seus ataques.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/69140098.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1900,
+      "def": 900,
+      "level": 4
+    },
+    "69247929": {
+      "id": 69247929,
+      "name": "Lobo de Guerra Geneticamente Alterado",
+      "originalName": "Gene-Warped Warwolf",
+      "desc": "Este lobo de guerra recebeu força incalculável por meio de uma manipulação genética. Sua natureza gentil foi completamente anulada e ele agora só existe para causar destruição.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/69247929.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 2000,
+      "def": 100,
+      "level": 4
+    },
+    "70046172": {
+      "id": 70046172,
+      "name": "Impulso Precipitado",
+      "originalName": "Rush Recklessly",
+      "desc": "Escolha 1 monstro como a face para cima no campo; ele ganha 700 de ATK até o final deste turno.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Quick-Play",
+      "images": {
+        "small": "/cards/70046172.jpg"
+      },
+      "effectId": "temp_atk_boost",
+      "effectParams": {
+        "atk": 700
+      }
+    },
+    "70095155": {
+      "id": 70095155,
+      "name": "Dragão Cibernético",
+      "originalName": "Cyber Dragon",
+      "desc": "Se somente seu oponente controlar um monstro, você pode Invocar este card por Invocação-Especial (da sua mão).",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/70095155.jpg"
+      },
+      "effectId": "cyber_dragon",
+      "attribute": "LIGHT",
+      "atk": 2100,
+      "def": 1600,
+      "level": 5,
+      "archetype": "Cyber Dragon"
+    },
+    "70781055": {
+      "id": 70781055,
+      "name": "Caveira Invocada",
+      "originalName": "Summoned Skull",
+      "desc": "Um demônio com poderes das trevas para confundir o inimigo. Entre os monstros do tipo demônio, é dos mais fortes.\n\n(Este card é tratado como um card \"Arquidemônio\".)",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/70781055.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 2500,
+      "def": 1200,
+      "level": 6,
+      "archetype": "Archfiend"
+    },
+    "70828912": {
+      "id": 70828912,
+      "name": "Enterro Precoce",
+      "originalName": "Premature Burial",
+      "desc": "Ative este card ao pagar 800 PV e, depois, escolha 1 monstro no seu Cemitério; Invoque o alvo por Invocação-Especial em Posição de Ataque e equipe-o com este card. Quando este card for destruído, destrua o monstro equipado.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/70828912.jpg"
+      },
+      "effectId": "premature_burial",
+      "effectParams": {
+        "cost": 800
+      }
+    },
+    "71044499": {
+      "id": 71044499,
+      "name": "O Nobre de Crossout",
+      "originalName": "Nobleman of Crossout",
+      "desc": "Escolha 1 monstro com a face para baixo no campo; destrua o alvo e, se isso acontecer, bana-o e, depois, se ele era um monstro de Virar, cada duelista revela o seu Deck Principal e, depois, bane dele todos os cards com aquele nome de monstro.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/71044499.jpg"
+      },
+      "effectId": "nobleman_of_crossout"
+    },
+    "71413901": {
+      "id": 71413901,
+      "name": "Breaker, o Guerreiro Mágico",
+      "originalName": "Breaker the Magical Warrior",
+      "desc": "Se este card for Invocado por Invocação-Normal: coloque 1 Marcador de Magia nele (máx. 1). Ganha 300 de ATK para cada Marcador de Magia nele. Você pode remover 1 Marcador de Magia deste card e, depois, escolha 1 Magia/Armadilha no campo; destrua o alvo.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/71413901.jpg"
+      },
+      "effectId": "breaker_magical_warrior",
+      "attribute": "DARK",
+      "atk": 1600,
+      "def": 1000,
+      "level": 4
+    },
+    "72302403": {
+      "id": 72302403,
+      "name": "Espadas da Luz Reveladora",
+      "originalName": "Swords of Revealing Light",
+      "desc": "Depois da ativação deste card, ele permanece no campo, mas você deve destruí-lo durante a Fase Final do 3º turno do seu oponente. Quando este card for ativado: se seu oponente controlar um monstro com a face para baixo, vire com a face para cima todos os monstros que ele controla. Enquanto este card estiver com a face para cima no campo, os monstros do seu oponente não podem declarar um ataque.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/72302403.jpg"
+      },
+      "effectId": "swords_of_revealing_light"
+    },
+    "72892473": {
+      "id": 72892473,
+      "name": "Destruição de Cards",
+      "originalName": "Card Destruction",
+      "desc": "Os dois duelistas descartam tantos cards quanto possível de suas mãos e, depois, cada duelista compra o mesmo número de cards que ele descartou.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/72892473.jpg"
+      },
+      "effectId": "card_destruction"
+    },
+    "74131780": {
+      "id": 74131780,
+      "name": "Força Exilada",
+      "originalName": "Exiled Force",
+      "desc": "Você pode oferecer este card como Tributo para escolher 1 monstro no campo; destrua o alvo.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/74131780.jpg"
+      },
+      "effectId": "tribute_self_destroy_monster",
+      "attribute": "EARTH",
+      "atk": 1000,
+      "def": 1000,
+      "level": 4
+    },
+    "74677427": {
+      "id": 74677427,
+      "name": "Dragão Negro de Olhos Vermelhos",
+      "originalName": "Red-Eyes Black Dragon",
+      "desc": "Um dragão feroz com um ataque letal.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/74677427.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 2400,
+      "def": 2000,
+      "level": 7,
+      "archetype": "Red-Eyes"
+    },
+    "76103675": {
+      "id": 76103675,
+      "name": "Faíscas",
+      "originalName": "Sparks",
+      "desc": "Inflija 200 pontos de dano aos Life Points do seu adversário.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/76103675.jpg"
+      },
+      "effectId": "burn_lp",
+      "effectParams": {
+        "amount": 200
+      }
+    },
+    "76184692": {
+      "id": 76184692,
+      "name": "Gigante Hitotsu-Me",
+      "originalName": "Hitotsu-Me Giant",
+      "desc": "Um gigante de um só olho com braços largos e poderosos. Tenha cuidado...",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/76184692.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1200,
+      "def": 1000,
+      "level": 4
+    },
+    "76812113": {
+      "id": 76812113,
+      "name": "Lady Harpia",
+      "originalName": "Harpie Lady",
+      "desc": "Este animal alado com forma humana, embora agrade aos olhos, é absolutamente letal em batalha.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Winged Beast",
+      "images": {
+        "small": "/cards/76812113.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 1300,
+      "def": 1400,
+      "level": 4,
+      "archetype": "Harpie"
+    },
+    "76909279": {
+      "id": 76909279,
+      "name": "Touro Guerreiro Enfurecido",
+      "originalName": "Enraged Battle Ox",
+      "desc": "Se um monstro do Tipo Besta, Besta Alada ou Besta-Guerreira que você controla atacar um monstro em Posição de Defesa, ele causa dano de batalha perfurante ao seu oponente.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Beast-Warrior",
+      "images": {
+        "small": "/cards/76909279.jpg"
+      },
+      "effectId": "piercing_races",
+      "attribute": "EARTH",
+      "atk": 1700,
+      "def": 1000,
+      "level": 4,
+      "effectParams": {
+        "races": "Beast,Beast-Warrior,Winged Beast"
+      }
+    },
+    "76922029": {
+      "id": 76922029,
+      "name": "Dom Zaloog",
+      "originalName": "Don Zaloog",
+      "desc": "Quando este card causar dano de batalha ao seu oponente: você pode ativar 1 desses efeitos;\n●Descarte 1 card aleatório da mão dele.\n●Envie os 2 cards do topo do Deck dele para o Cemitério.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/76922029.jpg"
+      },
+      "effectId": "battle_damage_discard_1",
+      "attribute": "DARK",
+      "atk": 1400,
+      "def": 1500,
+      "level": 4,
+      "archetype": "Dark Scorpion"
+    },
+    "77585513": {
+      "id": 77585513,
+      "name": "Jinzo",
+      "originalName": "Jinzo",
+      "desc": "Os Cards de Armadilha, bem como seus efeitos no campo, não podem ser ativados. Negue todos os efeitos de Armadilha no campo.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/77585513.jpg"
+      },
+      "effectId": "negate_all_traps",
+      "attribute": "DARK",
+      "atk": 2400,
+      "def": 1500,
+      "level": 6,
+      "archetype": "Jinzo"
+    },
+    "78010363": {
+      "id": 78010363,
+      "name": "Bruxa da Floresta Negra",
+      "originalName": "Witch of the Black Forest",
+      "desc": "Se este card for enviado do campo para o Cemitério: adicione 1 monstro com 1500 ou menos de DEF do seu Deck à sua mão, mas você não pode ativar cards, ou os efeitos de cards, com esse nome pelo resto deste turno. Você só pode usar este efeito de \"Bruxa da Floresta Negra\" uma vez por turno.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/78010363.jpg"
+      },
+      "effectId": "gy_search_monster_def_1500",
+      "attribute": "DARK",
+      "atk": 1100,
+      "def": 1200,
+      "level": 4
+    },
+    "78193832": {
+      "id": 78193832,
+      "name": "Blader Notável",
+      "originalName": "Buster Blader",
+      "desc": "Ganha 500 de ATK para cada monstro Dragão que seu oponente controla ou no Cemitério dele.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/78193832.jpg"
+      },
+      "effectId": "buster_blader",
+      "attribute": "EARTH",
+      "atk": 2600,
+      "def": 2300,
+      "level": 7
+    },
+    "78658564": {
+      "id": 78658564,
+      "name": "Força de Ataque dos Goblins",
+      "originalName": "Goblin Attack Force",
+      "desc": "Se este card atacar, ele é colocado em Posição de Defesa no final da Fase de Batalha e sua posição de batalha não pode ser mudada até a Fase Final do seu próximo turno.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/78658564.jpg"
+      },
+      "effectId": "goblin_attack_force",
+      "attribute": "EARTH",
+      "atk": 2300,
+      "def": 0,
+      "level": 4
+    },
+    "79182538": {
+      "id": 79182538,
+      "name": "Cão Doido das Trevas",
+      "originalName": "Mad Dog of Darkness",
+      "desc": "Ele costumava ser um cão normal que brincava num parque, mas foi corrompido pelo poder das trevas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast",
+      "images": {
+        "small": "/cards/79182538.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1900,
+      "def": 1400,
+      "level": 4
+    },
+    "79571449": {
+      "id": 79571449,
+      "name": "Caridade Graciosa",
+      "originalName": "Graceful Charity",
+      "desc": "Compre 3 cards e, depois, descarte 2 cards.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/79571449.jpg"
+      },
+      "effectId": "draw_and_discard",
+      "effectParams": {
+        "draw": 3,
+        "discard": 2
+      }
+    },
+    "79759861": {
+      "id": 79759861,
+      "name": "Tributo aos Condenados",
+      "originalName": "Tribute to the Doomed",
+      "desc": "Descarte 1 card e, depois, escolha 1 monstro no campo; destrua-o.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/79759861.jpg"
+      },
+      "effectId": "discard_destroy_monster"
+    },
+    "79870141": {
+      "id": 79870141,
+      "name": "Besta Louca da Espada",
+      "originalName": "Mad Sword Beast",
+      "desc": "Se este card atacar um monstro em Posição de Defesa, cause dano de batalha perfurante.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Dinosaur",
+      "images": {
+        "small": "/cards/79870141.jpg"
+      },
+      "effectId": "piercing",
+      "attribute": "EARTH",
+      "atk": 1400,
+      "def": 1200,
+      "level": 4
+    },
+    "81777047": {
+      "id": 81777047,
+      "name": "Faísca Luminosa",
+      "originalName": "Luminous Spark",
+      "desc": "Todos os monstros de LUZ ganham 500 de ATK e perdem 400 de DEF.\n",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/81777047.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostAttr": "LIGHT",
+        "atkBoost": 500,
+        "defBoost": -400
+      }
+    },
+    "82999629": {
+      "id": 82999629,
+      "name": "Umiiruka",
+      "originalName": "Umiiruka",
+      "desc": "Todos os monstros WATER ganham 500 de ATK e perdem 400 de DEF.\n",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/82999629.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostAttr": "WATER",
+        "atkBoost": 500,
+        "defBoost": -400
+      }
+    },
+    "83011278": {
+      "id": 83011278,
+      "name": "Tomate Místico",
+      "originalName": "Mystic Tomato",
+      "desc": "Quando este card for destruído em batalha e enviado para o Cemitério: você pode Invocar por Invocação-Especial 1 monstro de TREVAS com 1500 ou menos de ATK do seu Deck, com a face para cima em Posição de Ataque.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Plant",
+      "images": {
+        "small": "/cards/83011278.jpg"
+      },
+      "effectId": "gy_battle_recruit",
+      "attribute": "DARK",
+      "atk": 1400,
+      "def": 1100,
+      "level": 4,
+      "effectParams": {
+        "attr": "DARK",
+        "maxAtk": 1500
+      }
+    },
+    "83555666": {
+      "id": 83555666,
+      "name": "Anel da Destruição",
+      "originalName": "Ring of Destruction",
+      "desc": "Durante o turno do seu oponente: escolha 1 monstro com a face para cima que seu oponente controla cujo ATK seja menor ou igual que os PV dele; destrua esse monstro com a face para cima e, se isso acontecer, sofra dano igual ao ATK original dele e, depois, cause dano ao seu oponente igual ao dano que você sofreu. Você só pode ativar 1 \"Anel da Destruição\" por turno.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/83555666.jpg"
+      },
+      "effectId": "ring_of_destruction"
+    },
+    "83746708": {
+      "id": 83746708,
+      "name": "Poder de Mago",
+      "originalName": "Mage Power",
+      "desc": "O monstro equipado ganha 500 de ATK/DEF para cada Magia/Armadilha que você controla.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/83746708.jpg"
+      },
+      "effectId": "equip_mage_power"
+    },
+    "83764719": {
+      "id": 83764719,
+      "name": "Reviver Monstro",
+      "originalName": "Monster Reborn",
+      "desc": "Escolha 1 monstro em qualquer Cemitério; Invoque-o por Invocação-Especial.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/83764719.jpg"
+      },
+      "effectId": "reborn_any_gy_monster"
+    },
+    "83968380": {
+      "id": 83968380,
+      "name": "Jarra da Ganância",
+      "originalName": "Jar of Greed",
+      "desc": "Compre 1 card.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/83968380.jpg"
+      },
+      "effectId": "draw_cards",
+      "archetype": "Greed",
+      "effectParams": {
+        "count": 1
+      }
+    },
+    "84257639": {
+      "id": 84257639,
+      "name": "Dian Keto, Mestre da Cura",
+      "originalName": "Dian Keto the Cure Master",
+      "desc": "Aumente os seus Life Points em 1000 pontos.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/84257639.jpg"
+      },
+      "effectId": "heal_lp",
+      "effectParams": {
+        "amount": 1000
+      }
+    },
+    "85639257": {
+      "id": 85639257,
+      "name": "Aqua Madoor",
+      "originalName": "Aqua Madoor",
+      "desc": "Um mago das águas que cria uma barreira líquida para esmagar todos aqueles que se opuserem a ele.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/85639257.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WATER",
+      "atk": 1200,
+      "def": 2000,
+      "level": 4,
+      "archetype": "Madoor"
+    },
+    "86318356": {
+      "id": 86318356,
+      "name": "Sogen",
+      "originalName": "Sogen",
+      "desc": "Todos os monstros Guerreiro e Besta-Guerreira no campo ganham 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/86318356.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostRaces": "Warrior,Beast-Warrior",
+        "atkBoost": 200,
+        "defBoost": 200
+      }
+    },
+    "87430998": {
+      "id": 87430998,
+      "name": "Floresta",
+      "originalName": "Forest",
+      "desc": "Todos os monstros Inseto, Besta, Planta e Besta-Guerreira no campo ganham 200 de ATK/DEF.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/87430998.jpg"
+      },
+      "effectId": "field_stat_mod",
+      "effectParams": {
+        "boostRaces": "Insect,Beast,Plant,Beast-Warrior",
+        "atkBoost": 200,
+        "defBoost": 200
+      }
+    },
+    "87796900": {
+      "id": 87796900,
+      "name": "Dragão Alado, Guardião da Fortaleza Nº1",
+      "originalName": "Winged Dragon, Guardian of the Fortress #1",
+      "desc": "Um dragão normalmente encontrado protegendo fortalezas das montanhas. O seu ataque característico é um mergulho arrebatador vindo do céu.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/87796900.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 1400,
+      "def": 1200,
+      "level": 4
+    },
+    "89631140": {
+      "id": 89631140,
+      "name": "Dragão Branco de Olhos Azuis",
+      "originalName": "Blue-Eyes White Dragon",
+      "desc": "Este dragão lendário é uma poderosa máquina de destruição. Praticamente invencível, muito poucos enfrentaram esta magnífica criatura e viveram para contar a história.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/89631140.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "LIGHT",
+      "atk": 3000,
+      "def": 2500,
+      "level": 8,
+      "archetype": "Blue-Eyes"
+    },
+    "90357090": {
+      "id": 90357090,
+      "name": "O Presa de Prata",
+      "originalName": "Silver Fang",
+      "desc": "Um lobo da neve que, embora agrade aos olhos, é absolutamente feroz em batalha.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Beast",
+      "images": {
+        "small": "/cards/90357090.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1200,
+      "def": 800,
+      "level": 3
+    },
+    "91152256": {
+      "id": 91152256,
+      "name": "Guardião Celta",
+      "originalName": "Celtic Guardian",
+      "desc": "Um elfo que aprendeu a empunhar uma espada e confunde os inimigos com ataques relâmpagos.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/91152256.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1400,
+      "def": 1200,
+      "level": 4,
+      "archetype": "Celtic Guard"
+    },
+    "93920745": {
+      "id": 93920745,
+      "name": "Soldado Pinguim",
+      "originalName": "Penguin Soldier",
+      "desc": "VIRE: Você pode escolher até 2 monstros no campo; devolva os alvos para a mão.",
+      "lang": "pt",
+      "type": "Flip Effect Monster",
+      "frameType": "effect",
+      "race": "Aqua",
+      "images": {
+        "small": "/cards/93920745.jpg"
+      },
+      "effectId": "flip_bounce_up_to_2",
+      "attribute": "WATER",
+      "atk": 750,
+      "def": 500,
+      "level": 2,
+      "archetype": "Penguin"
+    },
+    "94192409": {
+      "id": 94192409,
+      "name": "Aparelho de Evacuação Obrigatória",
+      "originalName": "Compulsory Evacuation Device",
+      "desc": "Escolha 1 monstro no campo; devolva o alvo para a mão.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/94192409.jpg"
+      },
+      "effectId": "bounce_monster"
+    },
+    "95956346": {
+      "id": 95956346,
+      "name": "Anjo Resplandecente",
+      "originalName": "Shining Angel",
+      "desc": "Quando este card for destruído em batalha e enviado para o Cemitério: você pode Invocar por Invocação-Especial 1 monstro de LUZ com 1500 ou menos de ATK do seu Deck, com a face para cima em Posição de Ataque.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Fairy",
+      "images": {
+        "small": "/cards/95956346.jpg"
+      },
+      "effectId": "gy_battle_recruit",
+      "attribute": "LIGHT",
+      "atk": 1400,
+      "def": 800,
+      "level": 4,
+      "effectParams": {
+        "attr": "LIGHT",
+        "maxAtk": 1500
+      }
+    },
+    "97017120": {
+      "id": 97017120,
+      "name": "Rato Gigante",
+      "originalName": "Giant Rat",
+      "desc": "Quando este card for destruído em batalha e enviado para o Cemitério: você pode Invocar por Invocação-Especial 1 monstro de TERRA com 1500 ou menos de ATK do seu Deck em Posição de Ataque.",
+      "lang": "pt",
+      "type": "Effect Monster",
+      "frameType": "effect",
+      "race": "Beast",
+      "images": {
+        "small": "/cards/97017120.jpg"
+      },
+      "effectId": "gy_battle_recruit",
+      "attribute": "EARTH",
+      "atk": 1400,
+      "def": 1450,
+      "level": 4,
+      "effectParams": {
+        "attr": "EARTH",
+        "maxAtk": 1500
+      }
+    },
+    "97077563": {
+      "id": 97077563,
+      "name": "Chamado dos Assombrados",
+      "originalName": "Call of the Haunted",
+      "desc": "Ative este card ao escolher 1 monstro no seu Cemitério; Invoque o alvo por Invocação-Especial em Posição de Ataque. Quando este card deixar o campo, destrua esse monstro. Quando esse monstro for destruído, destrua este card.",
+      "lang": "pt",
+      "type": "Trap Card",
+      "frameType": "trap",
+      "race": "Continuous",
+      "images": {
+        "small": "/cards/97077563.jpg"
+      },
+      "effectId": "call_of_the_haunted",
+      "archetype": "Call of the Haunted"
+    },
+    "97169186": {
+      "id": 97169186,
+      "name": "Esmagando o Chão",
+      "originalName": "Smashing Ground",
+      "desc": "Destrua o 1 monstro com a face para cima que seu oponente controla com a maior DEF (em caso de empate, você seleciona).",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/97169186.jpg"
+      },
+      "effectId": "destroy_highest_def_opp_monster"
+    },
+    "97590748": {
+      "id": 97590748,
+      "name": "La Jinn, o Gênio Místico da Lâmpada",
+      "originalName": "La Jinn the Mystical Genie of the Lamp",
+      "desc": "Um gênio da lâmpada que está sempre à disposição do seu mestre.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Fiend",
+      "images": {
+        "small": "/cards/97590748.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 1800,
+      "def": 1000,
+      "level": 4
+    },
+    "97687912": {
+      "id": 97687912,
+      "name": "Queda do Meteoro Angelical",
+      "originalName": "Fairy Meteor Crush",
+      "desc": "Se o monstro equipado atacar um monstro em Posição de Defesa, cause dano de batalha perfurante ao seu oponente.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/97687912.jpg"
+      },
+      "effectId": "equip_piercing"
+    },
+    "98045062": {
+      "id": 98045062,
+      "name": "Controlador de Inimigos",
+      "originalName": "Enemy Controller",
+      "desc": "Ative 1 desses efeitos.\n●Escolha 1 monstro com a face para cima que seu oponente controla; mude a posição de batalha do alvo.\n●Ofereça 1 monstro como Tributo e, depois, escolha 1 monstro com a face para cima que seu oponente controla; tome o controle do alvo até a Fase Final.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Quick-Play",
+      "images": {
+        "small": "/cards/98045062.jpg"
+      },
+      "effectId": "enemy_controller"
+    },
+    "99597615": {
+      "id": 99597615,
+      "name": "Nuzzler Maléfica",
+      "originalName": "Malevolent Nuzzler",
+      "desc": "O monstro equipado ganha 700 de ATK. Quando este card for enviado do campo para o Cemitério: você pode pagar 500 PV; coloque este card no topo do seu Deck.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Equip",
+      "images": {
+        "small": "/cards/99597615.jpg"
+      },
+      "effectId": "equip_atk_boost",
+      "effectParams": {
+        "atk": 700
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+/**
+ * Bateria automatizada de testes de duelo (Bot vs Bot).
+ * Valida os 4 decks temáticos contra o catálogo 100% PT-BR de 136 cartas,
+ * executa 40 partidas completas cobrindo todos os confrontos e checa invariantes
+ * estritas (inclusive Field Spell e Banidas) a cada passo.
+ *
+ * Uso:
+ *   npm run test:duel
+ */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { CardCatalog } from '../src/cards/types.ts';
+import { chooseAiAction } from '../src/duel/ai.ts';
+import { ALL_DECKS, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
+import { DuelEngine } from '../src/duel/engine.ts';
+import type { DeckDef, DuelPromptKind } from '../src/duel/types.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+const CATALOG_PATH = path.join(ROOT, 'public', 'data', 'cards-fase1.json');
+
+const TOTAL_GAMES = 40;
+const MAX_STEPS_PER_GAME = 2500;
+
+function assertInvariants(engine: DuelEngine, expectedCards: number, seed: number, step: number): void {
+  const s = engine.state;
+  const seenUids = new Set<string>();
+
+  for (const id of ['player', 'opponent'] as const) {
+    const p = s.players[id];
+    if (!Number.isFinite(p.lp) || p.lp < 0) {
+      throw new Error(`[Seed ${seed}, passo ${step}] LP inválido para ${id}: ${p.lp}`);
+    }
+    if (p.monsters.length !== 5 || p.spellsTraps.length !== 5) {
+      throw new Error(`[Seed ${seed}, passo ${step}] Quantidade de zonas inválida para ${id}`);
+    }
+    const allCards = [
+      ...p.deck,
+      ...p.hand,
+      ...p.graveyard,
+      ...p.banished,
+      ...p.monsters.filter((m) => m !== null).map((m) => m!.card),
+      ...p.spellsTraps.filter((st) => st !== null).map((st) => st!.card),
+    ];
+    if (p.fieldSpell) {
+      allCards.push(p.fieldSpell.card);
+    }
+    for (const c of allCards) {
+      if (seenUids.has(c.uid)) {
+        throw new Error(`[Seed ${seed}, passo ${step}] Carta duplicada detectada: ${c.uid}`);
+      }
+      seenUids.add(c.uid);
+    }
+  }
+
+  if (seenUids.size !== expectedCards) {
+    throw new Error(
+      `[Seed ${seed}, passo ${step}] Conservação de cartas violada: ${seenUids.size} != ${expectedCards}`,
+    );
+  }
+}
+
+async function main(): Promise<void> {
+  const raw = await fs.readFile(CATALOG_PATH, 'utf8');
+  const catalog = JSON.parse(raw) as CardCatalog;
+
+  const deckErrors = ALL_DECKS.flatMap((d) => validateDeckAgainstCatalog(d, catalog.cards));
+  if (deckErrors.length > 0) {
+    throw new Error(`Erros nos decks:\n${deckErrors.join('\n')}`);
+  }
+
+  const winsByDeck: Record<string, number> = {};
+  for (const d of ALL_DECKS) winsByDeck[d.name] = 0;
+
+  // Gera todos os pares (A vs B) para cobertura equilibrada
+  const pairs: [DeckDef, DeckDef][] = [];
+  for (let i = 0; i < ALL_DECKS.length; i++) {
+    for (let j = i + 1; j < ALL_DECKS.length; j++) {
+      pairs.push([ALL_DECKS[i], ALL_DECKS[j]]);
+    }
+  }
+
+  let totalTurns = 0;
+  const promptTotals: Record<DuelPromptKind, number> = {
+    SELECT_TRIBUTES: 0,
+    SELECT_MONSTER_TARGET: 0,
+    SELECT_ST_TARGET: 0,
+    SELECT_HAND_DISCARD: 0,
+    SELECT_GY_CARD: 0,
+    SELECT_SUMMON_POSITION: 0,
+    SELECT_DECK_CARD: 0,
+    SELECT_ATTACK_TARGET: 0,
+    RESPONSE_WINDOW: 0,
+  };
+
+  for (let seed = 1; seed <= TOTAL_GAMES; seed++) {
+    const [deckA, deckB] = pairs[(seed - 1) % pairs.length];
+    const firstPlayer = seed % 2 === 1 ? 'player' : 'opponent';
+    const engine = new DuelEngine({
+      catalog: catalog.cards,
+      playerDeck: deckA.cards,
+      opponentDeck: deckB.cards,
+      playerName: deckA.name,
+      opponentName: deckB.name,
+      seed,
+      firstPlayer,
+    });
+    const expectedCards = deckA.cards.length + deckB.cards.length;
+
+    let steps = 0;
+    while (!engine.state.winner && steps < MAX_STEPS_PER_GAME) {
+      const actor = engine.state.pendingPrompt
+        ? engine.state.pendingPrompt.player
+        : engine.state.activePlayer;
+      const action = chooseAiAction(engine, actor);
+      const res = engine.dispatch(action);
+      if (!res.ok) {
+        throw new Error(
+          `[Seed ${seed}, ${deckA.name} vs ${deckB.name}, passo ${steps}] Ação da IA rejeitada (${action.type}): ${res.error}`,
+        );
+      }
+      assertInvariants(engine, expectedCards, seed, steps);
+      steps += 1;
+    }
+
+    if (!engine.state.winner) {
+      throw new Error(
+        `[Seed ${seed}, ${deckA.name} vs ${deckB.name}] Partida não terminou após ${MAX_STEPS_PER_GAME} passos (possível loop).`,
+      );
+    }
+
+    const winnerDeckName = engine.state.winner === 'player' ? deckA.name : deckB.name;
+    winsByDeck[winnerDeckName] += 1;
+    totalTurns += engine.state.turn;
+
+    for (const key of Object.keys(promptTotals) as DuelPromptKind[]) {
+      promptTotals[key] += engine.state.promptHistory[key];
+    }
+  }
+
+  console.log(`=== Teste de Duelo Automatizado (${TOTAL_GAMES}/${TOTAL_GAMES} concluídas sem erros) ===`);
+  console.log(`Catálogo carregado: ${Object.keys(catalog.cards).length} cartas 100% PT-BR`);
+  console.log('Vitórias por deck:', winsByDeck);
+  console.log(`Média de turnos por partida: ${(totalTurns / TOTAL_GAMES).toFixed(1)}`);
+  console.log('Prompts exercitados:', promptTotals);
+}
+
+main().catch((err) => {
+  console.error('FALHA no test-duel:', err);
+  process.exit(1);
+});
