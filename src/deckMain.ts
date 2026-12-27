@@ -210,7 +210,8 @@ function renderBuilderTab(): string {
   const sortedDeck = sortCardIds(draftDeck);
   const countsInDeck = cardCounts(draftDeck);
 
-  const monsterCount = draftDeck.filter((id) => catalog[id] && catalog[id].frameType !== 'spell' && catalog[id].frameType !== 'trap').length;
+  const normalCount = draftDeck.filter((id) => catalog[id]?.frameType === 'normal').length;
+  const effectCount = draftDeck.filter((id) => catalog[id]?.frameType === 'effect').length;
   const spellCount = draftDeck.filter((id) => catalog[id]?.frameType === 'spell').length;
   const trapCount = draftDeck.filter((id) => catalog[id]?.frameType === 'trap').length;
   const deckErrors = validateCustomDeck(draftDeck, catalog, save.collection);
@@ -241,10 +242,14 @@ function renderBuilderTab(): string {
           <h2 style="margin:0;">Meu Deck (${draftDeck.length} / ${MIN_DECK_SIZE}–${MAX_DECK_SIZE})</h2>
           <span class="badge ${isValid ? 'badge-ok' : 'badge-warn'}">${isValid ? 'Válido' : 'Incompleto'}</span>
         </div>
-        <div class="deck-summary">
-          <span class="badge">Monstros: ${monsterCount}</span>
-          <span class="badge">Magias: ${spellCount}</span>
-          <span class="badge">Armadilhas: ${trapCount}</span>
+        <div class="deck-summary" style="align-items:center;">
+          <div class="md-cat-strip" title="Normais / Efeito / Magias / Armadilhas">
+            <span class="md-cat-cell md-cat-normal" title="Monstros Normais">${normalCount}</span>
+            <span class="md-cat-cell md-cat-effect" title="Monstros de Efeito">${effectCount}</span>
+            <span class="md-cat-cell md-cat-spell" title="Magias">${spellCount}</span>
+            <span class="md-cat-cell md-cat-trap" title="Armadilhas">${trapCount}</span>
+          </div>
+          <span class="muted" style="font-size:0.72rem;">Normais • Efeito • Magias • Armadilhas</span>
         </div>
         <div class="deck-filters">
           <button type="button" class="btn btn-ok btn-sm" id="btn-save-deck">Salvar Deck</button>
@@ -442,7 +447,8 @@ function render(): void {
           <span class="dp-pill">${save.dp} DP</span>
           <button type="button" class="btn ${activeTab === 'builder' ? 'btn-primary' : ''}" id="tab-builder">Montar Deck</button>
           <button type="button" class="btn ${activeTab === 'shop' ? 'btn-primary' : ''}" id="tab-shop">Loja de Pacotes</button>
-          <a class="btn btn-ok" href="/duelo.html">Ir para Duelo →</a>
+          <a class="btn btn-primary" href="/mapa.html">Mapa RPG</a>
+          <a class="btn btn-ok" href="/duelo.html">Duelo →</a>
           <a class="btn" href="/">← Hub</a>
           <button type="button" class="btn btn-sm" id="btn-add-dp" title="Apenas para testes">+1000 DP</button>
           <button type="button" class="btn btn-danger btn-sm" id="btn-reset-save">Resetar</button>

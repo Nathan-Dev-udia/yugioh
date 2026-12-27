@@ -1,11 +1,14 @@
 /**
  * Sistema de Save e Progressão (localStorage).
  * Guarda DP (Duel Points), coleção de cartas, deck customizado,
- * vitórias/derrotas e pacotes abertos.
+ * vitórias/derrotas, pacotes abertos e progresso da campanha
+ * ("A Liga dos Duelos e as Relíquias Perdidas").
  */
 
 import type { CardDef } from '../cards/types.ts';
 import { DECK_MAGO } from '../duel/decks.ts';
+import type { NpcDuelistDef } from '../duel/npcs.ts';
+import type { WorldNodeDef } from '../world/worldData.ts';
 
 export const SAVE_STORAGE_KEY = 'projeto-yugi-save-v1';
 
@@ -23,9 +26,11 @@ export interface SaveData {
   wins: number;
   losses: number;
   packsOpened: number;
+  defeatedNpcs: string[];
+  badges: string[];
+  currentNodeId: string;
 }
 
-/** Cartas extras iniciais para o jogador já poder testar o deckbuilder desde o começo */
 const STARTER_EXTRA_CARDS: number[] = [
   43096270, // Dragão de Alexandrita
   11091375, // Dragão do Brilho
@@ -59,6 +64,9 @@ export function createDefaultSave(): SaveData {
     wins: 0,
     losses: 0,
     packsOpened: 0,
+    defeatedNpcs: [],
+    badges: [],
+    currentNodeId: 'porto-inicial',
   };
 }
 
@@ -84,6 +92,9 @@ export function loadProgress(): SaveData {
       wins: Number(parsed.wins ?? 0),
       losses: Number(parsed.losses ?? 0),
       packsOpened: Number(parsed.packsOpened ?? 0),
+      defeatedNpcs: Array.isArray(parsed.defeatedNpcs) ? parsed.defeatedNpcs : [],
+      badges: Array.isArray(parsed.badges) ? parsed.badges : [],
+      currentNodeId: typeof parsed.currentNodeId === 'string' ? parsed.currentNodeId : 'porto-inicial',
     };
   } catch {
     return createDefaultSave();
@@ -124,6 +135,42 @@ export function recordDuelResult(won: boolean): { rewardDp: number; data: SaveDa
   else data.losses += 1;
   saveProgress(data);
   return { rewardDp, data };
+}
+
+export function recordNpcVictory(npc: NpcDuelistDef): {
+  rewardDp: number;
+  isFirstClear: boolean;
+  earnedBadge: string | null;
+  data: SaveData;
+} {
+  const data = loadProgress();
+  const isFirstClear = !data.defeatedNpcs.includes(npc.id);
+  const rewardDp = isFirstClear ? npc.rewardDpFirst : npc.rewardDpRepeat;
+
+  data.dp += rewardDp;
+  data.wins += 1;
+  if (isFirstClear) {
+    data.defeatedNpcs.push(npc.id);
+  }
+
+  let earnedBadge: string | null = null;
+  if (npc.badgeId && !data.badges.includes(npc.badgeId)) {
+    data.badges.push(npc.badgeId);
+    earnedBadge = npc.badgeName ?? npc.badgeId;
+  }
+
+  saveProgress(data);
+  return { rewardDp, isFirstClear, earnedBadge, data };
+}
+
+export function setCurrentNode(nodeId: string): void {
+  const data = loadProgress();
+  data.currentNodeId = nodeId;
+  saveProgress(data);
+}
+
+export function isNodeUnlocked(node: WorldNodeDef, data: SaveData): boolean {
+  return data.badges.length >= node.requiresBadges;
 }
 
 export function countUniqueOwned(data: SaveData): number {

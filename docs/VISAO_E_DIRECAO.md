@@ -47,9 +47,9 @@ A bancada `/duelo.html` da Fase 1 existe para provar que:
 - Todos os rótulos da interface que vêm em inglês da API (`type`, `frameType`, `race`, `attribute`) são traduzidos por `src/cards/labelsPt.ts`.
 - Fases, posições, botões, prompts, banners e logs são 100% em português.
 
-### Decisão #3 — Visual do mapa RPG (Fase 3): **3D estilo brinquedo com câmera alta (Three.js)**
-- Reaproveita o estilo visual e a disciplina de fábrica em código do `projeto-mago`.
-- **Importante:** não instalamos `three` agora. Ele só entra quando começarmos a Fase 3, mantendo a Fase 1 (duelo) e a Fase 2 (deckbuilder/pacotes) leves e rápidas.
+### Decisão #3 — Visual do mapa RPG (Fase 3): **2D Pixel Art estilo Pokémon HeartGold/SoulSilver (DS)**
+- Atualizada em 27/12/2026 após feedback visual do Nathan sobre o protótipo 3D (substituído pelas referências de Pokémon DS em `arq/`).
+- Implementado em **Canvas 2D puro** (zero Three.js, muito mais leve): 10 cidades/biomas em tiles `22×15`, sprite pixel art do duelista em 4 direções, **Kuriboh parceiro** seguindo atrás com balão de emoção, caixa de diálogo estilo DS e **Mapa da Região 2D (`[M]`)** inspirado em `arq/map.jfif`.
 
 ---
 

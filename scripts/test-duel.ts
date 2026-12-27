@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { PACKS } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
-import { ALL_DECKS, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
+import { ALL_DECKS, DECK_MAGO, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
 import { DuelEngine } from '../src/duel/engine.ts';
+import { ALL_NPCS } from '../src/duel/npcs.ts';
 import type { DeckDef, DuelPromptKind } from '../src/duel/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -69,6 +70,14 @@ async function main(): Promise<void> {
   const catalog = JSON.parse(raw) as CardCatalog;
 
   const deckErrors = ALL_DECKS.flatMap((d) => validateDeckAgainstCatalog(d, catalog.cards));
+  for (const npc of ALL_NPCS) {
+    deckErrors.push(
+      ...validateDeckAgainstCatalog(
+        { id: npc.id, name: `NPC ${npc.name}`, description: npc.title, cards: npc.deckCards },
+        catalog.cards,
+      ),
+    );
+  }
   if (deckErrors.length > 0) {
     throw new Error(`Erros nos decks:\n${deckErrors.join('\n')}`);
   }
@@ -159,7 +168,41 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`=== Teste de Duelo Automatizado (${TOTAL_GAMES}/${TOTAL_GAMES} concluídas sem erros) ===`);
+  // Testa também todos os 12 NPCs da campanha contra o Deck do Mago
+  let npcMatchesOk = 0;
+  for (let i = 0; i < ALL_NPCS.length; i++) {
+    const npc = ALL_NPCS[i];
+    const seed = 500 + i;
+    const engine = new DuelEngine({
+      catalog: catalog.cards,
+      playerDeck: DECK_MAGO.cards,
+      opponentDeck: npc.deckCards,
+      playerName: DECK_MAGO.name,
+      opponentName: npc.name,
+      seed,
+      firstPlayer: i % 2 === 0 ? 'player' : 'opponent',
+    });
+    const expectedCards = DECK_MAGO.cards.length + npc.deckCards.length;
+    let steps = 0;
+    while (!engine.state.winner && steps < MAX_STEPS_PER_GAME) {
+      const actor = engine.state.pendingPrompt
+        ? engine.state.pendingPrompt.player
+        : engine.state.activePlayer;
+      const action = chooseAiAction(engine, actor);
+      const res = engine.dispatch(action);
+      if (!res.ok) {
+        throw new Error(`[NPC ${npc.id}, seed ${seed}, passo ${steps}] Ação rejeitada: ${res.error}`);
+      }
+      assertInvariants(engine, expectedCards, seed, steps);
+      steps += 1;
+    }
+    if (!engine.state.winner) {
+      throw new Error(`[NPC ${npc.id}, seed ${seed}] Partida não terminou após ${MAX_STEPS_PER_GAME} passos.`);
+    }
+    npcMatchesOk += 1;
+  }
+
+  console.log(`=== Teste de Duelo Automatizado (${TOTAL_GAMES}/${TOTAL_GAMES} presets + ${npcMatchesOk}/${ALL_NPCS.length} NPCs concluídas sem erros) ===`);
   console.log(`Catálogo carregado: ${Object.keys(catalog.cards).length} cartas 100% PT-BR (100% cobertas pelos ${PACKS.length} pacotes)`);
   console.log('Vitórias por deck:', winsByDeck);
   console.log(`Média de turnos por partida: ${(totalTurns / TOTAL_GAMES).toFixed(1)}`);

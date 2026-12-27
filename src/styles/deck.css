@@ -1,4 +1,35 @@
-/* Estilos da página /deck.html — Deckbuilder & Loja de Pacotes */
+/* Estilos da página /deck.html — Deckbuilder & Loja de Pacotes (inspirado em arq/loja.jfif e arq/loja.webp) */
+
+body {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(72, 46, 128, 0.32), transparent 52%),
+    repeating-linear-gradient(0deg, rgba(120, 82, 200, 0.08) 0px, rgba(120, 82, 200, 0.08) 1px, transparent 1px, transparent 32px),
+    repeating-linear-gradient(90deg, rgba(74, 163, 255, 0.07) 0px, rgba(74, 163, 255, 0.07) 1px, transparent 1px, transparent 32px),
+    #0a0f1a;
+}
+
+.md-cat-strip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(190, 210, 235, 0.55);
+  border-radius: 5px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.md-cat-cell {
+  padding: 0.18rem 0.48rem;
+  color: #111;
+  min-width: 30px;
+  text-align: center;
+}
+
+.md-cat-normal { background: #e8c766; }
+.md-cat-effect { background: #e88e4a; }
+.md-cat-spell { background: #48c78e; }
+.md-cat-trap { background: #c468b4; color: #fff; }
 
 .deck-shell {
   max-width: 1480px;

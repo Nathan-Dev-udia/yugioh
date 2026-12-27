@@ -8,12 +8,13 @@ export default defineConfig({
   build: {
     target: 'es2022',
     outDir: 'dist',
-    // Várias páginas: Hub (/), Tabuleiro 2.5D (/duelo.html) e Deckbuilder/Pacotes (/deck.html)
+    // Várias páginas: Hub (/), Tabuleiro 2.5D (/duelo.html), Deckbuilder/Pacotes (/deck.html) e Mapa 3D (/mapa.html)
     rollupOptions: {
       input: {
         main: 'index.html',
         duelo: 'duelo.html',
         deck: 'deck.html',
+        mapa: 'mapa.html',
       },
     },
   },

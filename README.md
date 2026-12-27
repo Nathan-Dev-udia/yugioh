@@ -28,9 +28,10 @@ npm run dev
 
 Endereços locais (porta padrão `5173`):
 
-- `http://localhost:5173/`: **Hub de desenvolvimento** (resumo vivo do save + links para as bancadas)
-- `http://localhost:5173/duelo.html`: **Tabuleiro de duelo 2.5D** (HUD azul/vermelho, inspetor à esquerda, barra de fases `DP/SP/MP1/BP/MP2/EP`, cartas em DEF giradas 90° e recompensa de DP)
-- `http://localhost:5173/deck.html`: **Deckbuilder & Loja de Pacotes** (montagem do `Meu Deck`, coleção, abertura de 4 pacotes temáticos)
+- `http://localhost:5173/`: **Hub de desenvolvimento** (resumo vivo do save, insígnias + links para as páginas)
+- `http://localhost:5173/mapa.html`: **Mapa RPG 2D Pixel Art (A Liga dos Duelos)** — 10 cidades estilo Pokémon DS, Kuriboh parceiro, Mapa da Região `[M]` e 12 NPCs
+- `http://localhost:5173/duelo.html`: **Tabuleiro de duelo 2.5D** (Duelo Livre ou Campanha via `?npc=<id>&from=mapa`)
+- `http://localhost:5173/deck.html`: **Deckbuilder & Loja de Pacotes** (estilo Millennium Duels, 4 pacotes temáticos)
 - `http://localhost:5173/duelo.html?bot=auto`: **Teste automático na UI** (roda bateria de partidas e mostra o resumo na tela e no console)
 
 Verificações:
@@ -69,11 +70,12 @@ A regra central deste projeto é **validar o combate antes de construir o RPG**.
 - [x] História oficial escolhida em [docs/HISTORIA.md](docs/HISTORIA.md) (*A Liga dos Duelos e as Relíquias Perdidas*)
 - [ ] Expandir catálogo para ~200+ cartas (incluindo Fusão/Ritual se desejado) e mais decks de NPCs
 
-### Fase 3 — Mapa RPG 3D estilo Pokémon e Save
-- [x] Escolher a história oficial (*A Liga dos Duelos e as Relíquias Perdidas*)
-- [ ] Instalar `three` e criar mapa 3D estilo brinquedo / câmera alta (padrão `projeto-mago`)
-- [ ] NPCs, 8 Mestres de Arena, Grande Torneio, lojas de pacotes e progressão no mapa
-- [ ] Áudio procedural e conferência automática por screenshot
+### Fase 3 — Mapa RPG 2D Pixel Art estilo Pokémon DS *(atual)*
+- [x] História oficial (*A Liga dos Duelos e as Relíquias Perdidas*)
+- [x] Overworld 2D Pixel Art em Canvas puro (sem Three.js), seguindo referências de Pokémon HeartGold/SoulSilver em `arq/`
+- [x] 10 cidades/biomas em tiles (`src/world/townMaps.ts`), 12 NPCs, 8 Mestres de Arena, Grande Torneio, lojas de pacotes e parceiro Kuriboh
+- [x] Mapa da Região 2D (`[M]`, inspirado em `arq/map.jfif`) com viagem rápida
+- [ ] Áudio procedural (Web Audio) e interiores das Arenas/Lojas se desejado
 
 ---
 

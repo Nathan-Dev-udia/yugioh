@@ -17,7 +17,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 - **Motor de duelo (Caminho B):** motor próprio 100% em TypeScript (`src/duel/`), regras clássicas/enxutas (~150–250 cartas no escopo total; pool inicial de 34 cartas na Fase 1) e IA heurística genérica que pilota qualquer deck de NPC.
 - **Idioma (100% PT-BR):** apenas cartas com tradução oficial PT-BR na YGOPRODeck API (ou override manual em `data/ptbr-overrides.json`) entram no catálogo. Todos os rótulos da interface (fases, atributos, tipos, posições, logs, prompts) ficam em português.
-- **Visual do mapa RPG (Fase 3):** 3D estilo brinquedo com câmera alta usando Three.js (mesmo padrão do `projeto-mago`). **Não instalar `three` durante a Fase 1** — manter o projeto leve até começarmos o mapa.
+- **Visual do mapa RPG (Fase 3):** **2D Pixel Art estilo Pokémon HeartGold/SoulSilver (DS)** em Canvas 2D puro (`src/world/`) + Mapa da Região 2D (`[M]`, inspirado em `arq/map.jfif`). **Não usar Three.js** no mapa.
 
 ## Regras
 
@@ -55,18 +55,20 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 ## Estrutura
 
-- `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save)
-- `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`)
-- `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes (Fase 2)
+- `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save e insígnias)
+- `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, parceiro Kuriboh, Mapa da Região `[M]` e 12 NPCs da campanha
+- `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
+- `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes estilo Millennium Duels (Fase 2)
+- `src/world/`: dados das regiões (`worldData.ts`), tiles pixel art (`pixelTiles.ts`), sprites (`pixelSprites.ts`), 10 cidades (`townMaps.ts`), mapa regional (`regionMapCanvas.ts`) e engine 2D (`overworldEngine.ts`)
 - `src/cards/types.ts`: contrato canônico `CardDef` e `CardCatalog`
 - `src/cards/labelsPt.ts`: tradutores PT-BR de atributos, tipos, raças, fases e posições
 - `src/cards/packs.ts`: 4 pacotes temáticos cobrindo 100% das 136 cartas + sistema de raridade
-- `src/game/progress.ts`: save em `localStorage` (`DP`, coleção, deck customizado, vitórias/derrotas)
-- `src/duel/`: motor puro (`engine.ts`), tipos (`types.ts`), decks (`decks.ts`) e IA heurística (`ai.ts`)
-- `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D) e `deck.css` (deckbuilder/pacotes)
+- `src/game/progress.ts`: save em `localStorage` (`DP`, coleção, deck customizado, insígnias, vitórias/derrotas)
+- `src/duel/`: motor puro (`engine.ts`), tipos (`types.ts`), decks (`decks.ts`), NPCs (`npcs.ts`) e IA heurística (`ai.ts`)
+- `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D), `deck.css` (deckbuilder/pacotes) e `worldmap.css` (mapa 3D)
 - `data/pool-fase1.json`: definição do pool de 136 cartas e seus `effectId`
 - `scripts/sync-cards.mjs`: sincronizador offline YGOPRODeck → `public/data/cards-fase1.json` + `public/cards/*.jpg`
-- `scripts/test-duel.ts`: bateria de 40 partidas Bot vs Bot + validação de cobertura dos pacotes
+- `scripts/test-duel.ts`: bateria de 52 partidas Bot vs Bot (4 presets + 12 NPCs) + validação de cobertura dos pacotes
 - `public/data/cards-fase1.json`: catálogo gerado 100% PT-BR
 - `public/cards/` *(ignorado no git)*: cache local de miniaturas das cartas
 - `arq/` *(ignorado no git)*: referências visuais adicionadas pelo Nathan

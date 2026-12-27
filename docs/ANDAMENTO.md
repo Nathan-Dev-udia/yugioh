@@ -4,16 +4,13 @@
 
 ## Onde estamos
 
-Entregamos a base completa da **Fase 2**:
-- **História oficial escolhida:** **A Liga dos Duelos e as Relíquias Perdidas** ([HISTORIA.md](HISTORIA.md));
-- **Save / Coleção / DP** (`src/game/progress.ts`) com recompensas pós-duelo (`+300 DP` vitória, `+100 DP` derrota);
-- **4 Pacotes de Reforço** (`src/cards/packs.ts`) cobrindo **100% das 136 cartas PT-BR** com raridade;
-- **Página `/deck.html`** (Deckbuilder + abertura de pacotes com revelação interativa);
-- **Tabuleiro `/duelo.html` redesenhado em 2.5D**, seguindo as referências adicionadas pelo Nathan em `arq/` (HUD azul/vermelho, Inspetor à esquerda estilo *Millennium Duels*, mesa inclinada com barra de fases `DP/SP/MP1/BP/MP2/EP`, cartas em DEF giradas 90° e mão horizontal na base).
-
-Não há instalação de `three` ainda (fica para a Fase 3).
+O mapa RPG da **Fase 3** foi **refeito em 2D Pixel Art estilo Pokémon HeartGold/SoulSilver (DS)** em Canvas 2D puro, removendo completamente o `three` após feedback visual do Nathan e seguindo as referências adicionadas em `arq/`:
+- **Tiles e sprites procedurais pixel art** (`src/world/pixelTiles.ts`, `src/world/pixelSprites.ts`): 10 biomas distintos, água e flores animadas, prédios estilo HGSS (casas, loja azul, arenas temáticas), duelista em 4 direções com animação de caminhada, **Kuriboh parceiro** seguindo 1 tile atrás (com balãozinho de emoção!) e sprites próprios para os 12 NPCs + vendedoras;
+- **10 cidades jogáveis em tiles `22×15`** (`src/world/townMaps.ts`) com `WASD`/Setas, colisão, placas, NPCs e saídas entre cidades;
+- **Mapa da Região 2D (`[M]`)** (`src/world/regionMapCanvas.ts`) no estilo de `arq/map.jfif` com viagem rápida;
+- **Caixa de diálogo estilo Pokémon DS** (`src/mapMain.ts`) integrada ao duelo de campanha (`/duelo.html?npc=<id>&from=mapa`) e à loja (`/deck.html`).
 
 ## Próximas etapas
-1. **Nathan testar** `/deck.html` (montar deck, abrir pacotes) e o novo tabuleiro 2.5D em `/duelo.html` (usando `★ Meu Deck`).
-2. **Opcional antes do 3D:** mais cartas PT-BR, Fusão/Ritual ou som procedural (Web Audio, no estilo do `mago`).
-3. **Fase 3 — Mapa RPG 3D (Three.js):** instalar `three`, planejar a primeira cidade/rota de *A Liga dos Duelos e as Relíquias Perdidas*, NPCs e loja de pacotes.
+1. **Nathan testar** o novo overworld 2D pixel art em `/mapa.html` (andar pela Vila Porto das Cartas, falar com o Kuriboh, abrir `[M]`, falar com a vendedora e desafiar o Léo e o Mestre Renan).
+2. **Melhorias opcionais:** interiores das lojas/arenas, som procedural (Web Audio), mais detalhes/NPCs figurantes nas cidades ou mais cartas PT-BR (Fusão/Ritual).
+3. **Quando aprovar:** fazer commit.

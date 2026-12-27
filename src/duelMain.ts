@@ -10,11 +10,13 @@ import type { CardCatalog, CardDef } from './cards/types.ts';
 import { chooseAiAction } from './duel/ai.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
 import { DuelEngine, getRequiredTributes } from './duel/engine.ts';
+import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import type { DuelPromptKind, PlayerId } from './duel/types.ts';
 import {
   isValidCustomDeck,
   loadProgress,
   recordDuelResult,
+  recordNpcVictory,
 } from './game/progress.ts';
 
 type Selection =
@@ -47,6 +49,9 @@ let bannerMessage: { text: string; kind: 'win' | 'loss' | 'info' } | null = null
 let uiError: string | null = null;
 let rewardRecorded = false;
 let lastRewardDp: number | null = null;
+let lastEarnedBadge: string | null = null;
+let activeNpc: NpcDuelistDef | null = null;
+let cameFromMap = false;
 
 function escapeHtml(text: string): string {
   return text
@@ -83,8 +88,15 @@ function checkAndRecordReward(): void {
   if (!engine || watchMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
   const won = engine.state.winner === 'player';
-  const res = recordDuelResult(won);
-  lastRewardDp = res.rewardDp;
+  if (activeNpc && won) {
+    const res = recordNpcVictory(activeNpc);
+    lastRewardDp = res.rewardDp;
+    lastEarnedBadge = res.earnedBadge;
+  } else {
+    const res = recordDuelResult(won);
+    lastRewardDp = res.rewardDp;
+    lastEarnedBadge = null;
+  }
 }
 
 function startNewDuel(pDeckId: string, oDeckId: string, watch: boolean, seed?: number): void {
@@ -99,19 +111,31 @@ function startNewDuel(pDeckId: string, oDeckId: string, watch: boolean, seed?: n
   uiError = null;
   rewardRecorded = false;
   lastRewardDp = null;
+  lastEarnedBadge = null;
 
   const pDeck = getDeckChoice(pDeckId);
-  const oDeck = getDeckChoice(oDeckId);
+  const oDeck = activeNpc
+    ? { name: activeNpc.name, cards: activeNpc.deckCards }
+    : getDeckChoice(oDeckId);
 
   engine = new DuelEngine({
     catalog,
     playerDeck: pDeck.cards,
     opponentDeck: oDeck.cards,
     playerName: watch ? `IA 1 (${pDeck.name})` : `Você (${pDeck.name})`,
-    opponentName: watch ? `IA 2 (${oDeck.name})` : `IA (${oDeck.name})`,
+    opponentName: activeNpc ? `${activeNpc.name} (${activeNpc.title})` : watch ? `IA 2 (${oDeck.name})` : `IA (${oDeck.name})`,
     seed: seed ?? Math.floor(Math.random() * 1_000_000),
     firstPlayer: 'player',
   });
+
+  if (activeNpc) {
+    engine.state.log.push({
+      turn: engine.state.turn,
+      phase: engine.state.phase,
+      text: `${activeNpc.name} (${activeNpc.title}): “${activeNpc.quoteIntro}”`,
+      kind: 'info',
+    });
+  }
 
   const firstHand = engine.state.players.player.hand[0];
   inspectedCardId = firstHand ? firstHand.cardId : null;
@@ -254,7 +278,7 @@ function renderInspector(): string {
   return `
     <div class="md-inspector">
       <div class="md-card-art-wrap">
-        <img class="md-card-art" width="158" height="230" src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" />
+        <img class="md-card-art" width="118" height="172" src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" />
       </div>
       <div class="md-stat-box">
         <div class="md-stat-top">
@@ -282,12 +306,12 @@ function renderSideTabs(): string {
       .slice(-70)
       .map((entry) => `[T${entry.turn} ${translatePhase(entry.phase)}] ${entry.text}`)
       .join('\n');
-    body = `<pre class="log-box" id="event-log" style="max-height:205px;">${escapeHtml(logText)}</pre>`;
+    body = `<pre class="log-box" id="event-log">${escapeHtml(logText)}</pre>`;
   } else {
     const owner: PlayerId = sideTab === 'gy_player' || sideTab === 'ban_player' ? 'player' : 'opponent';
     const isGy = sideTab === 'gy_player' || sideTab === 'gy_opp';
     const list = isGy ? s.players[owner].graveyard : s.players[owner].banished;
-    body = `<div class="gy-list" style="max-height:205px;">${
+    body = `<div class="gy-list">${
       list.length > 0
         ? list
             .slice()
@@ -387,8 +411,8 @@ function renderMonsterSlot(owner: PlayerId, idx: number): string {
       ${corner ? `<span class="mat-corner-tag">${corner}</span>` : ''}
       ${
         slot.position === 'SET' && owner === 'player'
-          ? `<img class="mat-card-img ${rotClass}" width="46" height="67" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="opacity:0.72;" />`
-          : `<img class="mat-card-img ${rotClass}" width="46" height="67" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
+          ? `<img class="mat-card-img ${rotClass}" width="38" height="55" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="opacity:0.72;" />`
+          : `<img class="mat-card-img ${rotClass}" width="38" height="55" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
       }
       <span class="mat-stat-chip ${statClass}">${slot.position === 'ATK' ? `${effAtk}` : `D:${effDef}`}</span>
     </button>
@@ -452,8 +476,8 @@ function renderSTSlot(owner: PlayerId, idx: number): string {
       ${badge ? `<span class="mat-corner-tag">${badge}</span>` : ''}
       <img
         class="mat-card-img"
-        width="46"
-        height="67"
+        width="38"
+        height="55"
         src="${escapeHtml(def.images.small ?? '')}"
         alt="${escapeHtml(def.name)}"
         style="${slot.faceUp ? '' : 'opacity:0.7;'}"
@@ -489,7 +513,7 @@ function renderFieldSlot(owner: PlayerId): string {
       data-card-id="${fDef.id}"
       title="${escapeHtml(fDef.name)}"
     >
-      <img class="mat-card-img" width="40" height="58" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:40px;height:58px;" />
+      <img class="mat-card-img" width="34" height="50" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:34px;height:50px;" />
     </button>
   `;
 }
@@ -659,11 +683,14 @@ function render(): void {
       <div class="banner ${s.winner === 'player' ? 'banner-win' : 'banner-loss'}">
         <span>
           ${s.winner === 'player' ? 'Vitória!' : 'Derrota!'} ${escapeHtml(s.players[s.winner].name)} venceu — ${escapeHtml(s.winReason ?? '')}
+          ${activeNpc ? ` • “${escapeHtml(s.winner === 'player' ? activeNpc.quotePlayerWin : activeNpc.quotePlayerLose)}”` : ''}
           ${lastRewardDp !== null ? ` • <strong>+${lastRewardDp} DP salvos!</strong>` : ''}
+          ${lastEarnedBadge ? ` • <strong>Nova Insígnia: ${escapeHtml(lastEarnedBadge)}!</strong>` : ''}
         </span>
-        <div style="display:flex; gap:0.45rem;">
-          <a class="btn btn-sm" href="/deck.html">Abrir Pacotes (/deck.html)</a>
-          <button type="button" class="btn btn-sm" id="btn-banner-restart">Jogar novamente</button>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          ${cameFromMap || activeNpc ? '<a class="btn btn-ok btn-sm" href="/mapa.html">Voltar ao Mapa</a>' : ''}
+          <a class="btn btn-sm" href="/deck.html">Abrir Pacotes</a>
+          <button type="button" class="btn btn-sm" id="btn-banner-restart">${activeNpc ? 'Desafiar novamente' : 'Jogar novamente'}</button>
         </div>
       </div>
     `
@@ -704,7 +731,7 @@ function render(): void {
           data-card-id="${def.id}"
           title="${escapeHtml(def.name)}"
         >
-          <img width="66" height="96" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />
+          <img width="56" height="82" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />
           <span class="hand-tile-stat">${escapeHtml(stat)}</span>
           <span class="hand-tile-name">${escapeHtml(def.name)}</span>
         </button>
@@ -720,25 +747,23 @@ function render(): void {
             ${hasValidCustom ? `<option value="${CUSTOM_DECK_VALUE}" ${playerDeckId === CUSTOM_DECK_VALUE ? 'selected' : ''}>★ Meu Deck (${save.customDeck.length})</option>` : ''}
             ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
           </select>
-          <select class="select" id="select-opp-deck" aria-label="Deck da IA">
-            ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">Novo Duelo</button>
-          <button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">
-            ${watchMode ? 'Parar' : 'Assistir'}
-          </button>
-          <button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>
+          ${
+            activeNpc
+              ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
+              : `<select class="select" id="select-opp-deck" aria-label="Deck da IA">
+                  ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
+                </select>`
+          }
+          <button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${activeNpc ? 'Reiniciar Duelo' : 'Novo Duelo'}</button>
+          ${activeNpc ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
           <span class="dp-pill">${save.dp} DP</span>
+          <a class="btn btn-sm" href="/mapa.html">Mapa RPG</a>
           <a class="btn btn-sm" href="/deck.html">Deck &amp; Pacotes</a>
           <a class="btn btn-sm" href="/">← Hub</a>
         </div>
       </div>
-
-      ${endBanner}
-      ${infoBanner}
-      ${errorBanner}
 
       <header class="hud-top">
         <div class="hud-player blue ${s.activePlayer === 'player' && !s.winner ? 'active-turn' : ''}">
@@ -759,7 +784,7 @@ function render(): void {
         </div>
 
         <div class="hud-player red ${s.activePlayer === 'opponent' && !s.winner ? 'active-turn' : ''}">
-          <div class="hud-avatar">IA</div>
+          <div class="hud-avatar">${escapeHtml(activeNpc ? activeNpc.avatarTag : 'IA')}</div>
           <div class="hud-info">
             <div class="hud-name-row">
               <span class="hud-name">${escapeHtml(opp.name)}</span>
@@ -781,7 +806,11 @@ function render(): void {
             ${oppHandHtml || '<span class="muted" style="font-size:0.74rem;">Oponente sem cartas na mão</span>'}
           </div>
 
-          ${renderPromptPanel()}
+          ${(() => {
+            const promptHtml = renderPromptPanel();
+            const overlayContent = [endBanner, infoBanner, errorBanner, promptHtml].filter(Boolean).join('');
+            return overlayContent ? `<div class="arena-prompt-overlay">${overlayContent}</div>` : '';
+          })()}
 
           <div class="mat-perspective">
             <div class="mat-plane">
@@ -1040,9 +1069,12 @@ async function bootstrap(): Promise<void> {
 
     const params = new URLSearchParams(window.location.search);
     const botParam = params.get('bot');
+    const npcParam = params.get('npc');
+    cameFromMap = params.get('from') === 'mapa';
+    activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
 
-    startNewDuel(initialDeck, 'dragao', false, 42);
-    if (botParam === 'auto') {
+    startNewDuel(initialDeck, 'dragao', false, activeNpc ? undefined : 42);
+    if (botParam === 'auto' && !activeNpc) {
       runBatchBotTest(12);
     }
   } catch (err) {
