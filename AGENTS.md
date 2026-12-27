@@ -32,7 +32,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - **Engine separada de conteúdo:** catálogo de cartas (`data/pool-fase1.json` → `public/data/cards-fase1.json`), decks de NPCs (`src/duel/decks.ts`), rótulos PT-BR (`src/cards/labelsPt.ts`), pacotes, diálogos e mapas devem ficar em arquivos de dados/módulos próprios.
 - **Motor puro sem DOM:** tudo dentro de `src/duel/` deve rodar igual no navegador e no Node (`npm run test:duel`). Não use `enum` nem parameter properties em arquivos importados por scripts Node com `--experimental-strip-types`.
 - **Contrato canônico `CardDef`:** a interface (duelo, inspetor de cartas, deckbuilder) sempre consome `CardDef` (`src/cards/types.ts`).
-- **Páginas isoladas:** use páginas dedicadas no Vite (`duelo.html`, futuramente `deck.html`, `mapa.html`) para testar cada sistema sozinho antes de integrar tudo.
+- **Páginas isoladas:** use páginas dedicadas no Vite (`duelo.html`, `deck.html`, futuramente `mapa.html`) para testar cada sistema sozinho antes de integrar tudo.
 
 ### Código
 - TypeScript estrito (`strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`).
@@ -55,15 +55,19 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 ## Estrutura
 
-- `index.html` + `src/main.ts`: hub de desenvolvimento
-- `duelo.html` + `src/duelMain.ts`: bancada jogável de duelo (Fase 1)
+- `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save)
+- `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`)
+- `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes (Fase 2)
 - `src/cards/types.ts`: contrato canônico `CardDef` e `CardCatalog`
 - `src/cards/labelsPt.ts`: tradutores PT-BR de atributos, tipos, raças, fases e posições
+- `src/cards/packs.ts`: 4 pacotes temáticos cobrindo 100% das 136 cartas + sistema de raridade
+- `src/game/progress.ts`: save em `localStorage` (`DP`, coleção, deck customizado, vitórias/derrotas)
 - `src/duel/`: motor puro (`engine.ts`), tipos (`types.ts`), decks (`decks.ts`) e IA heurística (`ai.ts`)
-- `src/styles/base.css`: estilos base leves e legíveis
-- `data/pool-fase1.json`: definição do pool inicial de 34 cartas e seus `effectId`
+- `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D) e `deck.css` (deckbuilder/pacotes)
+- `data/pool-fase1.json`: definição do pool de 136 cartas e seus `effectId`
 - `scripts/sync-cards.mjs`: sincronizador offline YGOPRODeck → `public/data/cards-fase1.json` + `public/cards/*.jpg`
-- `scripts/test-duel.ts`: bateria de 25 partidas Bot vs Bot para checar invariantes e travamentos
+- `scripts/test-duel.ts`: bateria de 40 partidas Bot vs Bot + validação de cobertura dos pacotes
 - `public/data/cards-fase1.json`: catálogo gerado 100% PT-BR
 - `public/cards/` *(ignorado no git)*: cache local de miniaturas das cartas
-- `docs/`: visão, dados de cartas e andamento
+- `arq/` *(ignorado no git)*: referências visuais adicionadas pelo Nathan
+- `docs/`: visão, dados de cartas, história e andamento

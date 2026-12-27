@@ -6,11 +6,13 @@ Um jogo de cartas estilo **Yu-Gi-Oh!** combinado com uma progressão de **RPG es
 
 🃏 **Como obter cartas 100% PT-BR, imagens e efeitos data-driven:** [docs/CARTAS_E_DADOS.md](docs/CARTAS_E_DADOS.md)
 
+📖 **História oficial:** [docs/HISTORIA.md](docs/HISTORIA.md) — *A Liga dos Duelos e as Relíquias Perdidas*
+
 📊 **Situação atual e próximos passos:** [docs/ANDAMENTO.md](docs/ANDAMENTO.md)
 
 🤖 **Regras para agentes de IA (Antigravity etc.):** [AGENTS.md](AGENTS.md)
 
-> **Momento atual (Fase 1):** motor próprio em TypeScript (**Caminho B**), catálogo offline de **136 cartas 100% PT-BR** com artes em cache local, IA heurística genérica, 4 decks temáticos e bancada `/duelo.html` jogável do início ao fim.
+> **Momento atual (Fase 2):** motor próprio em TypeScript (**Caminho B**), **136 cartas 100% PT-BR**, **Save/DP/Coleção**, **4 Pacotes de Reforço**, **`/deck.html` (Deckbuilder + Pacotes)** e **`/duelo.html` redesenhado em 2.5D** inspirado nas referências de `arq/`.
 
 ---
 
@@ -26,15 +28,16 @@ npm run dev
 
 Endereços locais (porta padrão `5173`):
 
-- `http://localhost:5173/`: **Hub de desenvolvimento** (links para as bancadas e resumo das fases)
-- `http://localhost:5173/duelo.html`: **Bancada de duelo** (jogável: Jogador vs Bot, Assistir Bot vs Bot, Bot de Teste)
+- `http://localhost:5173/`: **Hub de desenvolvimento** (resumo vivo do save + links para as bancadas)
+- `http://localhost:5173/duelo.html`: **Tabuleiro de duelo 2.5D** (HUD azul/vermelho, inspetor à esquerda, barra de fases `DP/SP/MP1/BP/MP2/EP`, cartas em DEF giradas 90° e recompensa de DP)
+- `http://localhost:5173/deck.html`: **Deckbuilder & Loja de Pacotes** (montagem do `Meu Deck`, coleção, abertura de 4 pacotes temáticos)
 - `http://localhost:5173/duelo.html?bot=auto`: **Teste automático na UI** (roda bateria de partidas e mostra o resumo na tela e no console)
 
 Verificações:
 
 ```bash
 npm run typecheck    # tsc --noEmit (obrigatório)
-npm run test:duel    # 25 partidas completas Bot vs Bot com checagem de invariantes
+npm run test:duel    # 40 partidas completas Bot vs Bot + validação dos pacotes
 npm run build        # tsc --noEmit + vite build
 ```
 
@@ -50,24 +53,27 @@ A regra central deste projeto é **validar o combate antes de construir o RPG**.
 - [x] Contrato canônico de cartas (`src/cards/types.ts`)
 - [x] Decisões fechadas: **Caminho B (TS próprio)**, **100% PT-BR**, **3D estilo brinquedo (Three.js) na Fase 3**
 
-### Fase 1 — Duelo jogável de ponta a ponta *(atual)*
+### Fase 1 — Duelo jogável de ponta a ponta *(concluída)*
 - [x] Pipeline offline `npm run sync:cards` em lotes (**136 cartas clássicas 100% PT-BR** + imagens locais em `public/cards/`)
 - [x] Tradutores PT-BR de rótulos (`src/cards/labelsPt.ts`)
 - [x] Motor puro em TypeScript (`src/duel/engine.ts`) com regras clássicas, Campo, Banidas, equipamentos, flips, triggers, ignição, Invocação-Especial, Jinzo, perfurante, indestrutíveis e janelas de resposta
 - [x] IA heurística genérica (`src/duel/ai.ts`) que pilota qualquer deck
 - [x] Quatro decks temáticos de 30 cartas (`Mago`, `Dragão`, `Guerreiros` e `Controle` em `src/duel/decks.ts`)
-- [x] Bancada `/duelo.html` jogável com prompts claros, Zona de Campo, Banidas, inspetor com imagem e log em PT-BR
 - [x] Teste automatizado de 40 partidas Bot vs Bot (`npm run test:duel`) e `?bot=auto` na UI
 
-### Fase 2 — Expansão do pool, Deckbuilder e pacotes
-- [ ] Expandir catálogo 100% PT-BR para ~150–250 cartas e mais handlers de efeitos em `src/duel/`
-- [ ] Página isolada `/deck.html` (montagem/validação de deck e abertura de pacotes)
-- [ ] Mais decks de NPCs (Rota 1, intermediários, chefes)
+### Fase 2 — Deckbuilder, Pacotes, Save e Tabuleiro 2.5D *(atual)*
+- [x] Sistema de Save em `localStorage` (`src/game/progress.ts`): DP, coleção, deck customizado, vitórias/derrotas e recompensas pós-duelo
+- [x] 4 Pacotes temáticos (`src/cards/packs.ts`) cobrindo **100% das 136 cartas** com raridade (`Comum`, `Rara`, `Super Rara`, `Ultra Rara`)
+- [x] Página isolada `/deck.html` (montagem/validação de deck + abertura de pacotes com revelação de cartas)
+- [x] Redesign do tabuleiro `/duelo.html` inspirado nas referências visuais de `arq/`
+- [x] História oficial escolhida em [docs/HISTORIA.md](docs/HISTORIA.md) (*A Liga dos Duelos e as Relíquias Perdidas*)
+- [ ] Expandir catálogo para ~200+ cartas (incluindo Fusão/Ritual se desejado) e mais decks de NPCs
 
 ### Fase 3 — Mapa RPG 3D estilo Pokémon e Save
+- [x] Escolher a história oficial (*A Liga dos Duelos e as Relíquias Perdidas*)
 - [ ] Instalar `three` e criar mapa 3D estilo brinquedo / câmera alta (padrão `projeto-mago`)
-- [ ] NPCs, progressão, recompensas e save persistente
-- [ ] Polimento visual da arena de duelo, áudio e conferência automática por screenshot
+- [ ] NPCs, 8 Mestres de Arena, Grande Torneio, lojas de pacotes e progressão no mapa
+- [ ] Áudio procedural e conferência automática por screenshot
 
 ---
 
@@ -78,33 +84,42 @@ yugi/
 ├── AGENTS.md                   # Regras do workspace para agentes de IA
 ├── README.md                   # Este arquivo
 ├── index.html                  # Hub de desenvolvimento (/)
-├── duelo.html                  # Bancada jogável de duelo (/duelo.html)
+├── duelo.html                  # Tabuleiro de duelo 2.5D (/duelo.html)
+├── deck.html                   # Deckbuilder & Loja de Pacotes (/deck.html)
 ├── vite.config.ts              # Configuração multipágina do Vite
 ├── tsconfig.json               # TypeScript estrito
 ├── package.json
 ├── data/
-│   └── pool-fase1.json         # Pool inicial de 34 cartas e mapeamento de effectId
+│   └── pool-fase1.json         # Pool de 136 cartas e mapeamento de effectId
 ├── scripts/
 │   ├── sync-cards.mjs          # Sincronizador offline YGOPRODeck PT-BR + imagens
-│   └── test-duel.ts            # Bateria de 25 partidas Bot vs Bot
+│   └── test-duel.ts            # 40 partidas Bot vs Bot + cobertura dos pacotes
 ├── public/
 │   ├── data/cards-fase1.json   # Catálogo gerado 100% PT-BR
 │   └── cards/                  # Cache local de miniaturas (.jpg, ignorado no git)
+├── arq/                        # Referências visuais (ignorado no git)
 ├── docs/
 │   ├── VISAO_E_DIRECAO.md      # Arquitetura, pilares e decisões fechadas
 │   ├── CARTAS_E_DADOS.md       # Estratégia de cartas 100% PT-BR, imagens e efeitos
+│   ├── HISTORIA.md             # 3 ideias de história estilo Pokémon
 │   └── ANDAMENTO.md            # Estado atual e próximas etapas
 └── src/
     ├── main.ts                 # Entrada do hub
-    ├── duelMain.ts             # Entrada da bancada de duelo
+    ├── duelMain.ts             # Entrada do tabuleiro 2.5D
+    ├── deckMain.ts             # Entrada do deckbuilder & loja de pacotes
     ├── cards/
     │   ├── types.ts            # Contrato canônico CardDef e CardCatalog
-    │   └── labelsPt.ts         # Rótulos PT-BR (atributos, raças, fases, posições)
+    │   ├── labelsPt.ts         # Rótulos PT-BR (atributos, raças, fases, posições)
+    │   └── packs.ts            # 4 pacotes temáticos e raridade
+    ├── game/
+    │   └── progress.ts         # Save localStorage (DP, coleção, deck, placar)
     ├── duel/
     │   ├── types.ts            # Tipos de estado, ações e prompts do duelo
-    │   ├── decks.ts            # Decks de teste (Mago e Dragão)
+    │   ├── decks.ts            # 4 decks temáticos de teste
     │   ├── engine.ts           # Motor puro de regras em TypeScript
     │   └── ai.ts               # IA heurística genérica
     └── styles/
-        └── base.css            # Estilos base compartilhados
+        ├── base.css            # Estilos base compartilhados
+        ├── duelBoard.css       # Tabuleiro 2.5D inspirado em arq/
+        └── deck.css            # Deckbuilder e revelação de pacotes
 ```

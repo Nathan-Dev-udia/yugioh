@@ -1,0 +1,323 @@
+/* Estilos da página /deck.html — Deckbuilder & Loja de Pacotes */
+
+.deck-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.deck-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: linear-gradient(135deg, #131f2e, #0e1621);
+  border: 1px solid #2e4563;
+  border-radius: 10px;
+}
+
+.dp-pill {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: #ffe08a;
+  background: #33270d;
+  border: 1px solid #c4962c;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.86rem;
+}
+
+.deck-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.deck-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0.8rem;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  .deck-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.deck-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.76rem;
+}
+
+.deck-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.input-text {
+  background: #0d131b;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.42rem 0.65rem;
+  font-family: inherit;
+  font-size: 0.84rem;
+  flex: 1;
+  min-width: 140px;
+}
+
+.input-text:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 0.45rem;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.deck-card-tile {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #141c27;
+  padding: 0.25rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--text);
+  font-family: inherit;
+  text-align: center;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.deck-card-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.deck-card-tile.unowned {
+  opacity: 0.36;
+  filter: grayscale(0.65);
+}
+
+.deck-card-tile.selected {
+  border-color: #f0b44c;
+  box-shadow: 0 0 0 1px #f0b44c;
+}
+
+.deck-card-tile img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 268 / 391;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+
+.tile-name {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.12;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 1.55em;
+}
+
+.tile-qty {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(8, 12, 18, 0.88);
+  border: 1px solid #4aa3ff;
+  color: #cfe8ff;
+  padding: 0.06rem 0.32rem;
+  border-radius: 4px;
+}
+
+.tile-in-deck {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  background: rgba(21, 51, 34, 0.92);
+  border: 1px solid var(--ok);
+  color: #b7f5cf;
+  padding: 0.06rem 0.3rem;
+  border-radius: 4px;
+}
+
+.rarity-dot {
+  position: absolute;
+  bottom: 34px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.65);
+}
+
+.rarity-comum {
+  background: #8a99ad;
+}
+.rarity-rara {
+  background: #4aa3ff;
+}
+.rarity-super {
+  background: #c77dff;
+}
+.rarity-ultra {
+  background: #ffd166;
+  box-shadow: 0 0 6px #ffd166;
+}
+
+/* Loja de Pacotes */
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.9rem;
+}
+
+.pack-card {
+  background: linear-gradient(160deg, #1b2434, #101620);
+  border: 2px solid var(--pack-color, #4aa3ff);
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.pack-foil {
+  height: 86px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--pack-color, #4aa3ff), #1a1f2e 70%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.pack-stage {
+  margin-top: 1rem;
+  background: radial-gradient(circle at center, #1b2d45 0%, #0d131c 72%);
+  border: 1px solid #39557a;
+  border-radius: 12px;
+  padding: 1.1rem;
+}
+
+.reveal-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  margin: 1rem 0;
+}
+
+.reveal-slot {
+  width: 152px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.reveal-card-face {
+  width: 150px;
+  height: 218px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #4c5d75;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.reveal-slot:hover .reveal-card-face {
+  transform: translateY(-4px) scale(1.02);
+}
+
+.reveal-back {
+  background: linear-gradient(145deg, #5d3d28, #28170d 65%, #462c1c);
+  border-color: #c4962c;
+  color: #f3d289;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.reveal-face-rara {
+  border-color: #4aa3ff;
+  box-shadow: 0 0 12px rgba(74, 163, 255, 0.55);
+}
+
+.reveal-face-super {
+  border-color: #c77dff;
+  box-shadow: 0 0 16px rgba(199, 125, 255, 0.65);
+}
+
+.reveal-face-ultra {
+  border-color: #ffd166;
+  box-shadow: 0 0 22px rgba(255, 209, 102, 0.8);
+}
+
+.reveal-card-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.badge-new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: #e63946;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}

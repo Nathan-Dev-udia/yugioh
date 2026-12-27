@@ -11,6 +11,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PACKS } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
 import { ALL_DECKS, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
@@ -70,6 +71,23 @@ async function main(): Promise<void> {
   const deckErrors = ALL_DECKS.flatMap((d) => validateDeckAgainstCatalog(d, catalog.cards));
   if (deckErrors.length > 0) {
     throw new Error(`Erros nos decks:\n${deckErrors.join('\n')}`);
+  }
+
+  // Valida cobertura de 100% do catálogo nos 4 pacotes de reforço
+  const packCovered = new Set<number>();
+  for (const pack of PACKS) {
+    for (const id of pack.cardIds) {
+      if (!catalog.cards[id]) {
+        throw new Error(`Pacote "${pack.name}" referencia carta ausente no catálogo: ${id}`);
+      }
+      packCovered.add(id);
+    }
+  }
+  const missingInPacks = Object.keys(catalog.cards)
+    .map(Number)
+    .filter((id) => !packCovered.has(id));
+  if (missingInPacks.length > 0) {
+    throw new Error(`Cartas fora de todos os pacotes (${missingInPacks.length}): ${missingInPacks.join(', ')}`);
   }
 
   const winsByDeck: Record<string, number> = {};
@@ -142,7 +160,7 @@ async function main(): Promise<void> {
   }
 
   console.log(`=== Teste de Duelo Automatizado (${TOTAL_GAMES}/${TOTAL_GAMES} concluídas sem erros) ===`);
-  console.log(`Catálogo carregado: ${Object.keys(catalog.cards).length} cartas 100% PT-BR`);
+  console.log(`Catálogo carregado: ${Object.keys(catalog.cards).length} cartas 100% PT-BR (100% cobertas pelos ${PACKS.length} pacotes)`);
   console.log('Vitórias por deck:', winsByDeck);
   console.log(`Média de turnos por partida: ${(totalTurns / TOTAL_GAMES).toFixed(1)}`);
   console.log('Prompts exercitados:', promptTotals);

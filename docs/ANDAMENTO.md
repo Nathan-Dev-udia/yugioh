@@ -4,20 +4,16 @@
 
 ## Onde estamos
 
-A **Fase 1** foi expandida para **136 cartas clássicas 100% PT-BR**, **4 decks temáticos** (`Deck do Mago`, `Deck do Dragão`, `Deck dos Guerreiros` e `Deck de Controle`), motor de regras ampliado (Campo, Banidas, Contínuas, Equipamentos avançados, Rápidas, Ignição, Invocação-Especial, Jinzo, perfurante, indestrutíveis, recrutadores elementais e respostas completas) e bateria automatizada de **40 partidas Bot vs Bot**.
+Entregamos a base completa da **Fase 2**:
+- **História oficial escolhida:** **A Liga dos Duelos e as Relíquias Perdidas** ([HISTORIA.md](HISTORIA.md));
+- **Save / Coleção / DP** (`src/game/progress.ts`) com recompensas pós-duelo (`+300 DP` vitória, `+100 DP` derrota);
+- **4 Pacotes de Reforço** (`src/cards/packs.ts`) cobrindo **100% das 136 cartas PT-BR** com raridade;
+- **Página `/deck.html`** (Deckbuilder + abertura de pacotes com revelação interativa);
+- **Tabuleiro `/duelo.html` redesenhado em 2.5D**, seguindo as referências adicionadas pelo Nathan em `arq/` (HUD azul/vermelho, Inspetor à esquerda estilo *Millennium Duels*, mesa inclinada com barra de fases `DP/SP/MP1/BP/MP2/EP`, cartas em DEF giradas 90° e mão horizontal na base).
 
-Não há `git init`, `git commit` nem instalação de `three` (fica para a Fase 3).
-
-### Pronto nesta entrega
-- `scripts/sync-cards.mjs` com consulta em lotes de 45 IDs
-- `data/pool-fase1.json` + `public/data/cards-fase1.json` + `public/cards/` com **136 cartas 100% PT-BR**
-- Motor puro `src/duel/engine.ts` e tipos `src/duel/types.ts` expandidos
-- IA heurística genérica `src/duel/ai.ts` cobrindo todas as novas cartas e prompts
-- 4 decks temáticos de 30 cartas em `src/duel/decks.ts`
-- `scripts/test-duel.ts` rodando 40 partidas completas entre todos os confrontos
-- `/duelo.html` atualizado com seletor de ambos os decks, Zona de Campo, visualizador de Banidas, botões de Invocação-Especial / Ativar Efeito, favicon SVG inline e ajustes visuais
+Não há instalação de `three` ainda (fica para a Fase 3).
 
 ## Próximas etapas
-1. **Nathan testar jogando** os 4 decks em `/duelo.html`.
-2. **Fase 2 — Deckbuilder e Pacotes:** página `/deck.html` para montar/validar decks com as 136+ cartas e abrir boosters (além de adicionar mais cartas PT-BR se desejar).
-3. **Fase 3 — Mapa RPG 3D (Three.js):** instalar `three`, construir primeira rota estilo brinquedo com NPCs e save persistente.
+1. **Nathan testar** `/deck.html` (montar deck, abrir pacotes) e o novo tabuleiro 2.5D em `/duelo.html` (usando `★ Meu Deck`).
+2. **Opcional antes do 3D:** mais cartas PT-BR, Fusão/Ritual ou som procedural (Web Audio, no estilo do `mago`).
+3. **Fase 3 — Mapa RPG 3D (Three.js):** instalar `three`, planejar a primeira cidade/rota de *A Liga dos Duelos e as Relíquias Perdidas*, NPCs e loja de pacotes.
