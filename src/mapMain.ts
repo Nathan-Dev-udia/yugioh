@@ -65,7 +65,7 @@ function renderHud(): void {
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
     <a class="btn btn-sm" href="/deck.html">Deck &amp; Pacotes</a>
     <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
-    <a class="btn btn-sm" href="/">← Hub</a>
+    <a class="btn btn-sm" href="/">← Menu</a>
   `;
 
   statsBar.querySelector('#btn-open-region')?.addEventListener('click', openRegionModal);

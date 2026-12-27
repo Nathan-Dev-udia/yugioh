@@ -1,0 +1,185 @@
+/**
+ * Efeitos sonoros procedurais via Web Audio API (sem arquivos externos).
+ * Uso exclusivo na camada de UI (`duelMain.ts` / `fx.ts`).
+ */
+
+const STORAGE_KEY = 'yugi_sound_muted';
+
+let audioCtx: AudioContext | null = null;
+let mutedCache: boolean | null = null;
+
+function readMutedFromStorage(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function isSoundMuted(): boolean {
+  if (mutedCache === null) {
+    mutedCache = readMutedFromStorage();
+  }
+  return mutedCache;
+}
+
+export function toggleSoundMuted(): boolean {
+  const next = !isSoundMuted();
+  mutedCache = next;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
+  } catch {
+    // ignora falha de armazenamento
+  }
+  if (!next) {
+    playClick();
+  }
+  return next;
+}
+
+function getContext(): AudioContext | null {
+  if (isSoundMuted()) return null;
+  try {
+    const AudioCtor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!audioCtx) {
+      audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume();
+    }
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function tone(
+  freqStart: number,
+  freqEnd: number,
+  duration: number,
+  type: OscillatorType = 'triangle',
+  volume = 0.08,
+  delay = 0,
+): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(40, freqStart), now);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  } catch {
+    // silencia erros de áudio
+  }
+}
+
+function noiseBurst(duration: number, filterFreq: number, volume = 0.05, delay = 0): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime + delay;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq, now);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(now);
+    source.stop(now + duration + 0.02);
+  } catch {
+    // silencia erros de áudio
+  }
+}
+
+export function playClick(): void {
+  tone(620, 480, 0.045, 'sine', 0.045);
+}
+
+export function playDraw(): void {
+  noiseBurst(0.11, 1800, 0.05);
+  tone(420, 680, 0.09, 'triangle', 0.035);
+}
+
+export function playSummon(): void {
+  tone(330, 520, 0.14, 'triangle', 0.075);
+  tone(520, 780, 0.18, 'sine', 0.07, 0.07);
+}
+
+export function playSet(): void {
+  noiseBurst(0.07, 900, 0.06);
+  tone(190, 120, 0.09, 'triangle', 0.06);
+}
+
+export function playSpell(): void {
+  tone(523, 659, 0.13, 'sine', 0.06, 0);
+  tone(659, 784, 0.13, 'sine', 0.06, 0.06);
+  tone(784, 1046, 0.22, 'sine', 0.065, 0.12);
+}
+
+export function playTrap(): void {
+  tone(220, 390, 0.12, 'sawtooth', 0.055, 0);
+  tone(440, 260, 0.18, 'sawtooth', 0.055, 0.08);
+}
+
+export function playAttack(): void {
+  noiseBurst(0.16, 1200, 0.085);
+  tone(360, 95, 0.18, 'sawtooth', 0.08);
+}
+
+export function playToGraveyard(): void {
+  tone(340, 140, 0.24, 'triangle', 0.06);
+  noiseBurst(0.16, 650, 0.035, 0.04);
+}
+
+export function playDamage(): void {
+  tone(180, 65, 0.26, 'sawtooth', 0.085);
+  tone(110, 55, 0.28, 'square', 0.045, 0.03);
+}
+
+export function playPhase(): void {
+  tone(540, 720, 0.085, 'sine', 0.05);
+}
+
+export function playVictory(): void {
+  const notes = [523, 659, 784, 1046];
+  notes.forEach((n, i) => {
+    tone(n, n, i === notes.length - 1 ? 0.36 : 0.14, 'triangle', 0.075, i * 0.11);
+  });
+}
+
+export function playDefeat(): void {
+  const notes = [392, 349, 311, 220];
+  notes.forEach((n, i) => {
+    tone(n, n * 0.96, i === notes.length - 1 ? 0.42 : 0.18, 'sawtooth', 0.055, i * 0.13);
+  });
+}

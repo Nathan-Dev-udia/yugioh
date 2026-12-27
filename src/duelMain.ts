@@ -3,15 +3,23 @@ import './styles/duelBoard.css';
 import {
   translateAttribute,
   translateCardType,
-  translatePhase,
   translateRace,
 } from './cards/labelsPt.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { chooseAiAction } from './duel/ai.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
-import { DuelEngine, getRequiredTributes } from './duel/engine.ts';
+import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
+import { captureBoardSnapshot, playTransitionFx } from './duel/fx.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
-import type { DuelPromptKind, PlayerId } from './duel/types.ts';
+import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
+import {
+  evaluateTutorialStep,
+  getTutorialModule,
+  TUTORIAL_MODULES,
+  type TutorialKind,
+  type TutorialStepInfo,
+} from './duel/tutorial.ts';
+import type { DuelPrompt, DuelPromptKind, PlayerId } from './duel/types.ts';
 import {
   isValidCustomDeck,
   loadProgress,
@@ -25,9 +33,10 @@ type Selection =
   | { kind: 'player_st'; slotIndex: number }
   | null;
 
-type SideTab = 'log' | 'gy_player' | 'gy_opp' | 'ban_player' | 'ban_opp';
+type PileView = 'gy_player' | 'gy_opp' | 'ban_player' | 'ban_opp';
 
 const CUSTOM_DECK_VALUE = '__custom__';
+const CARD_CAVEIRA_INVOCADA = 70781055;
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) {
@@ -42,9 +51,10 @@ let opponentDeckId = 'dragao';
 let watchMode = false;
 let botTimer: number | null = null;
 let selection: Selection = null;
+let pendingPlacement: { handUid: string; zoneKind: 'monster' | 'st' | 'field'; slotIndex: number } | null = null;
 let inspectedCardId: number | null = null;
 let promptSelection: string[] = [];
-let sideTab: SideTab = 'log';
+let openPile: PileView | null = null;
 let bannerMessage: { text: string; kind: 'win' | 'loss' | 'info' } | null = null;
 let uiError: string | null = null;
 let rewardRecorded = false;
@@ -52,6 +62,15 @@ let lastRewardDp: number | null = null;
 let lastEarnedBadge: string | null = null;
 let activeNpc: NpcDuelistDef | null = null;
 let cameFromMap = false;
+
+// Estado dos 3 tutoriais práticos
+let tutorialMode = false;
+let tutorialSelectOpen = false;
+let tutorialKind: TutorialKind = 'board';
+let tutorialWelcomeDismissed = false;
+let tutorialOpenedGy = false;
+let tutorialTributeSummoned = false;
+let tutorialAttackCompleted = false;
 
 function escapeHtml(text: string): string {
   return text
@@ -85,7 +104,7 @@ function getDeckChoice(choiceId: string): { name: string; cards: number[] } {
 }
 
 function checkAndRecordReward(): void {
-  if (!engine || watchMode || rewardRecorded || !engine.state.winner) return;
+  if (!engine || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
   const won = engine.state.winner === 'player';
   if (activeNpc && won) {
@@ -99,49 +118,91 @@ function checkAndRecordReward(): void {
   }
 }
 
+function checkTutorialProgress(): void {
+  if (!engine || !tutorialMode) return;
+  const s = engine.state;
+  if (!tutorialTributeSummoned && tutorialKind === 'cards') {
+    if (s.players.player.monsters.some((m) => m?.card.cardId === CARD_CAVEIRA_INVOCADA)) {
+      tutorialTributeSummoned = true;
+    }
+  }
+  if (!tutorialAttackCompleted && tutorialKind === 'combat') {
+    const anyAttacked = s.players.player.monsters.some((m) => m !== null && m.hasAttacked);
+    if (s.turn >= 3 && (anyAttacked || s.players.opponent.lp < 8000)) {
+      tutorialAttackCompleted = true;
+    }
+  }
+}
+
+function resetTutorialFlags(): void {
+  tutorialWelcomeDismissed = false;
+  tutorialOpenedGy = false;
+  tutorialTributeSummoned = false;
+  tutorialAttackCompleted = false;
+}
+
 function startNewDuel(pDeckId: string, oDeckId: string, watch: boolean, seed?: number): void {
   stopBotTimer();
   playerDeckId = pDeckId;
   opponentDeckId = oDeckId;
   watchMode = watch;
   selection = null;
+  pendingPlacement = null;
   promptSelection = [];
-  sideTab = 'log';
+  openPile = null;
   bannerMessage = null;
   uiError = null;
   rewardRecorded = false;
   lastRewardDp = null;
   lastEarnedBadge = null;
 
-  const pDeck = getDeckChoice(pDeckId);
-  const oDeck = activeNpc
-    ? { name: activeNpc.name, cards: activeNpc.deckCards }
-    : getDeckChoice(oDeckId);
+  if (tutorialMode) {
+    resetTutorialFlags();
+  }
+
+  const tutMod = tutorialMode ? getTutorialModule(tutorialKind) : null;
+  const pDeck = tutMod
+    ? { name: 'Aprendiz', cards: tutMod.playerDeck }
+    : getDeckChoice(pDeckId);
+  const oDeck = tutMod
+    ? { name: tutMod.instructorName, cards: tutMod.oppDeck }
+    : activeNpc
+      ? { name: activeNpc.name, cards: activeNpc.deckCards }
+      : getDeckChoice(oDeckId);
 
   engine = new DuelEngine({
     catalog,
     playerDeck: pDeck.cards,
     opponentDeck: oDeck.cards,
-    playerName: watch ? `IA 1 (${pDeck.name})` : `Você (${pDeck.name})`,
-    opponentName: activeNpc ? `${activeNpc.name} (${activeNpc.title})` : watch ? `IA 2 (${oDeck.name})` : `IA (${oDeck.name})`,
-    seed: seed ?? Math.floor(Math.random() * 1_000_000),
+    playerName: tutMod
+      ? 'Você (Aprendiz)'
+      : watch
+        ? `IA 1 (${pDeck.name})`
+        : `Você (${pDeck.name})`,
+    opponentName: tutMod
+      ? tutMod.instructorName
+      : activeNpc
+        ? `${activeNpc.name} (${activeNpc.title})`
+        : watch
+          ? `IA 2 (${oDeck.name})`
+          : `IA (${oDeck.name})`,
+    seed: seed ?? (tutMod ? 777 : Math.floor(Math.random() * 1_000_000)),
     firstPlayer: 'player',
+    skipShuffle: Boolean(tutMod),
   });
-
-  if (activeNpc) {
-    engine.state.log.push({
-      turn: engine.state.turn,
-      phase: engine.state.phase,
-      text: `${activeNpc.name} (${activeNpc.title}): “${activeNpc.quoteIntro}”`,
-      kind: 'info',
-    });
-  }
 
   const firstHand = engine.state.players.player.hand[0];
   inspectedCardId = firstHand ? firstHand.cardId : null;
 
   render();
   scheduleBotStepIfNeeded();
+}
+
+function startTutorial(kind: TutorialKind): void {
+  tutorialMode = true;
+  tutorialSelectOpen = false;
+  tutorialKind = kind;
+  startNewDuel(playerDeckId, opponentDeckId, false, 777);
 }
 
 function runBatchBotTest(games = 12): void {
@@ -212,23 +273,26 @@ function runBatchBotTest(games = 12): void {
 }
 
 function getActorNeedingBot(): PlayerId | null {
-  if (!engine || engine.state.winner) return null;
+  if (!engine || engine.state.winner || tutorialSelectOpen) return null;
   const s = engine.state;
   const actor = s.pendingPrompt ? s.pendingPrompt.player : s.activePlayer;
   if (watchMode) return actor;
   return actor === 'opponent' ? 'opponent' : null;
 }
 
-function scheduleBotStepIfNeeded(): void {
+function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): void {
   stopBotTimer();
   const botActor = getActorNeedingBot();
   if (!botActor) return;
-  const delay = watchMode ? 65 : 230;
+  const delay = watchMode ? 180 : Math.max(turnJustChanged ? 1550 : 780, extraDelayMs);
   botTimer = window.setTimeout(() => {
     botTimer = null;
     if (!engine) return;
     const actorNow = getActorNeedingBot();
     if (!actorNow) return;
+    const prevTurn = engine.state.turn;
+    const prevActive = engine.state.activePlayer;
+    const snap = captureBoardSnapshot(app!, engine.state);
     const act = chooseAiAction(engine, actorNow);
     const res = engine.dispatch(act);
     if (!res.ok) {
@@ -238,16 +302,28 @@ function scheduleBotStepIfNeeded(): void {
       return;
     }
     selection = null;
+    pendingPlacement = null;
     promptSelection = [];
+    checkTutorialProgress();
     checkAndRecordReward();
     render();
-    scheduleBotStepIfNeeded();
+    const fxResult = playTransitionFx(app!, snap, engine.state, catalog);
+    if (fxResult.activatedCardId && fxResult.activatedCardId !== inspectedCardId) {
+      inspectedCardId = fxResult.activatedCardId;
+      const leftCol = app!.querySelector<HTMLElement>('.md-left-col');
+      if (leftCol) leftCol.innerHTML = renderInspector();
+    }
+    const nextTurnChanged = engine.state.turn !== prevTurn || engine.state.activePlayer !== prevActive;
+    scheduleBotStepIfNeeded(nextTurnChanged, fxResult.showcaseMs);
   }, delay);
 }
 
 function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): void {
   if (!engine) return;
   uiError = null;
+  const prevTurn = engine.state.turn;
+  const prevActive = engine.state.activePlayer;
+  const snap = captureBoardSnapshot(app!, engine.state);
   const res = engine.dispatch(action);
   if (!res.ok) {
     uiError = res.error ?? 'Ação inválida.';
@@ -255,10 +331,437 @@ function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): vo
     return;
   }
   selection = null;
+  pendingPlacement = null;
   promptSelection = [];
+  openPile = null;
+  checkTutorialProgress();
   checkAndRecordReward();
   render();
-  scheduleBotStepIfNeeded();
+  const fxResult = playTransitionFx(app!, snap, engine.state, catalog);
+  if (fxResult.activatedCardId && fxResult.activatedCardId !== inspectedCardId) {
+    inspectedCardId = fxResult.activatedCardId;
+    const leftCol = app!.querySelector<HTMLElement>('.md-left-col');
+    if (leftCol) leftCol.innerHTML = renderInspector();
+  }
+  const turnChanged = engine.state.turn !== prevTurn || engine.state.activePlayer !== prevActive;
+  scheduleBotStepIfNeeded(turnChanged, fxResult.showcaseMs);
+}
+
+interface DropZones {
+  monsters: Set<number>;
+  sts: Set<number>;
+  field: boolean;
+}
+
+function getValidDropZones(): DropZones {
+  const empty: DropZones = { monsters: new Set(), sts: new Set(), field: false };
+  if (!engine || watchMode || engine.state.winner || engine.state.pendingPrompt || selection?.kind !== 'hand') {
+    return empty;
+  }
+  const uid = selection.uid;
+  const inst = engine.state.players.player.hand.find((c) => c.uid === uid);
+  if (!inst) return empty;
+  const def = engine.getCard(inst.cardId);
+  const avail = engine.getAvailableActions('player');
+
+  const canPlayMonster =
+    avail.canSummon.includes(uid) ||
+    avail.canSetMonster.includes(uid) ||
+    avail.canSpecialSummonHand.includes(uid);
+  if (canPlayMonster) {
+    const plyMonsters = engine.state.players.player.monsters;
+    let added = false;
+    for (let i = 0; i < 5; i++) {
+      if (plyMonsters[i] === null) {
+        empty.monsters.add(i);
+        added = true;
+      }
+    }
+    if (!added && getRequiredTributes(def) > 0) {
+      for (let i = 0; i < 5; i++) empty.monsters.add(i);
+    }
+    return empty;
+  }
+
+  const canPlayST = avail.canActivateSpellHand.includes(uid) || avail.canSetSpellTrap.includes(uid);
+  if (canPlayST) {
+    if (isFieldSpell(def)) {
+      empty.field = true;
+    } else {
+      const plyST = engine.state.players.player.spellsTraps;
+      for (let i = 0; i < 5; i++) {
+        if (plyST[i] === null) empty.sts.add(i);
+      }
+    }
+  }
+  return empty;
+}
+
+function handleDropZoneClick(zoneKind: 'monster' | 'st' | 'field', slotIndex: number): void {
+  if (!engine || selection?.kind !== 'hand') return;
+  const uid = selection.uid;
+  const avail = engine.getAvailableActions('player');
+  const preferred = slotIndex >= 0 ? slotIndex : undefined;
+
+  if (zoneKind === 'monster') {
+    const options: Parameters<DuelEngine['dispatch']>[0][] = [];
+    if (avail.canSpecialSummonHand.includes(uid)) options.push({ type: 'SPECIAL_SUMMON_HAND', handUid: uid, slotIndex: preferred });
+    if (avail.canSummon.includes(uid)) options.push({ type: 'NORMAL_SUMMON', handUid: uid, slotIndex: preferred });
+    if (avail.canSetMonster.includes(uid)) options.push({ type: 'SET_MONSTER', handUid: uid, slotIndex: preferred });
+    if (options.length === 1) {
+      dispatchPlayerAction(options[0]);
+      return;
+    }
+    if (options.length > 1) {
+      playClick();
+      pendingPlacement = { handUid: uid, zoneKind: 'monster', slotIndex };
+      render();
+    }
+    return;
+  }
+
+  const options: Parameters<DuelEngine['dispatch']>[0][] = [];
+  if (avail.canActivateSpellHand.includes(uid)) options.push({ type: 'ACTIVATE_SPELL_HAND', handUid: uid, slotIndex: preferred });
+  if (avail.canSetSpellTrap.includes(uid)) options.push({ type: 'SET_SPELL_TRAP', handUid: uid, slotIndex: preferred });
+  if (options.length === 1) {
+    dispatchPlayerAction(options[0]);
+    return;
+  }
+  if (options.length > 1) {
+    playClick();
+    pendingPlacement = { handUid: uid, zoneKind, slotIndex };
+    render();
+  }
+}
+
+const SVG_ICON_SWORD =
+  '<svg class="pos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>';
+const SVG_ICON_SHIELD =
+  '<svg class="pos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/></svg>';
+const SVG_ICON_SPARK =
+  '<svg class="pos-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>';
+const SVG_ICON_SET =
+  '<svg class="pos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9.5 12h5"/></svg>';
+
+function renderPlacementChooser(): string {
+  if (!engine || !pendingPlacement) return '';
+  const { handUid, zoneKind, slotIndex } = pendingPlacement;
+  const inst = engine.state.players.player.hand.find((c) => c.uid === handUid);
+  if (!inst) return '';
+  const def = engine.getCard(inst.cardId);
+  const avail = engine.getAvailableActions('player');
+  const tribs = getRequiredTributes(def);
+  const tribTag = tribs > 0 ? `<span class="pos-trib">${tribs} trib.</span>` : '';
+  const zoneTag =
+    zoneKind === 'field'
+      ? 'CAMPO'
+      : zoneKind === 'monster'
+        ? `M${slotIndex + 1}`
+        : `S${slotIndex + 1}`;
+  const artSrc = escapeHtml(def.images.small ?? '');
+  const subType = translateRace(def.race);
+
+  const cards: string[] = [];
+  if (zoneKind === 'monster') {
+    if (avail.canSpecialSummonHand.includes(handUid)) {
+      cards.push(`
+        <button type="button" class="pos-choice special" data-act="SPECIAL_SUMMON_HAND" data-uid="${handUid}" data-slot="${slotIndex}">
+          <div class="pos-preview">
+            <img class="pos-card upright" src="${artSrc}" alt="" />
+          </div>
+          <span class="pos-label">${SVG_ICON_SPARK}ESPECIAL</span>
+          <span class="pos-sub">ATK ${def.atk ?? 0}</span>
+        </button>
+      `);
+    }
+    if (avail.canSummon.includes(handUid)) {
+      cards.push(`
+        <button type="button" class="pos-choice atk" data-act="NORMAL_SUMMON" data-uid="${handUid}" data-slot="${slotIndex}">
+          <div class="pos-preview">
+            <img class="pos-card upright" src="${artSrc}" alt="" />
+          </div>
+          <span class="pos-label">${SVG_ICON_SWORD}ATAQUE</span>
+          <span class="pos-sub">ATK ${def.atk ?? 0} ${tribTag}</span>
+        </button>
+      `);
+    }
+    if (avail.canSetMonster.includes(handUid)) {
+      cards.push(`
+        <button type="button" class="pos-choice def" data-act="SET_MONSTER" data-uid="${handUid}" data-slot="${slotIndex}">
+          <div class="pos-preview">
+            <img class="pos-card sideways" src="/assets/card-back.jpg" alt="" />
+          </div>
+          <span class="pos-label">${SVG_ICON_SHIELD}DEFESA</span>
+          <span class="pos-sub">DEF ${def.def ?? 0} ${tribTag}</span>
+        </button>
+      `);
+    }
+  } else {
+    if (avail.canActivateSpellHand.includes(handUid)) {
+      cards.push(`
+        <button type="button" class="pos-choice activate" data-act="ACTIVATE_SPELL_HAND" data-uid="${handUid}" data-slot="${slotIndex}">
+          <div class="pos-preview">
+            <img class="pos-card upright" src="${artSrc}" alt="" />
+          </div>
+          <span class="pos-label">${SVG_ICON_SPARK}ATIVAR</span>
+          <span class="pos-sub">${escapeHtml(subType)}</span>
+        </button>
+      `);
+    }
+    if (avail.canSetSpellTrap.includes(handUid)) {
+      cards.push(`
+        <button type="button" class="pos-choice set-st" data-act="SET_SPELL_TRAP" data-uid="${handUid}" data-slot="${slotIndex}">
+          <div class="pos-preview">
+            <img class="pos-card upright" src="/assets/card-back.jpg" alt="" />
+          </div>
+          <span class="pos-label">${SVG_ICON_SET}BAIXAR</span>
+          <span class="pos-sub">Virada p/ baixo</span>
+        </button>
+      `);
+    }
+  }
+
+  return `
+    <section class="placement-chooser" role="dialog" aria-label="Escolher posição da carta">
+      <header class="placement-chooser-head">
+        <div class="placement-chooser-title">
+          <strong>${escapeHtml(def.name)}</strong>
+          <span class="placement-zone-tag">${escapeHtml(zoneTag)}</span>
+        </div>
+        <button type="button" class="placement-close-btn" id="btn-cancel-placement" title="Cancelar" aria-label="Cancelar">×</button>
+      </header>
+      <div class="pos-choices-row">
+        ${cards.join('')}
+      </div>
+    </section>
+  `;
+}
+
+const SVG_PLATE_AXE =
+  '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="7" y="4" width="2" height="11" rx="0.6" fill="#9c6428" stroke="#3a1e08" stroke-width="0.6"/><path d="M7.5 3.5C5.5 2 2.5 2.5 2 5.5c-.3 1.8.8 3.2 2.5 3.2 1.2 0 2.3-.7 3-1.8z" fill="#5ec8ff" stroke="#184e86" stroke-width="0.8"/><path d="M8.5 3.5C10.5 2 13.5 2.5 14 5.5c.3 1.8-.8 3.2-2.5 3.2-1.2 0-2.3-.7-3-1.8z" fill="#5ec8ff" stroke="#184e86" stroke-width="0.8"/></svg>';
+const SVG_PLATE_SHIELD =
+  '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 1.5l5.5 2v4.6c0 3.3-2.3 5.5-5.5 6.6-3.2-1.1-5.5-3.3-5.5-6.6V3.5L8 1.5z" fill="#7c3aed" stroke="#2e1065" stroke-width="0.9"/><path d="M8 2.8v10.3M3.6 7h8.8" stroke="#f5f3ff" stroke-width="1.3"/></svg>';
+
+function renderPileDeck(owner: PlayerId, count: number): string {
+  const pileKey = owner === 'player' ? 'player_deck' : 'opp_deck';
+  const title = owner === 'player' ? `Seu Deck (${count})` : `Deck do oponente (${count})`;
+  return `
+    <div class="pile-box pile-deck-slot ${count === 0 ? 'empty' : ''}" data-pile="${pileKey}" title="${title}">
+      <div class="pile-deck-card">
+        <span class="pile-deck-count">${count}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderPileGy(owner: PlayerId): string {
+  const list = engine!.state.players[owner].graveyard;
+  const pileKey = owner === 'player' ? 'player_gy' : 'opp_gy';
+  const openKey: PileView = owner === 'player' ? 'gy_player' : 'gy_opp';
+  const topCard = list.length > 0 ? engine!.getCard(list[list.length - 1].cardId) : null;
+  const title = owner === 'player' ? `Ver seu Cemitério (${list.length})` : `Ver Cemitério do oponente (${list.length})`;
+  if (!topCard) {
+    return `
+      <button type="button" class="pile-box mat-slot pile-gy empty" data-pile="${pileKey}" data-open-pile="${openKey}" title="${title}">
+        <span class="pile-count">0</span>
+        <span class="pile-label">Cem.</span>
+      </button>
+    `;
+  }
+  return `
+    <button type="button" class="pile-box mat-slot pile-gy" data-pile="${pileKey}" data-open-pile="${openKey}" title="${title}">
+      <div class="pile-gy-card">
+        <img class="pile-gy-img" width="54" height="78" src="${escapeHtml(topCard.images.small ?? '')}" alt="${escapeHtml(topCard.name)}" />
+        <span class="pile-gy-num">${list.length}</span>
+      </div>
+    </button>
+  `;
+}
+
+function renderPileBan(owner: PlayerId): string {
+  const list = engine!.state.players[owner].banished;
+  const pileKey = owner === 'player' ? 'player_ban' : 'opp_ban';
+  const openKey: PileView = owner === 'player' ? 'ban_player' : 'ban_opp';
+  const title = owner === 'player' ? `Ver suas Banidas (${list.length})` : `Ver Banidas do oponente (${list.length})`;
+  return `
+    <button type="button" class="pile-box mat-slot pile-ban" data-pile="${pileKey}" data-open-pile="${openKey}" title="${title}">
+      <span class="pile-ban-glyph" aria-hidden="true">☒</span>
+      <span class="pile-count" style="font-size:0.86rem;">${list.length}</span>
+      <span class="pile-label">Ban</span>
+    </button>
+  `;
+}
+
+function renderLevelOrbs(level: number): string {
+  const safe = Math.max(0, Math.min(12, level));
+  const orbs = Array.from({ length: safe })
+    .map(() => '<span class="level-orb" aria-hidden="true">★</span>')
+    .join('');
+  return `
+    <div class="level-orbs" title="Nível ${safe} (estrelas laranjas)">
+      ${orbs}
+      <span class="level-num">Nv. ${safe}</span>
+    </div>
+  `;
+}
+
+let lastMousePos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+let targetArrowListenersBound = false;
+
+interface BoardTargetMap {
+  monsters: Map<string, string>; // `${owner}:${slotIndex}` -> optId
+  sts: Map<string, string>;      // `${owner}:${slotIndex}` -> optId
+  fields: Map<PlayerId, string>; // owner -> optId
+  directAttackOptId: string | null;
+  kind: 'attack' | 'spell';
+}
+
+function isBoardTargetPrompt(prompt: DuelPrompt | null | undefined): boolean {
+  if (!prompt || prompt.player !== 'player' || watchMode || prompt.maxSelect !== 1) return false;
+  if (prompt.kind === 'SELECT_ATTACK_TARGET') return true;
+  if (prompt.kind !== 'SELECT_MONSTER_TARGET' && prompt.kind !== 'SELECT_ST_TARGET') return false;
+  const nonPass = prompt.options.filter((o) => !o.isPass);
+  if (nonPass.length === 0) return false;
+  return nonPass.every((o) => o.owner !== undefined && (o.zoneIndex !== undefined || o.isFieldSpell));
+}
+
+function getBoardTargetMap(prompt: DuelPrompt | null | undefined): BoardTargetMap | null {
+  if (!isBoardTargetPrompt(prompt) || !prompt) return null;
+  const map: BoardTargetMap = {
+    monsters: new Map(),
+    sts: new Map(),
+    fields: new Map(),
+    directAttackOptId: null,
+    kind: prompt.kind === 'SELECT_ATTACK_TARGET' ? 'attack' : 'spell',
+  };
+  for (const opt of prompt.options) {
+    if (opt.isPass) continue;
+    if (opt.isDirectAttack) {
+      map.directAttackOptId = opt.id;
+      continue;
+    }
+    if (!opt.owner) continue;
+    if (opt.isFieldSpell) {
+      map.fields.set(opt.owner, opt.id);
+    } else if (opt.zoneIndex !== undefined) {
+      if (prompt.kind === 'SELECT_ST_TARGET') {
+        map.sts.set(`${opt.owner}:${opt.zoneIndex}`, opt.id);
+      } else {
+        map.monsters.set(`${opt.owner}:${opt.zoneIndex}`, opt.id);
+      }
+    }
+  }
+  return map;
+}
+
+function getTargetingOriginRect(prompt: DuelPrompt): DOMRect | null {
+  if (prompt.kind === 'SELECT_ATTACK_TARGET' && prompt.context.type === 'ATTACK_TARGET') {
+    const slotEl = app!.querySelector<HTMLElement>(
+      `[data-zone-kind="player_monster"][data-slot="${prompt.context.attackerSlot}"]`,
+    );
+    if (slotEl) return slotEl.getBoundingClientRect();
+  }
+  if (prompt.context.type === 'EQUIP_TARGET') {
+    const stEl = app!.querySelector<HTMLElement>(
+      `[data-zone-kind="player_st"][data-slot="${prompt.context.spellSlotIndex}"]`,
+    );
+    if (stEl) return stEl.getBoundingClientRect();
+  }
+  const activeSpell = app!.querySelector<HTMLElement>('[data-zone-kind="player_st"]');
+  if (activeSpell) return activeSpell.getBoundingClientRect();
+  const actionBar = app!.querySelector<HTMLElement>('.arena-actions');
+  return actionBar ? actionBar.getBoundingClientRect() : null;
+}
+
+function getTargetingSvg(): SVGSVGElement {
+  let svg = document.getElementById('targeting-svg-layer') as SVGSVGElement | null;
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.id = 'targeting-svg-layer';
+    svg.setAttribute('class', 'targeting-svg-layer');
+    document.body.appendChild(svg);
+  }
+  return svg;
+}
+
+function drawTargetingCurve(): void {
+  const prompt = engine?.state.pendingPrompt;
+  const svg = document.getElementById('targeting-svg-layer') as SVGSVGElement | null;
+  if (!isBoardTargetPrompt(prompt) || !prompt) {
+    if (svg) svg.innerHTML = '';
+    return;
+  }
+  const origin = getTargetingOriginRect(prompt);
+  if (!origin) return;
+
+  const targetSvg = getTargetingSvg();
+  const x1 = origin.left + origin.width / 2;
+  const y1 = origin.top + origin.height / 2;
+  const x2 = lastMousePos.x;
+  const y2 = lastMousePos.y;
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  if (dist < 10) {
+    targetSvg.innerHTML = '';
+    return;
+  }
+  const arch = Math.min(75, Math.max(20, dist * 0.18));
+  const cx = (x1 + x2) / 2;
+  const cy = (y1 + y2) / 2 - arch;
+
+  const isAttack = prompt.kind === 'SELECT_ATTACK_TARGET';
+  const stroke = isAttack ? '#ff6169' : '#4ee4ff';
+  const glow = isAttack ? 'rgba(255, 82, 92, 0.75)' : 'rgba(78, 228, 255, 0.75)';
+  const markerId = isAttack ? 'arrow-attack' : 'arrow-spell';
+
+  targetSvg.innerHTML = `
+    <defs>
+      <marker id="${markerId}" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="16" refX="14" refY="8" orient="auto">
+        <polygon points="0 2, 16 8, 0 14, 4 8" fill="${stroke}" />
+      </marker>
+    </defs>
+    <circle cx="${x1}" cy="${y1}" r="6" fill="${stroke}" opacity="0.9" />
+    <path
+      d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}"
+      fill="none"
+      stroke="${stroke}"
+      stroke-width="4"
+      stroke-linecap="round"
+      stroke-dasharray="9 6"
+      marker-end="url(#${markerId})"
+      style="filter: drop-shadow(0 0 6px ${glow});"
+    />
+  `;
+}
+
+function syncTargetingArrow(): void {
+  if (!targetArrowListenersBound) {
+    targetArrowListenersBound = true;
+    window.addEventListener('mousemove', (e) => {
+      lastMousePos = { x: e.clientX, y: e.clientY };
+      if (isBoardTargetPrompt(engine?.state.pendingPrompt)) {
+        drawTargetingCurve();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isBoardTargetPrompt(engine?.state.pendingPrompt) && engine?.state.pendingPrompt?.canCancel) {
+        dispatchPlayerAction({ type: 'PROMPT_CANCEL' });
+      }
+    });
+    window.addEventListener('contextmenu', (e) => {
+      if (isBoardTargetPrompt(engine?.state.pendingPrompt) && engine?.state.pendingPrompt?.canCancel) {
+        e.preventDefault();
+        dispatchPlayerAction({ type: 'PROMPT_CANCEL' });
+      }
+    });
+  }
+  drawTargetingCurve();
+}
+
+function renderTributePill(level: number): string {
+  const req = level >= 7 ? 2 : level >= 5 ? 1 : 0;
+  if (req === 0) return '<span class="tribute-pill none">Sem tributo</span>';
+  if (req === 1) return '<span class="tribute-pill one">⚡ 1 Tributo</span>';
+  return '<span class="tribute-pill two">⚡ 2 Tributos</span>';
 }
 
 function renderInspector(): string {
@@ -267,24 +770,35 @@ function renderInspector(): string {
       <div class="md-inspector">
         <div class="md-stat-box">
           <div class="md-card-name">Inspetor de Carta</div>
-          <div class="md-card-desc">Passe ou clique em qualquer carta do campo, da mão, do cemitério ou das banidas para ler os detalhes em PT-BR.</div>
+          <div class="md-card-desc">Clique em qualquer carta do campo, da mão, do cemitério ou das banidas para ampliar a arte e ler todos os detalhes em PT-BR.</div>
         </div>
       </div>
     `;
   }
   const c = catalog[inspectedCardId];
   const isMonster = c.frameType !== 'spell' && c.frameType !== 'trap';
+  const kindClass =
+    c.frameType === 'spell'
+      ? 'spell'
+      : c.frameType === 'trap'
+        ? 'trap'
+        : c.frameType === 'normal'
+          ? 'normal'
+          : 'effect';
 
   return `
     <div class="md-inspector">
       <div class="md-card-art-wrap">
-        <img class="md-card-art" width="118" height="172" src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" />
+        <img class="md-card-art" width="190" height="276" src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" />
       </div>
       <div class="md-stat-box">
         <div class="md-stat-top">
-          <span>${isMonster ? `★ ×${c.level ?? 0}` : escapeHtml(translateRace(c.race))}</span>
-          <span>${c.attribute ? escapeHtml(translateAttribute(c.attribute)) : escapeHtml(c.frameType === 'spell' ? 'MAGIA' : 'ARMADILHA')}</span>
+          <span class="card-kind-pill ${kindClass}">
+            ${escapeHtml(isMonster ? (c.attribute ? translateAttribute(c.attribute) : 'MONSTRO') : c.frameType === 'spell' ? 'MAGIA' : 'ARMADILHA')}
+          </span>
+          <span class="muted" style="font-size:0.68rem;">${escapeHtml(translateRace(c.race))}</span>
         </div>
+        ${isMonster ? `${renderLevelOrbs(c.level ?? 0)}<div class="tribute-row">${renderTributePill(c.level ?? 0)}</div>` : ''}
         ${isMonster ? `<div class="md-atkdef"><span>⚔ ATK ${c.atk ?? 0}</span><span>🛡 DEF ${c.def ?? 0}</span></div>` : ''}
         <div class="md-card-name">${escapeHtml(c.name)}</div>
         <div class="md-card-type">[${escapeHtml(isMonster ? `${translateRace(c.race)} / ${translateCardType(c.type, c.frameType, c.race)}` : translateCardType(c.type, c.frameType, c.race))}]</div>
@@ -294,64 +808,115 @@ function renderInspector(): string {
   `;
 }
 
-function renderSideTabs(): string {
-  if (!engine) return '';
+function renderPileViewer(): string {
+  if (!openPile || !engine) return '';
   const s = engine.state;
-  const ply = s.players.player;
-  const opp = s.players.opponent;
+  const owner: PlayerId = openPile === 'gy_player' || openPile === 'ban_player' ? 'player' : 'opponent';
+  const isGy = openPile === 'gy_player' || openPile === 'gy_opp';
+  const list = isGy ? s.players[owner].graveyard : s.players[owner].banished;
+  const title = isGy
+    ? owner === 'player'
+      ? `Seu Cemitério (${list.length})`
+      : `Cemitério do Oponente (${list.length})`
+    : owner === 'player'
+      ? `Suas Banidas (${list.length})`
+      : `Banidas do Oponente (${list.length})`;
 
-  let body = '';
-  if (sideTab === 'log') {
-    const logText = s.log
-      .slice(-70)
-      .map((entry) => `[T${entry.turn} ${translatePhase(entry.phase)}] ${entry.text}`)
-      .join('\n');
-    body = `<pre class="log-box" id="event-log">${escapeHtml(logText)}</pre>`;
-  } else {
-    const owner: PlayerId = sideTab === 'gy_player' || sideTab === 'ban_player' ? 'player' : 'opponent';
-    const isGy = sideTab === 'gy_player' || sideTab === 'gy_opp';
-    const list = isGy ? s.players[owner].graveyard : s.players[owner].banished;
-    body = `<div class="gy-list">${
-      list.length > 0
-        ? list
-            .slice()
-            .reverse()
-            .map((c) => {
-              const def = engine!.getCard(c.cardId);
-              return `
-                <button type="button" class="prompt-option" data-inspect-id="${def.id}" style="width:100%; padding:0.28rem 0.45rem;">
-                  <img width="28" height="41" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="border-radius:3px;" />
-                  <div style="min-width:0;">
-                    <div style="font-size:0.74rem; font-weight:600;">${escapeHtml(def.name)}</div>
-                    <div class="muted" style="font-size:0.64rem;">${escapeHtml(translateCardType(def.type, def.frameType, def.race))}</div>
-                  </div>
-                </button>
-              `;
-            })
-            .join('')
-        : '<span class="muted" style="font-size:0.76rem; padding:0.3rem;">Vazio.</span>'
-    }</div>`;
-  }
+  const itemsHtml =
+    list.length > 0
+      ? list
+          .slice()
+          .reverse()
+          .map((c) => {
+            const def = engine!.getCard(c.cardId);
+            return `
+              <button type="button" class="prompt-option ${def.id === inspectedCardId ? 'picked' : ''}" data-inspect-id="${def.id}" style="width:100%; padding:0.32rem 0.48rem;">
+                <img width="32" height="47" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="border-radius:3px;" />
+                <div style="min-width:0;">
+                  <div style="font-size:0.78rem; font-weight:700;">${escapeHtml(def.name)}</div>
+                  <div class="muted" style="font-size:0.68rem;">${escapeHtml(translateCardType(def.type, def.frameType, def.race))}</div>
+                </div>
+              </button>
+            `;
+          })
+          .join('')
+      : '<p class="muted" style="font-size:0.8rem; margin:0.4rem 0;">Nenhuma carta aqui ainda.</p>';
 
   return `
-    <div class="md-side-tabs">
-      <div class="md-tab-buttons">
-        <button type="button" class="btn ${sideTab === 'log' ? 'btn-primary' : ''}" data-side-tab="log">Log</button>
-        <button type="button" class="btn ${sideTab === 'gy_player' ? 'btn-primary' : ''}" data-side-tab="gy_player">GY (${ply.graveyard.length})</button>
-        <button type="button" class="btn ${sideTab === 'gy_opp' ? 'btn-primary' : ''}" data-side-tab="gy_opp">IA (${opp.graveyard.length})</button>
-        <button type="button" class="btn ${sideTab === 'ban_player' ? 'btn-primary' : ''}" data-side-tab="ban_player">Ban (${ply.banished.length})</button>
+    <section class="pile-viewer">
+      <div class="pile-viewer-head">
+        <h2>${escapeHtml(title)}</h2>
+        <button type="button" class="btn btn-sm" id="btn-close-pile">Fechar</button>
       </div>
-      ${body}
-    </div>
+      <div class="pile-viewer-list">${itemsHtml}</div>
+    </section>
   `;
 }
 
-function renderMonsterSlot(owner: PlayerId, idx: number): string {
+function renderTutorialPicker(): string {
+  if (!tutorialSelectOpen) return '';
+  return `
+    <section class="tutorial-picker">
+      <div class="pile-viewer-head">
+        <h2>Escolha um Tutorial Prático</h2>
+        <a class="btn btn-sm" href="/">← Menu</a>
+      </div>
+      <p class="subtitle" style="margin:0 0 0.5rem;">
+        Aprenda na prática com instruções douradas indicando onde clicar, animações e som:
+      </p>
+      <div class="tutorial-picker-grid">
+        ${TUTORIAL_MODULES.map(
+          (mod) => `
+            <button type="button" class="tutorial-pick-card" data-start-tutorial="${mod.id}">
+              <span class="tutorial-pick-icon" aria-hidden="true">${mod.icon}</span>
+              <strong>${escapeHtml(mod.title)}</strong>
+              <small>${escapeHtml(mod.subtitle)}</small>
+              <p>${escapeHtml(mod.summary)}</p>
+              <span class="tutorial-pick-cta">Começar →</span>
+            </button>
+          `,
+        ).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderMonsterSlot(
+  owner: PlayerId,
+  idx: number,
+  dropZones: DropZones,
+  targetMap: BoardTargetMap | null,
+): string {
   const s = engine!.state;
   const slot = s.players[owner].monsters[idx];
   const avail = owner === 'player' && !watchMode ? engine!.getAvailableActions('player') : null;
+  const isDrop = owner === 'player' && dropZones.monsters.has(idx);
+  const isChosen =
+    isDrop &&
+    pendingPlacement?.zoneKind === 'monster' &&
+    pendingPlacement.slotIndex === idx;
+  const targetOptId = targetMap?.monsters.get(`${owner}:${idx}`) ?? null;
+  const targetClass = targetOptId
+    ? targetMap?.kind === 'attack'
+      ? 'targetable-attack'
+      : 'targetable-spell'
+    : '';
 
   if (!slot) {
+    if (isDrop) {
+      return `
+        <button
+          type="button"
+          class="mat-slot valid-drop ${isChosen ? 'drop-chosen' : ''}"
+          data-drop-zone="monster"
+          data-drop-slot="${idx}"
+          title="Colocar monstro em M${idx + 1}"
+        >
+          <span class="mat-slot-tag">M${idx + 1}</span>
+          <span class="drop-plus">+</span>
+        </button>
+      `;
+    }
     return `<div class="mat-slot"><span class="mat-slot-tag">M${idx + 1}</span></div>`;
   }
 
@@ -369,14 +934,24 @@ function renderMonsterSlot(owner: PlayerId, idx: number): string {
     'mat-slot',
     'occupied',
     isSelected ? 'selected' : '',
-    canAct ? 'can-act' : '',
+    canAct && !isDrop && !targetOptId ? 'can-act' : '',
+    isDrop ? 'valid-drop' : '',
+    isChosen ? 'drop-chosen' : '',
+    targetClass,
   ]
     .filter(Boolean)
     .join(' ');
 
   if (isHidden) {
     return `
-      <button type="button" class="${classes}" data-zone-kind="opp_monster" data-slot="${idx}">
+      <button
+        type="button"
+        class="${classes}"
+        data-zone-kind="opp_monster"
+        data-slot="${idx}"
+        data-card-uid="${slot.card.uid}"
+        ${targetOptId ? `data-target-opt-id="${escapeHtml(targetOptId)}"` : ''}
+      >
         <span class="mat-slot-tag">M${idx + 1}</span>
         <div class="mat-card-back mat-card-rot">SET</div>
       </button>
@@ -397,6 +972,11 @@ function renderMonsterSlot(owner: PlayerId, idx: number): string {
         : slot.hasAttacked
           ? 'OK'
           : '';
+  const lv = def.level ?? 0;
+
+  const isAtkPos = slot.position === 'ATK';
+  const atkCls = [isAtkPos ? 'active' : 'dim', statClass].filter(Boolean).join(' ');
+  const defCls = !isAtkPos ? 'active' : 'dim';
 
   return `
     <button
@@ -405,26 +985,65 @@ function renderMonsterSlot(owner: PlayerId, idx: number): string {
       data-zone-kind="${owner}_monster"
       data-slot="${idx}"
       data-card-id="${def.id}"
-      title="${escapeHtml(def.name)} (ATK ${effAtk} / DEF ${effDef})"
+      data-card-uid="${slot.card.uid}"
+      ${isDrop ? `data-drop-zone="monster" data-drop-slot="${idx}"` : ''}
+      ${targetOptId ? `data-target-opt-id="${escapeHtml(targetOptId)}"` : ''}
+      title="${escapeHtml(def.name)} (Nv. ${lv} • ATK ${effAtk} / DEF ${effDef})"
     >
       <span class="mat-slot-tag">M${idx + 1}</span>
       ${corner ? `<span class="mat-corner-tag">${corner}</span>` : ''}
       ${
         slot.position === 'SET' && owner === 'player'
-          ? `<img class="mat-card-img ${rotClass}" width="38" height="55" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="opacity:0.72;" />`
-          : `<img class="mat-card-img ${rotClass}" width="38" height="55" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
+          ? `<img class="mat-card-img ${rotClass}" width="54" height="78" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="opacity:0.74;" />`
+          : `<img class="mat-card-img ${rotClass}" width="54" height="78" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
       }
-      <span class="mat-stat-chip ${statClass}">${slot.position === 'ATK' ? `${effAtk}` : `D:${effDef}`}</span>
+      <span class="mat-stat-plate">
+        ${lv > 0 ? `<span class="plate-lv">${lv}</span>` : '<span class="plate-lv-spacer"></span>'}
+        <span class="plate-nums">
+          <span class="plate-line ${atkCls}">${effAtk}</span>
+          <span class="plate-line ${defCls}">${effDef}</span>
+        </span>
+        <span class="plate-icons">
+          ${SVG_PLATE_AXE}
+          ${SVG_PLATE_SHIELD}
+        </span>
+      </span>
     </button>
   `;
 }
 
-function renderSTSlot(owner: PlayerId, idx: number): string {
+function renderSTSlot(
+  owner: PlayerId,
+  idx: number,
+  dropZones: DropZones,
+  targetMap: BoardTargetMap | null,
+): string {
   const s = engine!.state;
   const slot = s.players[owner].spellsTraps[idx];
   const avail = owner === 'player' && !watchMode ? engine!.getAvailableActions('player') : null;
+  const isDrop = owner === 'player' && dropZones.sts.has(idx);
+  const isChosen =
+    isDrop &&
+    pendingPlacement?.zoneKind === 'st' &&
+    pendingPlacement.slotIndex === idx;
+  const targetOptId = targetMap?.sts.get(`${owner}:${idx}`) ?? null;
+  const targetClass = targetOptId ? 'targetable-spell' : '';
 
   if (!slot) {
+    if (isDrop) {
+      return `
+        <button
+          type="button"
+          class="mat-slot valid-drop ${isChosen ? 'drop-chosen' : ''}"
+          data-drop-zone="st"
+          data-drop-slot="${idx}"
+          title="Colocar carta em S${idx + 1}"
+        >
+          <span class="mat-slot-tag">S${idx + 1}</span>
+          <span class="drop-plus">+</span>
+        </button>
+      `;
+    }
     return `<div class="mat-slot"><span class="mat-slot-tag">S${idx + 1}</span></div>`;
   }
 
@@ -437,14 +1056,15 @@ function renderSTSlot(owner: PlayerId, idx: number): string {
     'mat-slot',
     'occupied',
     isSelected ? 'selected' : '',
-    canAct ? 'can-act' : '',
+    canAct && !targetOptId ? 'can-act' : '',
+    targetClass,
   ]
     .filter(Boolean)
     .join(' ');
 
   if (isHidden) {
     return `
-      <div class="mat-slot occupied">
+      <div class="${classes}" data-card-uid="${slot.card.uid}" ${targetOptId ? `data-target-opt-id="${escapeHtml(targetOptId)}"` : ''}>
         <span class="mat-slot-tag">S${idx + 1}</span>
         <div class="mat-card-back">M/A</div>
       </div>
@@ -470,35 +1090,57 @@ function renderSTSlot(owner: PlayerId, idx: number): string {
       data-zone-kind="${owner}_st"
       data-slot="${idx}"
       data-card-id="${def.id}"
+      data-card-uid="${slot.card.uid}"
+      ${targetOptId ? `data-target-opt-id="${escapeHtml(targetOptId)}"` : ''}
       title="${escapeHtml(def.name)}"
     >
       <span class="mat-slot-tag">S${idx + 1}</span>
       ${badge ? `<span class="mat-corner-tag">${badge}</span>` : ''}
       <img
         class="mat-card-img"
-        width="38"
-        height="55"
+        width="54"
+        height="78"
         src="${escapeHtml(def.images.small ?? '')}"
         alt="${escapeHtml(def.name)}"
-        style="${slot.faceUp ? '' : 'opacity:0.7;'}"
+        style="${slot.faceUp ? '' : 'opacity:0.72;'}"
       />
     </button>
   `;
 }
 
-function renderFieldSlot(owner: PlayerId): string {
+function renderFieldSlot(
+  owner: PlayerId,
+  dropZones: DropZones,
+  targetMap: BoardTargetMap | null,
+): string {
   const f = engine!.state.players[owner].fieldSpell;
+  const isDrop = owner === 'player' && dropZones.field;
+  const isChosen = isDrop && pendingPlacement?.zoneKind === 'field';
+  const dropAttrs = isDrop ? `data-drop-zone="field" data-drop-slot="-1"` : '';
+  const dropCls = `${isDrop ? 'valid-drop' : ''} ${isChosen ? 'drop-chosen' : ''}`;
+  const targetOptId = targetMap?.fields.get(owner) ?? null;
+  const targetCls = targetOptId ? 'targetable-spell' : '';
+  const targetAttrs = targetOptId ? `data-target-opt-id="${escapeHtml(targetOptId)}"` : '';
+
   if (!f) {
+    if (isDrop) {
+      return `
+        <button type="button" class="pile-box mat-slot pile-field ${dropCls}" ${dropAttrs} title="Colocar Magia de Campo">
+          <span class="drop-plus">+</span>
+          <span class="pile-label">Campo</span>
+        </button>
+      `;
+    }
     return `
-      <div class="pile-box">
+      <div class="pile-box pile-field">
+        <span class="pile-field-glyph" aria-hidden="true">✦</span>
         <span class="pile-label">Campo</span>
-        <span class="muted" style="font-size:0.75rem;">—</span>
       </div>
     `;
   }
   if (!f.faceUp && owner === 'opponent' && !watchMode) {
     return `
-      <div class="pile-box">
+      <div class="pile-box pile-field ${targetCls}" data-card-uid="${f.card.uid}" ${targetAttrs}>
         <span class="pile-label">Campo</span>
         <span class="pile-count" style="font-size:0.75rem;">SET</span>
       </div>
@@ -508,12 +1150,15 @@ function renderFieldSlot(owner: PlayerId): string {
   return `
     <button
       type="button"
-      class="pile-box mat-slot occupied"
+      class="pile-box mat-slot occupied pile-field ${dropCls} ${targetCls}"
       data-zone-kind="${owner}_field"
       data-card-id="${fDef.id}"
+      data-card-uid="${f.card.uid}"
+      ${dropAttrs}
+      ${targetAttrs}
       title="${escapeHtml(fDef.name)}"
     >
-      <img class="mat-card-img" width="34" height="50" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:34px;height:50px;" />
+      <img class="mat-card-img" width="48" height="70" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:48px;height:70px;" />
     </button>
   `;
 }
@@ -533,10 +1178,15 @@ function renderPhaseRibbon(): string {
   return `
     <div class="phase-ribbon">
       ${chip('DP', false)}
+      <span class="phase-sep" aria-hidden="true">▸</span>
       ${chip('SP', false)}
+      <span class="phase-sep" aria-hidden="true">▸</span>
       ${chip('MP1', phase === 'MAIN1')}
+      <span class="phase-sep" aria-hidden="true">▸</span>
       ${chip('BP', phase === 'BATTLE', avail?.canToBattle ? 'btn-to-battle' : undefined, 'Entrar na Fase de Batalha')}
+      <span class="phase-sep" aria-hidden="true">▸</span>
       ${chip('MP2', phase === 'MAIN2', avail?.canToMain2 ? 'btn-to-main2' : undefined, 'Ir para Fase Principal 2')}
+      <span class="phase-sep" aria-hidden="true">▸</span>
       ${chip('EP', phase === 'END', avail?.canEndTurn ? 'btn-end-turn' : undefined, 'Passar Turno')}
     </div>
   `;
@@ -544,11 +1194,12 @@ function renderPhaseRibbon(): string {
 
 function renderContextualActions(): string {
   if (!engine || watchMode || engine.state.winner || engine.state.pendingPrompt || !selection) {
-    return `<div class="arena-actions"><span class="muted" style="font-size:0.78rem;">Clique em uma carta da mão ou do seu campo para ver as ações.</span></div>`;
+    return `<div class="arena-actions arena-actions-idle"></div>`;
   }
   const avail = engine.getAvailableActions('player');
   const buttons: string[] = [];
   let label = '';
+  let hint = '';
 
   if (selection.kind === 'hand') {
     const uid = selection.uid;
@@ -558,21 +1209,25 @@ function renderContextualActions(): string {
     label = def.name;
     const tribs = getRequiredTributes(def);
     const tribText = tribs > 0 ? ` (${tribs} trib.)` : '';
+    const slotSuffix = pendingPlacement && pendingPlacement.slotIndex >= 0 ? ` data-slot="${pendingPlacement.slotIndex}"` : '';
 
     if (avail.canSpecialSummonHand.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="SPECIAL_SUMMON_HAND" data-uid="${uid}">Inv. Especial</button>`);
+      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="SPECIAL_SUMMON_HAND" data-uid="${uid}"${slotSuffix}>Inv. Especial</button>`);
     }
     if (avail.canSummon.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="NORMAL_SUMMON" data-uid="${uid}">Invocar ATK${tribText}</button>`);
+      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="NORMAL_SUMMON" data-uid="${uid}"${slotSuffix}>Invocar ATK${tribText}</button>`);
     }
     if (avail.canSetMonster.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_MONSTER" data-uid="${uid}">Baixar DEF${tribText}</button>`);
+      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_MONSTER" data-uid="${uid}"${slotSuffix}>Baixar DEF${tribText}</button>`);
     }
     if (avail.canActivateSpellHand.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-act="ACTIVATE_SPELL_HAND" data-uid="${uid}">Ativar Magia</button>`);
+      buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-act="ACTIVATE_SPELL_HAND" data-uid="${uid}"${slotSuffix}>Ativar Magia</button>`);
     }
     if (avail.canSetSpellTrap.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_SPELL_TRAP" data-uid="${uid}">Baixar M/A</button>`);
+      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_SPELL_TRAP" data-uid="${uid}"${slotSuffix}>Baixar M/A</button>`);
+    }
+    if (buttons.length > 0 && !pendingPlacement) {
+      hint = '<span class="hint-pill">Clique em um espaço verde no campo ou use os botões →</span>';
     }
   } else if (selection.kind === 'player_monster') {
     const idx = selection.slotIndex;
@@ -604,14 +1259,41 @@ function renderContextualActions(): string {
   return `
     <div class="arena-actions">
       <strong style="font-size:0.8rem; color:#ffe08a;">${escapeHtml(label)}:</strong>
+      ${hint}
       ${buttons.length > 0 ? buttons.join('') : '<span class="muted" style="font-size:0.78rem;">Sem ações disponíveis agora.</span>'}
     </div>
   `;
 }
 
+function isPreviewBeforeConfirmPrompt(prompt: DuelPrompt): boolean {
+  return (
+    prompt.maxSelect === 1 &&
+    (prompt.kind === 'SELECT_GY_CARD' ||
+      prompt.kind === 'SELECT_DECK_CARD' ||
+      prompt.kind === 'SELECT_HAND_DISCARD' ||
+      prompt.kind === 'SELECT_TRIBUTES')
+  );
+}
+
+function findPromptSourceCard(prompt: DuelPrompt): CardDef | null {
+  const cards = Object.values(catalog).sort((a, b) => b.name.length - a.name.length);
+  for (const c of cards) {
+    if (prompt.title.startsWith(c.name)) {
+      return c;
+    }
+  }
+  if (prompt.context.type === 'NORMAL_SUMMON_TRIBUTE') {
+    const inst = engine?.state.players[prompt.player].hand.find(
+      (h) => h.uid === (prompt.context as { handUid: string }).handUid,
+    );
+    if (inst && catalog[inst.cardId]) return catalog[inst.cardId];
+  }
+  return null;
+}
+
 function renderPromptPanel(): string {
   const prompt = engine?.state.pendingPrompt;
-  if (!prompt) return '';
+  if (!prompt || isBoardTargetPrompt(prompt)) return '';
 
   if (prompt.player === 'opponent' && !watchMode) {
     return `
@@ -623,9 +1305,13 @@ function renderPromptPanel(): string {
   }
 
   const isMulti = prompt.maxSelect > 1;
+  const previewMode = isPreviewBeforeConfirmPrompt(prompt);
+  const showConfirm = isMulti || previewMode;
   const hasPassOption = prompt.options.some((o) => o.isPass);
-  const canConfirmMulti =
+  const canConfirm =
     promptSelection.length >= prompt.minSelect && promptSelection.length <= prompt.maxSelect;
+  const sourceCard = findPromptSourceCard(prompt);
+  const isPlayerPrompt = prompt.player === 'player';
 
   const optsHtml = prompt.options
     .map((opt) => {
@@ -650,14 +1336,94 @@ function renderPromptPanel(): string {
 
   return `
     <section class="arena-prompt">
-      <h2>Prompt: ${escapeHtml(prompt.title)}</h2>
-      <p class="subtitle" style="margin:0;">${escapeHtml(prompt.description)}</p>
+      <div class="prompt-header-row">
+        <span class="prompt-owner-pill ${isPlayerPrompt ? 'player' : 'opponent'}">${isPlayerPrompt ? 'SEU EFEITO' : 'OPONENTE'}</span>
+        ${
+          sourceCard
+            ? `<button type="button" class="prompt-source-chip" data-inspect-id="${sourceCard.id}" title="Clique para ler esta carta no Inspetor">
+                <img width="20" height="29" src="${escapeHtml(sourceCard.images.small ?? '')}" alt="" />
+                <span>${escapeHtml(sourceCard.name)}</span>
+              </button>`
+            : ''
+        }
+      </div>
+      <h2>${escapeHtml(prompt.title)}</h2>
+      <p class="subtitle" style="margin:0;">${escapeHtml(prompt.description)}${previewMode ? ' • Passe o mouse para ler ou clique 2× para confirmar.' : ''}</p>
       <div class="prompt-actions">${optsHtml}</div>
       <div class="prompt-actions">
-        ${isMulti ? `<button type="button" class="btn btn-ok btn-sm" id="btn-prompt-confirm" ${canConfirmMulti ? '' : 'disabled'}>Confirmar (${promptSelection.length}/${prompt.maxSelect})</button>` : ''}
+        ${showConfirm ? `<button type="button" class="btn btn-ok btn-sm" id="btn-prompt-confirm" ${canConfirm ? '' : 'disabled'}>${isMulti ? `Confirmar (${promptSelection.length}/${prompt.maxSelect})` : 'Confirmar escolha'}</button>` : ''}
         ${prompt.canCancel && !hasPassOption ? `<button type="button" class="btn btn-sm" id="btn-prompt-cancel">Cancelar</button>` : ''}
       </div>
     </section>
+  `;
+}
+
+function getCurrentTutorialStep(): TutorialStepInfo | null {
+  if (!tutorialMode || tutorialSelectOpen || !engine) return null;
+  let selectedCardId: number | null = null;
+  if (selection?.kind === 'hand') {
+    const handUid = selection.uid;
+    const inst = engine.state.players.player.hand.find((c) => c.uid === handUid);
+    selectedCardId = inst ? inst.cardId : null;
+  } else if (selection?.kind === 'player_monster') {
+    const slot = engine.state.players.player.monsters[selection.slotIndex];
+    selectedCardId = slot ? slot.card.cardId : null;
+  } else if (selection?.kind === 'player_st') {
+    const slot = engine.state.players.player.spellsTraps[selection.slotIndex];
+    selectedCardId = slot ? slot.card.cardId : null;
+  }
+  return evaluateTutorialStep(tutorialKind, engine.state, {
+    selectionKind: selection?.kind ?? null,
+    selectedCardId,
+    hasPendingPlacement: pendingPlacement !== null,
+    welcomeDismissed: tutorialWelcomeDismissed,
+    openedGy: tutorialOpenedGy,
+    tributeSummoned: tutorialTributeSummoned,
+    attackCompleted: tutorialAttackCompleted,
+  });
+}
+
+function renderTutorialCoach(step: TutorialStepInfo | null): string {
+  if (!step) return '';
+  const pct = Math.max(0, Math.min(100, (step.stepNumber / step.totalSteps) * 100));
+  const nextBtn = step.nextTutorialId
+    ? `<button type="button" class="btn btn-primary btn-sm" id="btn-tut-next" data-next-tutorial="${step.nextTutorialId}">Próximo Tutorial →</button>`
+    : '';
+  const actions = step.isWelcome
+    ? `
+      <div class="tutorial-coach-actions">
+        <button type="button" class="btn btn-ok btn-sm" id="btn-tut-start">Começar prática →</button>
+        <button type="button" class="btn btn-sm" id="btn-tut-picker">Outros tutoriais</button>
+        <button type="button" class="btn btn-sm" id="btn-tut-skip">Pular</button>
+      </div>
+    `
+    : step.isDone
+      ? `
+        <div class="tutorial-coach-actions">
+          ${nextBtn}
+          <button type="button" class="btn btn-ok btn-sm" id="btn-tut-skip">Continuar duelo</button>
+          <button type="button" class="btn btn-sm" id="btn-tut-picker">Tutoriais</button>
+          <a class="btn btn-sm" href="/mapa.html">Ver Mapa</a>
+        </div>
+      `
+      : `
+        <div class="tutorial-coach-actions">
+          <button type="button" class="btn btn-sm" id="btn-tut-picker">Trocar tutorial</button>
+          <button type="button" class="btn btn-sm" id="btn-tut-skip">Pular</button>
+        </div>
+      `;
+
+  return `
+    <aside class="tutorial-coach" aria-live="polite">
+      <div class="tutorial-coach-head">
+        <span class="badge badge-warn">Passo ${step.stepNumber}/${step.totalSteps}</span>
+        <strong>${escapeHtml(step.title)}</strong>
+      </div>
+      <div class="tutorial-progress"><div class="tutorial-progress-fill" style="width:${pct}%;"></div></div>
+      <p class="tutorial-coach-body">${escapeHtml(step.body)}</p>
+      <p class="tutorial-coach-tip">💡 ${escapeHtml(step.tip)}</p>
+      ${actions}
+    </aside>
   `;
 }
 
@@ -667,6 +1433,9 @@ function render(): void {
     return;
   }
 
+  checkTutorialProgress();
+  const tutorialStep = getCurrentTutorialStep();
+
   const s = engine.state;
   const opp = s.players.opponent;
   const ply = s.players.player;
@@ -674,25 +1443,32 @@ function render(): void {
   const save = loadProgress();
   const hasValidCustom = isValidCustomDeck(save.customDeck, catalog);
   const trapsBlocked = engine.isTrapNegated();
+  const muted = isSoundMuted();
 
   const plyLpPct = Math.max(0, Math.min(100, (ply.lp / 8000) * 100));
   const oppLpPct = Math.max(0, Math.min(100, (opp.lp / 8000) * 100));
 
+  const prevPileScroll = app!.querySelector<HTMLElement>('.pile-viewer-list')?.scrollTop ?? 0;
+
   const endBanner = s.winner
     ? `
-      <div class="banner ${s.winner === 'player' ? 'banner-win' : 'banner-loss'}">
-        <span>
-          ${s.winner === 'player' ? 'Vitória!' : 'Derrota!'} ${escapeHtml(s.players[s.winner].name)} venceu — ${escapeHtml(s.winReason ?? '')}
-          ${activeNpc ? ` • “${escapeHtml(s.winner === 'player' ? activeNpc.quotePlayerWin : activeNpc.quotePlayerLose)}”` : ''}
-          ${lastRewardDp !== null ? ` • <strong>+${lastRewardDp} DP salvos!</strong>` : ''}
-          ${lastEarnedBadge ? ` • <strong>Nova Insígnia: ${escapeHtml(lastEarnedBadge)}!</strong>` : ''}
-        </span>
-        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-          ${cameFromMap || activeNpc ? '<a class="btn btn-ok btn-sm" href="/mapa.html">Voltar ao Mapa</a>' : ''}
-          <a class="btn btn-sm" href="/deck.html">Abrir Pacotes</a>
-          <button type="button" class="btn btn-sm" id="btn-banner-restart">${activeNpc ? 'Desafiar novamente' : 'Jogar novamente'}</button>
+      <section class="end-duel-card ${s.winner === 'player' ? 'win' : 'loss'}">
+        <div class="end-duel-icon" aria-hidden="true">${s.winner === 'player' ? '🏆' : '💔'}</div>
+        <h2 class="end-duel-title">${s.winner === 'player' ? 'VITÓRIA!' : 'DERROTA'}</h2>
+        <p class="end-duel-reason">${escapeHtml(s.players[s.winner].name)} venceu — ${escapeHtml(s.winReason ?? '')}</p>
+        ${activeNpc ? `<p class="end-duel-quote">“${escapeHtml(s.winner === 'player' ? activeNpc.quotePlayerWin : activeNpc.quotePlayerLose)}”</p>` : ''}
+        <div class="end-duel-stats">
+          <span class="badge">Turno ${s.turn}</span>
+          <span class="badge">Seus LP: ${ply.lp}</span>
+          ${lastRewardDp !== null ? `<span class="badge badge-ok">+${lastRewardDp} DP salvos!</span>` : ''}
+          ${lastEarnedBadge ? `<span class="badge badge-warn">Nova Insígnia: ${escapeHtml(lastEarnedBadge)}!</span>` : ''}
         </div>
-      </div>
+        <div class="end-duel-actions">
+          ${cameFromMap || activeNpc ? '<a class="btn btn-ok" href="/mapa.html">Voltar ao Mapa</a>' : ''}
+          <a class="btn btn-primary" href="/deck.html?tab=shop">Abrir Loja</a>
+          <button type="button" class="btn" id="btn-banner-restart">${activeNpc ? 'Desafiar novamente' : 'Jogar novamente'}</button>
+        </div>
+      </section>
     `
     : '';
 
@@ -729,9 +1505,10 @@ function render(): void {
           class="hand-tile ${isSelected ? 'selected' : ''} ${canPlay ? 'can-play' : ''}"
           data-hand-uid="${c.uid}"
           data-card-id="${def.id}"
+          data-card-uid="${c.uid}"
           title="${escapeHtml(def.name)}"
         >
-          <img width="56" height="82" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />
+          <img width="68" height="99" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />
           <span class="hand-tile-stat">${escapeHtml(stat)}</span>
           <span class="hand-tile-name">${escapeHtml(def.name)}</span>
         </button>
@@ -739,29 +1516,59 @@ function render(): void {
     })
     .join('');
 
+  const overlayContent = [
+    renderTutorialPicker(),
+    endBanner,
+    infoBanner,
+    errorBanner,
+    renderPromptPanel(),
+    renderPlacementChooser(),
+    renderPileViewer(),
+  ]
+    .filter(Boolean)
+    .join('');
+
+  const dropZones = getValidDropZones();
+  const targetMap = getBoardTargetMap(s.pendingPrompt);
+  const directAttackOptId = targetMap?.directAttackOptId ?? null;
+  const targetingBanner =
+    targetMap && s.pendingPrompt
+      ? `<div class="targeting-banner ${targetMap.kind}">
+          <span>${targetMap.kind === 'attack' ? '⚔' : '✨'} ${escapeHtml(s.pendingPrompt.title)} — clique em um alvo iluminado${directAttackOptId ? ' ou no painel vermelho de LP' : ''}!</span>
+          ${s.pendingPrompt.canCancel ? '<button type="button" class="btn btn-sm" id="btn-prompt-cancel">Cancelar (ESC)</button>' : ''}
+        </div>`
+      : '';
+
   app!.innerHTML = `
     <div class="arena-shell">
       <div class="arena-toolbar">
         <div class="arena-toolbar-group">
-          <select class="select" id="select-player-deck" aria-label="Seu deck">
-            ${hasValidCustom ? `<option value="${CUSTOM_DECK_VALUE}" ${playerDeckId === CUSTOM_DECK_VALUE ? 'selected' : ''}>★ Meu Deck (${save.customDeck.length})</option>` : ''}
-            ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
-          </select>
           ${
-            activeNpc
-              ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
-              : `<select class="select" id="select-opp-deck" aria-label="Deck da IA">
-                  ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
+            tutorialMode
+              ? `<span class="badge badge-warn">Tutorial: ${escapeHtml(getTutorialModule(tutorialKind).title)}</span>`
+              : `<select class="select" id="select-player-deck" aria-label="Seu deck">
+                  ${hasValidCustom ? `<option value="${CUSTOM_DECK_VALUE}" ${playerDeckId === CUSTOM_DECK_VALUE ? 'selected' : ''}>★ Meu Deck (${save.customDeck.length})</option>` : ''}
+                  ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
                 </select>`
           }
-          <button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${activeNpc ? 'Reiniciar Duelo' : 'Novo Duelo'}</button>
-          ${activeNpc ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
+          ${
+            tutorialMode
+              ? `<button type="button" class="btn btn-sm" id="btn-tut-picker-top">Tutoriais</button>`
+              : activeNpc
+                ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
+                : `<select class="select" id="select-opp-deck" aria-label="Deck da IA">
+                    ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
+                  </select>`
+          }
+          <button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>
+          ${tutorialMode || activeNpc ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
+          <button type="button" class="btn btn-sm" id="btn-sound-toggle" title="Ativar/Desativar sons">${muted ? '🔇 Mudo' : '🔊 Som'}</button>
           <span class="dp-pill">${save.dp} DP</span>
-          <a class="btn btn-sm" href="/mapa.html">Mapa RPG</a>
-          <a class="btn btn-sm" href="/deck.html">Deck &amp; Pacotes</a>
-          <a class="btn btn-sm" href="/">← Hub</a>
+          <a class="btn btn-sm" href="/mapa.html">Mapa</a>
+          <a class="btn btn-sm" href="/deck.html?tab=shop">Loja</a>
+          <a class="btn btn-sm" href="/">← Menu</a>
         </div>
       </div>
 
@@ -783,14 +1590,15 @@ function render(): void {
           ${trapsBlocked ? '<span class="pill-alert" style="margin-top:0.15rem;display:inline-block;">JINZO</span>' : ''}
         </div>
 
-        <div class="hud-player red ${s.activePlayer === 'opponent' && !s.winner ? 'active-turn' : ''}">
-          <div class="hud-avatar">${escapeHtml(activeNpc ? activeNpc.avatarTag : 'IA')}</div>
+        <div class="hud-player red ${s.activePlayer === 'opponent' && !s.winner ? 'active-turn' : ''} ${directAttackOptId ? 'targetable-attack' : ''}" ${directAttackOptId ? `data-target-opt-id="${escapeHtml(directAttackOptId)}" role="button" tabindex="0" title="Clique para Ataque Direto!"` : ''}>
+          <div class="hud-avatar">${escapeHtml(activeNpc ? activeNpc.avatarTag : tutorialMode ? 'IN' : 'IA')}</div>
           <div class="hud-info">
             <div class="hud-name-row">
               <span class="hud-name">${escapeHtml(opp.name)}</span>
               <span class="hud-lp-text">LP ${opp.lp}</span>
             </div>
             <div class="lp-bar-track"><div class="lp-bar-fill" style="width:${oppLpPct}%;"></div></div>
+            ${directAttackOptId ? '<span class="direct-attack-pill">⚔ CLIQUE PARA ATAQUE DIRETO!</span>' : ''}
           </div>
         </div>
       </header>
@@ -798,7 +1606,6 @@ function render(): void {
       <div class="arena-main">
         <aside class="md-left-col">
           ${renderInspector()}
-          ${renderSideTabs()}
         </aside>
 
         <main class="arena-right">
@@ -806,60 +1613,42 @@ function render(): void {
             ${oppHandHtml || '<span class="muted" style="font-size:0.74rem;">Oponente sem cartas na mão</span>'}
           </div>
 
-          ${(() => {
-            const promptHtml = renderPromptPanel();
-            const overlayContent = [endBanner, infoBanner, errorBanner, promptHtml].filter(Boolean).join('');
-            return overlayContent ? `<div class="arena-prompt-overlay">${overlayContent}</div>` : '';
-          })()}
+          ${targetingBanner}
+
+          ${renderTutorialCoach(tutorialStep)}
+
+          ${overlayContent ? `<div class="arena-prompt-overlay">${overlayContent}</div>` : ''}
 
           <div class="mat-perspective">
             <div class="mat-plane">
-              <!-- Oponente S/T -->
-              <div class="mat-row">
-                <div class="pile-box">
-                  <span class="pile-label">Deck</span>
-                  <span class="pile-count">${opp.deck.length}</span>
-                </div>
-                ${[4, 3, 2, 1, 0].map((i) => renderSTSlot('opponent', i)).join('')}
-                <button type="button" class="pile-box mat-slot" data-side-tab="ban_opp" title="Ver banidas da IA">
-                  <span class="pile-label">Ban</span>
-                  <span class="pile-count">${opp.banished.length}</span>
-                </button>
+              <!-- Oponente S/T: Deck | S5..S1 | Ban -->
+              <div class="mat-row opp-row">
+                ${renderPileDeck('opponent', opp.deck.length)}
+                ${[4, 3, 2, 1, 0].map((i) => renderSTSlot('opponent', i, dropZones, targetMap)).join('')}
+                ${renderPileBan('opponent')}
               </div>
 
-              <!-- Oponente Monstros -->
-              <div class="mat-row">
-                <button type="button" class="pile-box mat-slot" data-side-tab="gy_opp" title="Ver Cemitério da IA">
-                  <span class="pile-label">Cem.</span>
-                  <span class="pile-count">${opp.graveyard.length}</span>
-                </button>
-                ${[4, 3, 2, 1, 0].map((i) => renderMonsterSlot('opponent', i)).join('')}
-                ${renderFieldSlot('opponent')}
+              <!-- Oponente Monstros: Cem. | M5..M1 | Campo -->
+              <div class="mat-row opp-row">
+                ${renderPileGy('opponent')}
+                ${[4, 3, 2, 1, 0].map((i) => renderMonsterSlot('opponent', i, dropZones, targetMap)).join('')}
+                ${renderFieldSlot('opponent', dropZones, targetMap)}
               </div>
 
               ${renderPhaseRibbon()}
 
-              <!-- Jogador Monstros -->
-              <div class="mat-row">
-                ${renderFieldSlot('player')}
-                ${[0, 1, 2, 3, 4].map((i) => renderMonsterSlot('player', i)).join('')}
-                <button type="button" class="pile-box mat-slot" data-side-tab="ban_player" title="Ver suas Banidas">
-                  <span class="pile-label">Ban</span>
-                  <span class="pile-count">${ply.banished.length}</span>
-                </button>
+              <!-- Jogador Monstros: Campo | M1..M5 | Cem. -->
+              <div class="mat-row ply-row">
+                ${renderFieldSlot('player', dropZones, targetMap)}
+                ${[0, 1, 2, 3, 4].map((i) => renderMonsterSlot('player', i, dropZones, targetMap)).join('')}
+                ${renderPileGy('player')}
               </div>
 
-              <!-- Jogador S/T -->
-              <div class="mat-row">
-                <button type="button" class="pile-box mat-slot" data-side-tab="gy_player" title="Ver seu Cemitério">
-                  <span class="pile-label">Cem.</span>
-                  <span class="pile-count">${ply.graveyard.length}</span>
-                </button>
-                ${[0, 1, 2, 3, 4].map((i) => renderSTSlot('player', i)).join('')}
-                <div class="pile-box">
-                  <span class="pile-label">Deck</span>
-                  <span class="pile-count">${ply.deck.length}</span>
-                </div>
+              <!-- Jogador S/T: Ban | S1..S5 | Deck -->
+              <div class="mat-row ply-row">
+                ${renderPileBan('player')}
+                ${[0, 1, 2, 3, 4].map((i) => renderSTSlot('player', i, dropZones, targetMap)).join('')}
+                ${renderPileDeck('player', ply.deck.length)}
               </div>
             </div>
           </div>
@@ -875,9 +1664,19 @@ function render(): void {
   `;
 
   bindEvents();
+  syncTargetingArrow();
 
-  const logEl = app!.querySelector<HTMLPreElement>('#event-log');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  const pileListEl = app!.querySelector<HTMLElement>('.pile-viewer-list');
+  if (pileListEl && prevPileScroll > 0) {
+    pileListEl.scrollTop = prevPileScroll;
+  }
+
+  if (tutorialStep?.highlightSelector) {
+    const target = app!.querySelector<HTMLElement>(tutorialStep.highlightSelector);
+    if (target) {
+      target.classList.add('tutorial-highlight');
+    }
+  }
 }
 
 function bindEvents(): void {
@@ -891,16 +1690,24 @@ function bindEvents(): void {
     opponentDeckId = oSel.value;
   });
 
+  app!.querySelector('#btn-sound-toggle')?.addEventListener('click', () => {
+    toggleSoundMuted();
+    render();
+  });
+
   app!.querySelector('#btn-new-duel')?.addEventListener('click', () => {
+    playClick();
     startNewDuel(playerDeckId, opponentDeckId, false);
   });
 
   app!.querySelector('#btn-banner-restart')?.addEventListener('click', () => {
+    playClick();
     startNewDuel(playerDeckId, opponentDeckId, watchMode);
   });
 
   app!.querySelector('#btn-watch')?.addEventListener('click', () => {
     if (!engine) return;
+    playClick();
     if (watchMode) {
       watchMode = false;
       stopBotTimer();
@@ -915,17 +1722,95 @@ function bindEvents(): void {
   });
 
   app!.querySelector('#btn-bot-test')?.addEventListener('click', () => {
+    playClick();
     runBatchBotTest(12);
   });
 
   app!.querySelector('#btn-close-banner')?.addEventListener('click', () => {
+    playClick();
     bannerMessage = null;
     render();
   });
 
   app!.querySelector('#btn-close-error')?.addEventListener('click', () => {
+    playClick();
     uiError = null;
     render();
+  });
+
+  app!.querySelector('#btn-close-pile')?.addEventListener('click', () => {
+    playClick();
+    openPile = null;
+    render();
+  });
+
+  app!.querySelector('#btn-cancel-placement')?.addEventListener('click', () => {
+    playClick();
+    pendingPlacement = null;
+    render();
+  });
+
+  app!.querySelectorAll<HTMLElement>('[data-target-opt-id]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const optId = el.dataset.targetOptId;
+      if (optId && engine?.state.pendingPrompt) {
+        dispatchPlayerAction({ type: 'PROMPT_SUBMIT', optionIds: [optId] });
+      }
+    });
+  });
+
+  app!.querySelectorAll<HTMLElement>('[data-drop-zone]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const zoneKind = el.dataset.dropZone as 'monster' | 'st' | 'field';
+      const slotIndex = Number(el.dataset.dropSlot ?? -1);
+      handleDropZoneClick(zoneKind, slotIndex);
+    });
+  });
+
+  app!.querySelector('#btn-tut-start')?.addEventListener('click', () => {
+    playClick();
+    tutorialWelcomeDismissed = true;
+    render();
+  });
+
+  app!.querySelector('#btn-tut-skip')?.addEventListener('click', () => {
+    playClick();
+    tutorialMode = false;
+    tutorialSelectOpen = false;
+    render();
+  });
+
+  app!.querySelector('#btn-tut-picker')?.addEventListener('click', () => {
+    playClick();
+    stopBotTimer();
+    tutorialSelectOpen = true;
+    render();
+  });
+
+  app!.querySelector('#btn-tut-picker-top')?.addEventListener('click', () => {
+    playClick();
+    stopBotTimer();
+    tutorialSelectOpen = true;
+    render();
+  });
+
+  app!.querySelector('#btn-tut-next')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const nextKind = btn.dataset.nextTutorial as TutorialKind | undefined;
+    if (nextKind) {
+      playClick();
+      startTutorial(nextKind);
+    }
+  });
+
+  app!.querySelectorAll<HTMLButtonElement>('[data-start-tutorial]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.startTutorial as TutorialKind;
+      playClick();
+      startTutorial(kind);
+    });
   });
 
   app!.querySelector('#btn-to-battle')?.addEventListener('click', () => {
@@ -940,9 +1825,14 @@ function bindEvents(): void {
     dispatchPlayerAction({ type: 'END_TURN' });
   });
 
-  app!.querySelectorAll<HTMLElement>('[data-side-tab]').forEach((el) => {
+  app!.querySelectorAll<HTMLElement>('[data-open-pile]').forEach((el) => {
     el.addEventListener('click', () => {
-      sideTab = el.dataset.sideTab as SideTab;
+      playClick();
+      const pile = el.dataset.openPile as PileView;
+      openPile = openPile === pile ? null : pile;
+      if (pile === 'gy_player' && tutorialMode && tutorialKind === 'board') {
+        tutorialOpenedGy = true;
+      }
       render();
     });
   });
@@ -951,6 +1841,7 @@ function bindEvents(): void {
     el.addEventListener('click', () => {
       const id = Number(el.dataset.inspectId);
       if (id) {
+        playClick();
         inspectedCardId = id;
         render();
       }
@@ -959,9 +1850,11 @@ function bindEvents(): void {
 
   app!.querySelectorAll<HTMLElement>('[data-hand-uid]').forEach((el) => {
     el.addEventListener('click', () => {
+      playClick();
       const uid = el.dataset.handUid!;
       const cardId = Number(el.dataset.cardId);
       if (cardId) inspectedCardId = cardId;
+      pendingPlacement = null;
       selection = { kind: 'hand', uid };
       render();
     });
@@ -969,11 +1862,21 @@ function bindEvents(): void {
 
   app!.querySelectorAll<HTMLElement>('[data-zone-kind]').forEach((el) => {
     el.addEventListener('click', () => {
+      if (el.classList.contains('valid-drop') || el.hasAttribute('data-target-opt-id')) return;
+      playClick();
       const kind = el.dataset.zoneKind;
       const slotIndex = Number(el.dataset.slot ?? -1);
       const cardId = Number(el.dataset.cardId);
       if (cardId) inspectedCardId = cardId;
+      pendingPlacement = null;
       if (kind === 'player_monster') {
+        if (engine && !watchMode && engine.state.phase === 'BATTLE' && !engine.state.pendingPrompt) {
+          const avail = engine.getAvailableActions('player');
+          if (avail.canAttack.includes(slotIndex)) {
+            dispatchPlayerAction({ type: 'DECLARE_ATTACK', slotIndex });
+            return;
+          }
+        }
         selection = { kind: 'player_monster', slotIndex };
       } else if (kind === 'player_st') {
         selection = { kind: 'player_st', slotIndex };
@@ -988,22 +1891,24 @@ function bindEvents(): void {
     btn.addEventListener('click', () => {
       const act = btn.dataset.act;
       const uid = btn.dataset.uid ?? '';
-      const slotIndex = Number(btn.dataset.slot ?? -1);
+      const rawSlot = btn.dataset.slot;
+      const slotIndex = rawSlot !== undefined ? Number(rawSlot) : -1;
+      const preferredSlot = slotIndex >= 0 ? slotIndex : pendingPlacement && pendingPlacement.slotIndex >= 0 ? pendingPlacement.slotIndex : undefined;
       switch (act) {
         case 'NORMAL_SUMMON':
-          dispatchPlayerAction({ type: 'NORMAL_SUMMON', handUid: uid });
+          dispatchPlayerAction({ type: 'NORMAL_SUMMON', handUid: uid, slotIndex: preferredSlot });
           break;
         case 'SET_MONSTER':
-          dispatchPlayerAction({ type: 'SET_MONSTER', handUid: uid });
+          dispatchPlayerAction({ type: 'SET_MONSTER', handUid: uid, slotIndex: preferredSlot });
           break;
         case 'SPECIAL_SUMMON_HAND':
-          dispatchPlayerAction({ type: 'SPECIAL_SUMMON_HAND', handUid: uid });
+          dispatchPlayerAction({ type: 'SPECIAL_SUMMON_HAND', handUid: uid, slotIndex: preferredSlot });
           break;
         case 'ACTIVATE_SPELL_HAND':
-          dispatchPlayerAction({ type: 'ACTIVATE_SPELL_HAND', handUid: uid });
+          dispatchPlayerAction({ type: 'ACTIVATE_SPELL_HAND', handUid: uid, slotIndex: preferredSlot });
           break;
         case 'SET_SPELL_TRAP':
-          dispatchPlayerAction({ type: 'SET_SPELL_TRAP', handUid: uid });
+          dispatchPlayerAction({ type: 'SET_SPELL_TRAP', handUid: uid, slotIndex: preferredSlot });
           break;
         case 'ACTIVATE_SET_ST':
           dispatchPlayerAction({ type: 'ACTIVATE_SET_ST', slotIndex });
@@ -1025,16 +1930,36 @@ function bindEvents(): void {
   });
 
   app!.querySelectorAll<HTMLButtonElement>('[data-prompt-opt]').forEach((btn) => {
+    btn.addEventListener('mouseenter', () => {
+      const cardId = Number(btn.dataset.cardId);
+      if (cardId && cardId !== inspectedCardId) {
+        inspectedCardId = cardId;
+        const leftCol = app!.querySelector<HTMLElement>('.md-left-col');
+        if (leftCol) leftCol.innerHTML = renderInspector();
+      }
+    });
     btn.addEventListener('click', () => {
       const prompt = engine?.state.pendingPrompt;
       if (!prompt) return;
       const optId = btn.dataset.promptOpt!;
+      const optObj = prompt.options.find((o) => o.id === optId);
       const cardId = Number(btn.dataset.cardId);
       if (cardId) inspectedCardId = cardId;
 
       if (prompt.maxSelect === 1) {
+        if (isPreviewBeforeConfirmPrompt(prompt) && !optObj?.isPass) {
+          if (promptSelection[0] === optId) {
+            dispatchPlayerAction({ type: 'PROMPT_SUBMIT', optionIds: [optId] });
+          } else {
+            playClick();
+            promptSelection = [optId];
+            render();
+          }
+          return;
+        }
         dispatchPlayerAction({ type: 'PROMPT_SUBMIT', optionIds: [optId] });
       } else {
+        playClick();
         if (promptSelection.includes(optId)) {
           promptSelection = promptSelection.filter((id) => id !== optId);
         } else if (promptSelection.length < prompt.maxSelect) {
@@ -1070,11 +1995,30 @@ async function bootstrap(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     const botParam = params.get('bot');
     const npcParam = params.get('npc');
+    const tutParam = params.get('tutorial');
     cameFromMap = params.get('from') === 'mapa';
-    activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
 
-    startNewDuel(initialDeck, 'dragao', false, activeNpc ? undefined : 42);
-    if (botParam === 'auto' && !activeNpc) {
+    if (tutParam) {
+      tutorialMode = true;
+      if (tutParam === 'select') {
+        tutorialSelectOpen = true;
+        tutorialKind = 'board';
+      } else if (tutParam === 'board' || tutParam === 'cards' || tutParam === 'combat') {
+        tutorialSelectOpen = false;
+        tutorialKind = tutParam;
+      } else {
+        tutorialSelectOpen = false;
+        tutorialKind = 'board';
+      }
+      activeNpc = null;
+    } else {
+      tutorialMode = false;
+      tutorialSelectOpen = false;
+      activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
+    }
+
+    startNewDuel(initialDeck, 'dragao', false, tutorialMode ? 777 : activeNpc ? undefined : 42);
+    if (botParam === 'auto' && !activeNpc && !tutorialMode) {
       runBatchBotTest(12);
     }
   } catch (err) {

@@ -631,3 +631,29 @@ code {
 .muted {
   color: var(--muted);
 }
+
+/* Scrollbars temáticas combinando com a interface do jogo */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a6085 #0a1420;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a1420;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #3c6c96, #244564);
+  border-radius: 999px;
+  border: 2px solid #0a1420;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #e6b44c, #b58322);
+}

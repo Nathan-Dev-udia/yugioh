@@ -172,6 +172,7 @@ export class DuelEngine implements CardLookup {
     opponentName?: string;
     seed?: number;
     firstPlayer?: PlayerId;
+    skipShuffle?: boolean;
   }) {
     this.catalog = options.catalog;
     const seed = options.seed ?? Date.now() >>> 0;
@@ -195,8 +196,10 @@ export class DuelEngine implements CardLookup {
       promptHistory: emptyPromptHistory(),
     };
 
-    this.shuffle(player.deck);
-    this.shuffle(opponent.deck);
+    if (!options.skipShuffle) {
+      this.shuffle(player.deck);
+      this.shuffle(opponent.deck);
+    }
 
     for (let i = 0; i < 5; i++) {
       this.drawCard('player', true);
@@ -548,31 +551,31 @@ export class DuelEngine implements CardLookup {
         if (!avail.canSummon.includes(action.handUid)) {
           return { ok: false, error: 'Não é possível Invocar este monstro agora.' };
         }
-        return this.startNormalSummon(player, action.handUid, 'ATK');
+        return this.startNormalSummon(player, action.handUid, 'ATK', action.slotIndex);
       }
       case 'SET_MONSTER': {
         if (!avail.canSetMonster.includes(action.handUid)) {
           return { ok: false, error: 'Não é possível Baixar este monstro agora.' };
         }
-        return this.startNormalSummon(player, action.handUid, 'SET');
+        return this.startNormalSummon(player, action.handUid, 'SET', action.slotIndex);
       }
       case 'SPECIAL_SUMMON_HAND': {
         if (!avail.canSpecialSummonHand.includes(action.handUid)) {
           return { ok: false, error: 'Não é possível Invocar Especialmente esta carta agora.' };
         }
-        return this.specialSummonFromHand(player, action.handUid);
+        return this.specialSummonFromHand(player, action.handUid, action.slotIndex);
       }
       case 'ACTIVATE_SPELL_HAND': {
         if (!avail.canActivateSpellHand.includes(action.handUid)) {
           return { ok: false, error: 'Não é possível ativar esta Magia agora.' };
         }
-        return this.activateSpellFromHand(player, action.handUid);
+        return this.activateSpellFromHand(player, action.handUid, action.slotIndex);
       }
       case 'SET_SPELL_TRAP': {
         if (!avail.canSetSpellTrap.includes(action.handUid)) {
           return { ok: false, error: 'Sem espaço para Baixar Magia/Armadilha.' };
         }
-        return this.setSpellTrapFromHand(player, action.handUid);
+        return this.setSpellTrapFromHand(player, action.handUid, action.slotIndex);
       }
       case 'ACTIVATE_SET_ST': {
         if (!avail.canActivateSetST.includes(action.slotIndex)) {
@@ -757,12 +760,20 @@ export class DuelEngine implements CardLookup {
     return this.state.players[player].monsters.filter((m) => m !== null).length;
   }
 
-  private findEmptyMonsterSlot(player: PlayerId): number {
-    return this.state.players[player].monsters.findIndex((m) => m === null);
+  private findEmptyMonsterSlot(player: PlayerId, preferredSlot?: number): number {
+    const monsters = this.state.players[player].monsters;
+    if (preferredSlot !== undefined && preferredSlot >= 0 && preferredSlot < 5 && monsters[preferredSlot] === null) {
+      return preferredSlot;
+    }
+    return monsters.findIndex((m) => m === null);
   }
 
-  private findEmptySTSlot(player: PlayerId): number {
-    return this.state.players[player].spellsTraps.findIndex((s) => s === null);
+  private findEmptySTSlot(player: PlayerId, preferredSlot?: number): number {
+    const sts = this.state.players[player].spellsTraps;
+    if (preferredSlot !== undefined && preferredSlot >= 0 && preferredSlot < 5 && sts[preferredSlot] === null) {
+      return preferredSlot;
+    }
+    return sts.findIndex((s) => s === null);
   }
 
   private findMonsterByUid(uid: string): { owner: PlayerId; slotIndex: number; slot: MonsterSlot } | null {
@@ -976,7 +987,12 @@ export class DuelEngine implements CardLookup {
     return slot.card;
   }
 
-  private startNormalSummon(player: PlayerId, handUid: string, position: 'ATK' | 'SET'): { ok: boolean; error?: string } {
+  private startNormalSummon(
+    player: PlayerId,
+    handUid: string,
+    position: 'ATK' | 'SET',
+    preferredSlot?: number,
+  ): { ok: boolean; error?: string } {
     const ps = this.state.players[player];
     const inst = ps.hand.find((c) => c.uid === handUid);
     if (!inst) return { ok: false, error: 'Carta não encontrada na mão.' };
@@ -984,7 +1000,7 @@ export class DuelEngine implements CardLookup {
     const req = getRequiredTributes(def);
 
     if (req === 0) {
-      this.completeNormalSummon(player, handUid, position, []);
+      this.completeNormalSummon(player, handUid, position, [], preferredSlot);
       return { ok: true };
     }
 
@@ -1018,6 +1034,7 @@ export class DuelEngine implements CardLookup {
         type: 'NORMAL_SUMMON_TRIBUTE',
         handUid,
         position,
+        slotIndex: preferredSlot,
       },
     });
     return { ok: true };
@@ -1028,6 +1045,7 @@ export class DuelEngine implements CardLookup {
     handUid: string,
     position: 'ATK' | 'SET',
     tributeUids: string[],
+    preferredSlot?: number,
   ): void {
     const ps = this.state.players[player];
     for (const tUid of tributeUids) {
@@ -1040,7 +1058,7 @@ export class DuelEngine implements CardLookup {
     const idx = ps.hand.findIndex((c) => c.uid === handUid);
     if (idx === -1) return;
     const [card] = ps.hand.splice(idx, 1);
-    const slotIndex = this.findEmptyMonsterSlot(player);
+    const slotIndex = this.findEmptyMonsterSlot(player, preferredSlot);
     if (slotIndex === -1) return;
 
     const def = this.getCard(card.cardId);
@@ -1085,9 +1103,13 @@ export class DuelEngine implements CardLookup {
     }
   }
 
-  private specialSummonFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+  private specialSummonFromHand(
+    player: PlayerId,
+    handUid: string,
+    preferredSlot?: number,
+  ): { ok: boolean; error?: string } {
     const ps = this.state.players[player];
-    const slotIndex = this.findEmptyMonsterSlot(player);
+    const slotIndex = this.findEmptyMonsterSlot(player, preferredSlot);
     if (slotIndex === -1) return { ok: false, error: 'Sem zona de monstro livre.' };
     const idx = ps.hand.findIndex((c) => c.uid === handUid);
     if (idx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
@@ -1366,7 +1388,11 @@ export class DuelEngine implements CardLookup {
     return this.state.players[player].graveyard.some((c) => isMonsterCard(this.getCard(c.cardId)));
   }
 
-  private setSpellTrapFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+  private setSpellTrapFromHand(
+    player: PlayerId,
+    handUid: string,
+    preferredSlot?: number,
+  ): { ok: boolean; error?: string } {
     const ps = this.state.players[player];
     const handIdx = ps.hand.findIndex((c) => c.uid === handUid);
     if (handIdx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
@@ -1382,7 +1408,7 @@ export class DuelEngine implements CardLookup {
       return { ok: true };
     }
 
-    const slotIndex = this.findEmptySTSlot(player);
+    const slotIndex = this.findEmptySTSlot(player, preferredSlot);
     if (slotIndex === -1) return { ok: false, error: 'Zonas de Magia/Armadilha cheias.' };
     const [card] = ps.hand.splice(handIdx, 1);
     ps.spellsTraps[slotIndex] = {
@@ -1394,7 +1420,11 @@ export class DuelEngine implements CardLookup {
     return { ok: true };
   }
 
-  private activateSpellFromHand(player: PlayerId, handUid: string): { ok: boolean; error?: string } {
+  private activateSpellFromHand(
+    player: PlayerId,
+    handUid: string,
+    preferredSlot?: number,
+  ): { ok: boolean; error?: string } {
     const ps = this.state.players[player];
     const handIdx = ps.hand.findIndex((c) => c.uid === handUid);
     if (handIdx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
@@ -1410,7 +1440,7 @@ export class DuelEngine implements CardLookup {
       return { ok: true };
     }
 
-    const slotIndex = this.findEmptySTSlot(player);
+    const slotIndex = this.findEmptySTSlot(player, preferredSlot);
     if (slotIndex === -1) return { ok: false, error: 'Sem zona livre de Magia/Armadilha.' };
     const [card] = ps.hand.splice(handIdx, 1);
     ps.spellsTraps[slotIndex] = {
@@ -2674,7 +2704,7 @@ export class DuelEngine implements CardLookup {
 
     switch (ctx.type) {
       case 'NORMAL_SUMMON_TRIBUTE': {
-        this.completeNormalSummon(prompt.player, ctx.handUid, ctx.position, unique);
+        this.completeNormalSummon(prompt.player, ctx.handUid, ctx.position, unique, ctx.slotIndex);
         return { ok: true };
       }
       case 'CANNON_SOLDIER_TRIBUTE': {

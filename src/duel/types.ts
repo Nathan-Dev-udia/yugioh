@@ -118,6 +118,7 @@ export type PromptContext =
       type: 'NORMAL_SUMMON_TRIBUTE';
       handUid: string;
       position: 'ATK' | 'SET';
+      slotIndex?: number;
     }
   | {
       type: 'CANNON_SOLDIER_TRIBUTE';
@@ -267,11 +268,11 @@ export type PromptContext =
     };
 
 export type DuelAction =
-  | { type: 'NORMAL_SUMMON'; handUid: string }
-  | { type: 'SET_MONSTER'; handUid: string }
-  | { type: 'SPECIAL_SUMMON_HAND'; handUid: string }
-  | { type: 'ACTIVATE_SPELL_HAND'; handUid: string }
-  | { type: 'SET_SPELL_TRAP'; handUid: string }
+  | { type: 'NORMAL_SUMMON'; handUid: string; slotIndex?: number }
+  | { type: 'SET_MONSTER'; handUid: string; slotIndex?: number }
+  | { type: 'SPECIAL_SUMMON_HAND'; handUid: string; slotIndex?: number }
+  | { type: 'ACTIVATE_SPELL_HAND'; handUid: string; slotIndex?: number }
+  | { type: 'SET_SPELL_TRAP'; handUid: string; slotIndex?: number }
   | { type: 'ACTIVATE_SET_ST'; slotIndex: number }
   | { type: 'ACTIVATE_MONSTER_EFFECT'; slotIndex: number }
   | { type: 'CHANGE_POSITION'; slotIndex: number }

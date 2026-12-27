@@ -449,7 +449,7 @@ function render(): void {
           <button type="button" class="btn ${activeTab === 'shop' ? 'btn-primary' : ''}" id="tab-shop">Loja de Pacotes</button>
           <a class="btn btn-primary" href="/mapa.html">Mapa RPG</a>
           <a class="btn btn-ok" href="/duelo.html">Duelo →</a>
-          <a class="btn" href="/">← Hub</a>
+          <a class="btn" href="/">← Menu</a>
           <button type="button" class="btn btn-sm" id="btn-add-dp" title="Apenas para testes">+1000 DP</button>
           <button type="button" class="btn btn-danger btn-sm" id="btn-reset-save">Resetar</button>
         </div>
@@ -579,6 +579,10 @@ async function bootstrap(): Promise<void> {
     save = loadProgress();
     draftDeck = [...save.customDeck];
     inspectedId = draftDeck[0] ?? 46986415;
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'shop') {
+      activeTab = 'shop';
+    }
     render();
   } catch (err) {
     app!.innerHTML = `<div class="deck-shell"><div class="banner banner-loss">Erro ao carregar catálogo: ${escapeHtml(String(err))}</div></div>`;
