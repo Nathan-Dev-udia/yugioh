@@ -1,0 +1,555 @@
+@import './pixelFont.css';
+
+.intro-body {
+  --night: #141433;
+  --dusk: #4a3270;
+  --ember: #c9647a;
+  --paper: #fff6e2;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --gold-dark: #99611c;
+  --wine: #9a3150;
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--night) 0%, var(--dusk) 62%, var(--ember) 100%);
+  font-family: 'Jersey 15', system-ui, sans-serif;
+}
+
+.intro-body img,
+.intro-body canvas {
+  image-rendering: pixelated;
+}
+
+/* Cartas viradas subindo devagar no céu */
+.intro-sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.intro-sky i {
+  position: absolute;
+  left: calc(var(--i) * 11.5% + 1%);
+  bottom: -140px;
+  width: 64px;
+  height: 93px;
+  background: url('/assets/card-back.jpg') center / cover;
+  opacity: 0.2;
+  animation: card-rise calc(26s + var(--i) * 1.7s) linear infinite;
+  animation-delay: calc(var(--i) * -7.3s);
+}
+
+.intro-sky i:nth-child(odd) {
+  scale: 0.65;
+  opacity: 0.12;
+}
+
+@keyframes card-rise {
+  to {
+    transform: translateY(calc(-100vh - 280px)) rotate(200deg);
+  }
+}
+
+.intro-stage {
+  position: relative;
+  box-sizing: border-box;
+  height: 100vh;
+  display: grid;
+  padding: 24px;
+}
+
+.intro-sound {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  padding: 4px 8px;
+}
+
+.intro-fade {
+  position: fixed;
+  inset: 0;
+  background: #0b0b1c;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+
+.intro-fade.on {
+  opacity: 1;
+}
+
+.px-panel,
+.talk-box {
+  background: var(--paper);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink), 0 10px 0 4px rgba(11, 11, 28, 0.45);
+}
+
+.px-btn {
+  display: inline-block;
+  padding: 10px 20px;
+  border: 0;
+  background: var(--wine);
+  color: #fff;
+  font: 400 1.15rem 'Jersey 15', system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28);
+}
+
+.px-btn:hover {
+  filter: brightness(1.12);
+}
+
+.px-btn:active {
+  box-shadow: inset 0 4px 0 rgba(0, 0, 0, 0.28);
+}
+
+.px-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+.px-btn.ghost {
+  background: #e6d3ad;
+  color: var(--ink);
+}
+
+.intro-body :focus-visible {
+  outline: 3px solid #2f7de0;
+  outline-offset: 2px;
+}
+
+/* ---------- Conversa ---------- */
+.intro-stage.talk {
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.talk-portrait {
+  align-self: end;
+  width: 288px;
+  height: 288px;
+  margin-bottom: 26px;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  background: #f7efe0;
+}
+
+.talk-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.talk-portrait.kuriboh {
+  background: #f3c777;
+}
+
+.talk-portrait.kuriboh img {
+  animation: hop 0.42s steps(3) infinite alternate;
+}
+
+@keyframes hop {
+  to {
+    transform: translateY(-18px);
+  }
+}
+
+.talk-box {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 176px;
+  padding: 18px 60px 22px 26px;
+  margin-bottom: 14px;
+  cursor: pointer;
+}
+
+.talk-box h1 {
+  margin: 0 0 8px;
+  color: var(--wine);
+  font-size: 1.45rem;
+  font-weight: 400;
+}
+
+.talk-box p {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.35;
+}
+
+/* O texto completo reserva o espaço e atende leitores de tela; o visível é digitado por cima */
+.talk-ghost {
+  opacity: 0;
+}
+
+.talk-text {
+  position: absolute;
+  top: 60px;
+  left: 26px;
+  right: 60px;
+}
+
+.talk-next {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 1.3rem;
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* O foco já fica aqui sozinho; a seta pulando basta como sinal */
+.intro-body .talk-next:focus-visible {
+  outline: none;
+}
+
+.talk-box.done .talk-next {
+  opacity: 1;
+  animation: hop-small 0.5s steps(2) infinite alternate;
+}
+
+@keyframes hop-small {
+  to {
+    transform: translateY(5px);
+  }
+}
+
+.talk-skip {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  font-size: 1rem;
+}
+
+/* ---------- Nome ---------- */
+.intro-stage.name {
+  place-items: center;
+}
+
+.name-form {
+  display: grid;
+  gap: 20px;
+  width: min(440px, 100%);
+  box-sizing: border-box;
+  padding: 32px;
+  text-align: center;
+}
+
+.name-form label {
+  font-size: 1.7rem;
+  font-weight: 400;
+}
+
+.name-form input,
+.mirror-name-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-bottom: 4px solid var(--gold-dark);
+  background: #f3e3c0;
+  color: var(--ink);
+  font: 400 1.8rem 'Jersey 15', system-ui, sans-serif;
+  text-align: center;
+}
+
+/* ---------- Deck inicial ---------- */
+.intro-stage.decks {
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 26px;
+}
+
+.decks-title {
+  margin: 0;
+  color: var(--paper);
+  font-size: 2.1rem;
+  font-weight: 400;
+}
+
+.deck-options {
+  display: flex;
+  gap: 24px;
+}
+
+.deck-option {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 244px;
+  padding: 16px 16px 20px;
+  border: 4px solid #b9a27a;
+  box-shadow: 0 0 0 4px var(--ink);
+  background: #e6d3ad;
+  color: var(--ink);
+  font: 400 1.25rem/1.25 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.intro-body .deck-option img {
+  width: 178px;
+  aspect-ratio: 59 / 86;
+  object-fit: cover;
+  image-rendering: auto;
+}
+
+.deck-option strong {
+  color: var(--wine);
+  font-size: 1.6rem;
+  font-weight: 400;
+}
+
+.deck-option.on {
+  border-color: var(--gold);
+  background: #fff;
+  transform: translateY(-8px);
+}
+
+/* ---------- Criador ---------- */
+.intro-stage.creator {
+  grid-template-columns: minmax(260px, 360px) minmax(0, 620px);
+  grid-template-rows: minmax(0, 660px);
+  gap: 32px;
+  justify-content: center;
+  align-content: center;
+}
+
+.mirror {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  min-height: 0;
+}
+
+.mirror-name {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 400;
+}
+
+.mirror canvas {
+  /* Múltiplo inteiro de 48×64, para todos os pixels saírem do mesmo tamanho */
+  width: 288px;
+  height: 384px;
+  margin: auto 0;
+  background: linear-gradient(#9fdcf0, #dff3e4 78%, #6fb56c 78% 80%, #8fd08a 80%);
+}
+
+.mirror-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.wardrobe {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wardrobe-tabs {
+  display: flex;
+  background: var(--ink);
+}
+
+.wardrobe-tabs button {
+  flex: 1;
+  padding: 13px 4px;
+  border: 0;
+  background: none;
+  color: #d8cbe8;
+  font: 400 1.15rem 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.wardrobe-tabs button.on {
+  background: var(--paper);
+  color: var(--wine);
+}
+
+.wardrobe-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.wardrobe-section + .wardrobe-section {
+  margin-top: 22px;
+}
+
+.wardrobe-section h2 {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 10px;
+}
+
+.thumbs button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 4px 8px;
+  border: 3px solid transparent;
+  background: #f0dfba;
+  color: var(--ink);
+  font: 400 1.1rem 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.thumbs.wide {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+}
+
+.thumbs button:hover,
+.swatches button:hover {
+  filter: brightness(1.06);
+}
+
+.thumbs button.on {
+  border-color: var(--wine);
+  background: #fff;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.thumbs + .swatches {
+  margin-top: 12px;
+}
+
+.swatches button {
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--paper);
+  background: var(--c);
+  box-shadow: 0 0 0 2px #b9a27a;
+  cursor: pointer;
+}
+
+.swatches button.on {
+  box-shadow: 0 0 0 4px var(--wine);
+}
+
+.wardrobe-error {
+  margin: 0 22px;
+  color: #a3172d;
+}
+
+.wardrobe-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 22px 18px;
+}
+
+@media (max-width: 760px) {
+  .intro-body {
+    overflow: auto;
+  }
+
+  .intro-stage.creator {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 22px;
+  }
+
+  .intro-stage.decks {
+    height: auto;
+    min-height: 100vh;
+    gap: 18px;
+    padding-top: 64px;
+  }
+
+  .deck-options {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .deck-option {
+    grid-template-columns: 84px 1fr;
+    justify-items: start;
+    column-gap: 14px;
+    width: min(340px, calc(100vw - 48px));
+    padding: 10px;
+    text-align: left;
+  }
+
+  .intro-body .deck-option img {
+    grid-row: 1 / 3;
+    width: 84px;
+  }
+
+  .deck-option.on {
+    transform: none;
+  }
+
+  .mirror canvas {
+    width: 192px;
+    height: 256px;
+  }
+
+  .wardrobe-tabs button {
+    font-size: 1.05rem;
+  }
+
+  .talk-portrait {
+    width: 192px;
+    height: 192px;
+  }
+
+  .talk-box p {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-height: 620px) and (min-width: 761px) {
+  .intro-body .deck-option img {
+    width: 110px;
+  }
+
+  .talk-portrait {
+    width: 192px;
+    height: 192px;
+  }
+
+  .mirror canvas {
+    width: 192px;
+    height: 256px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-sky i,
+  .talk-portrait.kuriboh img,
+  .talk-box.done .talk-next {
+    animation: none;
+  }
+
+  .intro-sky i {
+    bottom: calc(var(--i) * 10%);
+  }
+}

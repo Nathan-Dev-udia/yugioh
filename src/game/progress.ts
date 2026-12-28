@@ -6,7 +6,8 @@
  */
 
 import type { CardDef } from '../cards/types.ts';
-import { DECK_MAGO } from '../duel/decks.ts';
+import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
+import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
 import type { WorldNodeDef } from '../world/worldData.ts';
 
@@ -43,6 +44,8 @@ export interface SaveData {
   equippedSleeve: string;
   equippedPlaymat: string;
   storyFlags: string[];
+  /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
+  player: PlayerProfile | null;
 }
 
 const STARTER_EXTRA_CARDS: number[] = [
@@ -62,14 +65,16 @@ const STARTER_EXTRA_CARDS: number[] = [
   86318356, // Sogen
 ];
 
-export function createDefaultSave(): SaveData {
+function starterCollection(deckCards: number[]): Record<number, number> {
   const collection: Record<number, number> = {};
-  for (const id of DECK_MAGO.cards) {
+  for (const id of [...deckCards, ...STARTER_EXTRA_CARDS]) {
     collection[id] = (collection[id] ?? 0) + 1;
   }
-  for (const id of STARTER_EXTRA_CARDS) {
-    collection[id] = (collection[id] ?? 0) + 1;
-  }
+  return collection;
+}
+
+export function createDefaultSave(): SaveData {
+  const collection = starterCollection(DECK_MAGO.cards);
   return {
     version: 1,
     dp: 1200,
@@ -89,6 +94,7 @@ export function createDefaultSave(): SaveData {
     equippedSleeve: 'classic',
     equippedPlaymat: 'cyber-teal',
     storyFlags: [],
+    player: null,
   };
 }
 
@@ -145,6 +151,7 @@ export function loadProgress(): SaveData {
       equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
+      player: normalizeProfile(parsed.player),
     };
   } catch {
     return createDefaultSave();
@@ -211,6 +218,35 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
 
   saveProgress(data);
   return { rewardDp, isFirstClear, earnedBadge, data };
+}
+
+/** Salva só o perfil: DP, cartas e progresso ficam intactos. */
+export function savePlayerProfile(profile: PlayerProfile): SaveData {
+  const data = loadProgress();
+  data.player = profile;
+  saveProgress(data);
+  return data;
+}
+
+/** Só um jogo recém-criado pode escolher o deck inicial; assim ninguém perde cartas nem decks. */
+export function canChooseStarter(data: SaveData): boolean {
+  const initial = createDefaultSave();
+  const untouched = (['dp', 'collection', 'savedDecks', 'wins', 'losses', 'packsOpened', 'defeatedNpcs', 'openedChests'] as const).every(
+    (key) => JSON.stringify(data[key]) === JSON.stringify(initial[key]),
+  );
+  return data.player === null && untouched;
+}
+
+/** Troca o deck padrão de um jogo novo pelo escolhido na abertura. */
+export function chooseStarterDeck(deckId: string): void {
+  const data = loadProgress();
+  if (!canChooseStarter(data)) return;
+  const deck = getDeckById(deckId);
+  data.collection = starterCollection(deck.cards);
+  data.customDeck = [...deck.cards];
+  data.savedDecks = [{ id: 'deck-1', name: deck.name, cards: [...deck.cards] }];
+  data.activeDeckId = 'deck-1';
+  saveProgress(data);
 }
 
 export function setCurrentNode(nodeId: string): void {

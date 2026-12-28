@@ -7,7 +7,10 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "sync:cards": "node scripts/sync-cards.mjs",
-    "test:duel": "node --experimental-strip-types scripts/test-duel.ts",
+    "sync:lpc": "node --experimental-strip-types scripts/sync-lpc.ts",
+    "test:duel": "node --experimental-strip-types scripts/test-duel.ts && npm run test:regras",
+    "test:mapas": "node --experimental-strip-types scripts/test-mapas.ts",
+    "test:regras": "node --experimental-strip-types scripts/test-regras.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

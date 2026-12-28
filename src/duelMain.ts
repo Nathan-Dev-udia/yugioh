@@ -12,6 +12,8 @@ import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts'
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
+import { MusicPlayer } from './game/music.ts';
+import { duelTrack } from './game/musicData.ts';
 import {
   evaluateTutorialStep,
   getTutorialModule,
@@ -62,6 +64,7 @@ let lastRewardDp: number | null = null;
 let lastEarnedBadge: string | null = null;
 let activeNpc: NpcDuelistDef | null = null;
 let cameFromMap = false;
+const music = new MusicPlayer();
 
 // Estado dos 3 tutoriais práticos
 let tutorialMode = false;
@@ -191,7 +194,7 @@ function startNewDuel(
       ? 'Você (Aprendiz)'
       : watch
         ? `IA 1 (${pDeck.name})`
-        : `Você (${pDeck.name})`,
+        : `${loadProgress().player?.name ?? 'Você'} (${pDeck.name})`,
     opponentName: tutMod
       ? tutMod.instructorName
       : activeNpc
@@ -210,8 +213,8 @@ function startNewDuel(
   render();
   if (!watch && !tutorialSelectOpen && !skipSplash) {
     playDuelStartSplash(
-      engine.state.players.player.name,
-      engine.state.players.opponent.name,
+      escapeHtml(engine.state.players.player.name),
+      escapeHtml(engine.state.players.opponent.name),
     );
   }
   scheduleBotStepIfNeeded();
@@ -1166,10 +1169,13 @@ function renderFieldSlot(
     `;
   }
   const fDef = engine!.getCard(f.card.cardId);
+  const isSelected = owner === 'player' && selection?.kind === 'player_st' && selection.slotIndex === -1;
+  const canAct =
+    owner === 'player' && !watchMode && !targetOptId && engine!.getAvailableActions('player').canActivateSetST.includes(-1);
   return `
     <button
       type="button"
-      class="pile-box mat-slot occupied pile-field ${dropCls} ${targetCls}"
+      class="pile-box mat-slot occupied pile-field ${dropCls} ${targetCls} ${isSelected ? 'selected' : ''} ${canAct ? 'can-act' : ''}"
       data-zone-kind="${owner}_field"
       data-card-id="${fDef.id}"
       data-card-uid="${f.card.uid}"
@@ -1177,7 +1183,7 @@ function renderFieldSlot(
       ${targetAttrs}
       title="${escapeHtml(fDef.name)}"
     >
-      <img class="mat-card-img" width="48" height="70" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:48px;height:70px;" />
+      <img class="mat-card-img" width="48" height="70" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:48px;height:70px;${f.faceUp ? '' : 'opacity:0.72;'}" />
     </button>
   `;
 }
@@ -1242,7 +1248,8 @@ function renderContextualActions(): string {
     }
   } else if (selection.kind === 'player_st') {
     const idx = selection.slotIndex;
-    const slot = engine.state.players.player.spellsTraps[idx];
+    // Índice -1 = Magia de Campo
+    const slot = idx === -1 ? engine.state.players.player.fieldSpell : engine.state.players.player.spellsTraps[idx];
     if (!slot) return `<div class="arena-actions arena-actions-idle"></div>`;
     label = engine.getCard(slot.card.cardId).name;
     if (avail.canActivateSetST.includes(idx)) {
@@ -1441,6 +1448,7 @@ function render(): void {
   const hasValidCustom = isValidCustomDeck(save.customDeck, catalog);
   const trapsBlocked = engine.isTrapNegated();
   const muted = isSoundMuted();
+  music.play(!s.winner ? duelTrack(activeNpc) : s.winner === 'player' ? 'vitoria' : null);
 
   const plyLpPct = Math.max(0, Math.min(100, (ply.lp / 8000) * 100));
   const oppLpPct = Math.max(0, Math.min(100, (opp.lp / 8000) * 100));
@@ -1875,7 +1883,7 @@ function bindEvents(): void {
           }
         }
         selection = { kind: 'player_monster', slotIndex };
-      } else if (kind === 'player_st') {
+      } else if (kind === 'player_st' || kind === 'player_field') {
         selection = { kind: 'player_st', slotIndex };
       } else {
         selection = null;

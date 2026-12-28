@@ -32,7 +32,7 @@ app.innerHTML = `
         <span class="menu-card-cta">Iniciar duelo →</span>
       </a>
 
-      <a class="menu-card map" href="/mapa.html">
+      <a class="menu-card map" href="${save.player ? '/mapa.html' : '/inicio.html'}">
         <span class="menu-card-icon" aria-hidden="true">🗺️</span>
         <span class="menu-card-title">Ver Mapa</span>
         <p class="menu-card-desc">Explore as 10 cidades em 2D Pixel Art, fale com NPCs e conquiste as 8 Insígnias.</p>
@@ -56,6 +56,8 @@ app.innerHTML = `
 
     <footer class="menu-footer">
       <a class="btn btn-sm" href="/deck.html">Montar Deck</a>
+      <a class="btn btn-sm" href="${save.player ? '/inicio.html?editar=1' : '/inicio.html'}">${save.player ? 'Mudar visual' : 'Criar personagem'}</a>
+      <a class="btn btn-sm" href="/assets/lpc/creditos.html">Créditos</a>
       <a class="btn btn-sm" href="/duelo.html?bot=auto">Teste Automático (Bot)</a>
     </footer>
   </main>

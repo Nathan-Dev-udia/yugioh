@@ -1,3 +1,5 @@
+@import './pixelFont.css';
+
 /* Estilos do Overworld 2D Pixel Art estilo Pokémon HeartGold/SoulSilver (/mapa.html) */
 
 .map-body {
@@ -7,6 +9,56 @@
   width: 100vw;
   height: 100vh;
   background: #183f5e;
+  --paper: #fff6e2;
+  --paper-dark: #e6d3ad;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --wine: #9a3150;
+  font-family: 'Jersey 15', system-ui, sans-serif;
+}
+
+.map-body :focus-visible {
+  outline: 3px solid #2f7de0;
+  outline-offset: 2px;
+}
+
+/* Botões e etiquetas no estilo da abertura */
+.map-body .btn {
+  padding: 0.3rem 0.8rem 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper-dark);
+  color: var(--ink);
+  font: 400 1.05rem 'Jersey 15', system-ui, sans-serif;
+  text-decoration: none;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.24);
+}
+
+.map-body .btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.map-body .btn-primary {
+  background: var(--wine);
+  color: #fff;
+}
+
+.map-body .btn:disabled {
+  opacity: 0.55;
+}
+
+.map-body .badge {
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 246, 226, 0.12);
+  color: #f3e3c0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.map-body .badge-warn {
+  background: var(--gold);
+  color: var(--ink);
 }
 
 #map-root {
@@ -42,38 +94,45 @@
 
 .map-hud-top > * {
   pointer-events: auto;
+  transition: opacity 0.2s;
+}
+
+.map-hud-top.faded > :not(:hover, :focus-within) {
+  opacity: 0.3;
+}
+
+.town-banner,
+.map-stats-bar {
+  background: var(--ink);
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 3px var(--ink);
+  color: #f3e3c0;
 }
 
 .town-banner {
-  background: rgba(16, 26, 46, 0.92);
-  border: 2px solid #e6edf7;
-  box-shadow: 0 0 0 2px #1b2840, 0 4px 12px rgba(0, 0, 0, 0.45);
-  border-radius: 8px;
-  padding: 0.35rem 0.75rem;
+  padding: 0.4rem 0.85rem 0.5rem;
 }
 
 .town-banner h1 {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.1;
   color: #ffe08a;
 }
 
 .town-banner p {
-  margin: 0.08rem 0 0;
-  font-size: 0.72rem;
-  color: #c8ddf2;
+  margin: 0;
+  font-size: 0.95rem;
+  color: #d8cbe8;
 }
 
 .map-stats-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.38rem;
-  background: rgba(16, 26, 46, 0.92);
-  border: 2px solid #e6edf7;
-  box-shadow: 0 0 0 2px #1b2840, 0 4px 12px rgba(0, 0, 0, 0.45);
-  border-radius: 8px;
-  padding: 0.35rem 0.58rem;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
 }
 
 .map-hint {
@@ -81,58 +140,76 @@
   left: 12px;
   bottom: 12px;
   z-index: 8;
-  background: rgba(16, 26, 46, 0.86);
-  border: 1px solid rgba(230, 237, 247, 0.45);
-  border-radius: 6px;
-  padding: 0.3rem 0.6rem;
-  font-size: 0.72rem;
-  color: #d6e6f5;
+  background: rgba(43, 36, 64, 0.88);
+  padding: 0.25rem 0.7rem;
+  font-size: 0.95rem;
+  color: #f3e3c0;
 }
 
-/* Caixa de Diálogo estilo Pokémon DS (borda dupla azul/branca) */
+/* Com um diálogo aberto, a dica de teclas só atrapalha */
+#map-root:has(#dialog-layer > *) .map-hint {
+  display: none;
+}
+
+/* Caixa de diálogo: a mesma da abertura */
 .ds-dialog {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: 20px;
   transform: translateX(-50%);
-  width: min(760px, calc(100vw - 24px));
+  width: min(820px, calc(100vw - 32px));
   z-index: 20;
-  background: linear-gradient(180deg, #fafcff, #e4ecf5);
-  color: #1c2430;
-  border: 4px solid #2b4c7e;
-  box-shadow: 0 0 0 3px #142238, 0 10px 28px rgba(0, 0, 0, 0.55);
-  border-radius: 12px;
-  padding: 0.8rem 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink), 0 10px 0 4px rgba(11, 11, 28, 0.45);
+  padding: 0.9rem 1.3rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.5rem;
+}
+
+/* O retrato fica em pé sobre a caixa */
+.ds-dialog-portrait {
+  position: absolute;
+  left: 20px;
+  bottom: calc(100% + 12px);
+  width: 192px;
+  height: 192px;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  background: #f7efe0;
+  image-rendering: pixelated;
+}
+
+.ds-dialog-portrait.kuriboh {
+  background: #f3c777;
 }
 
 .ds-dialog-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .ds-dialog-name {
-  font-weight: 800;
-  font-size: 0.96rem;
-  color: #163a70;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  color: var(--wine);
 }
 
 .ds-dialog-text {
-  font-size: 0.92rem;
-  line-height: 1.4;
-  color: #1f2937;
   margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
 }
 
 .ds-dialog-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.45rem;
+  gap: 0.6rem;
 }
 
 /* Modal do Mapa da Região estilo Pokémon (`arq/map.jfif`) */
@@ -149,10 +226,9 @@
 
 .region-modal {
   width: min(860px, 100%);
-  background: #132136;
-  border: 3px solid #e6edf7;
-  box-shadow: 0 0 0 3px #1b2840, 0 18px 42px rgba(0, 0, 0, 0.65);
-  border-radius: 12px;
+  background: var(--ink);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink), 0 18px 42px rgba(0, 0, 0, 0.6);
   padding: 0.9rem;
   display: flex;
   flex-direction: column;
@@ -168,7 +244,8 @@
 
 .region-modal-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.4rem;
+  font-weight: 400;
   color: #ffe08a;
 }
 
@@ -203,25 +280,22 @@
 /* Minimapa ao vivo no canto inferior direito */
 .minimap-card {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
+  right: 15px;
+  bottom: 15px;
   z-index: 12;
-  padding: 0.28rem;
-  border-radius: 9px;
-  background: rgba(12, 22, 38, 0.92);
-  border: 2px solid #e6edf7;
-  box-shadow: 0 0 0 2px #1b2840, 0 8px 20px rgba(0, 0, 0, 0.55);
-  color: #e6edf7;
+  padding: 0.3rem;
+  background: var(--ink);
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 3px var(--ink);
+  color: #f3e3c0;
   font-family: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  gap: 0.25rem;
 }
 
 .minimap-card:hover {
-  transform: translateY(-2px);
   border-color: #ffd166;
 }
 
@@ -230,20 +304,15 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 1rem;
   color: #ffe08a;
   padding: 0 0.15rem;
 }
 
 .minimap-key {
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  padding: 0.04rem 0.28rem;
-  border-radius: 3px;
-  background: #243e63;
-  color: #e6edf7;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0 0.4rem;
+  background: var(--gold);
+  color: var(--ink);
 }
 
 #minimap-canvas {
@@ -269,32 +338,21 @@
 
 /* Objetivo da história no banner */
 .objective-strip {
-  margin-top: 0.2rem;
-  font-size: 0.68rem;
-  color: #e2f1ff;
-  background: rgba(37, 99, 235, 0.26);
-  border: 1px solid rgba(125, 211, 252, 0.42);
-  border-radius: 5px;
-  padding: 0.12rem 0.42rem;
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  color: #fff6e2;
 }
 
 .objective-strip strong {
-  color: #fde047;
-}
-
-/* Diálogo de história e recompensa */
-.ds-story-dialog {
-  border-color: #c4962c;
+  font-weight: 400;
+  color: var(--gold);
 }
 
 .story-reward-box {
-  background: rgba(250, 204, 21, 0.16);
-  border: 1px solid #c4962c;
+  background: #f3dfae;
   color: #6b4504;
-  font-size: 0.8rem;
-  font-weight: 800;
-  border-radius: 7px;
-  padding: 0.36rem 0.62rem;
+  font-size: 1.1rem;
+  padding: 0.35rem 0.7rem;
 }
 
 /* Modal Diário da Liga & Relíquias */
@@ -349,7 +407,7 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.8rem;
+  font-size: 1.1rem;
   color: #fff6c2;
 }
 
@@ -359,13 +417,33 @@
 }
 
 .relic-city {
-  font-size: 0.7rem;
+  font-size: 1rem;
   color: #93c5fd;
 }
 
 .relic-card p {
   margin: 0;
-  font-size: 0.71rem;
+  font-size: 1rem;
   color: #cfe0f5;
-  line-height: 1.32;
+  line-height: 1.2;
+}
+
+@media (max-width: 760px) {
+  .map-hint {
+    display: none;
+  }
+
+  .map-stats-bar .badge,
+  .minimap-card canvas {
+    display: none;
+  }
+
+  .ds-dialog-portrait {
+    width: 96px;
+    height: 96px;
+  }
+
+  .ds-dialog-text {
+    font-size: 1.2rem;
+  }
 }

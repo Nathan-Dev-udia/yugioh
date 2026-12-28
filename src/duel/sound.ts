@@ -1,6 +1,6 @@
 /**
  * Efeitos sonoros procedurais via Web Audio API (sem arquivos externos).
- * Uso exclusivo na camada de UI (`duelMain.ts` / `fx.ts`).
+ * Uso exclusivo na camada de UI. O som ambiente do mapa fica em `src/world/ambientSound.ts`.
  */
 
 const STORAGE_KEY = 'yugi_sound_muted';
@@ -37,7 +37,8 @@ export function toggleSoundMuted(): boolean {
   return next;
 }
 
-function getContext(): AudioContext | null {
+/** Contexto de áudio compartilhado; `null` com o som desligado ou sem suporte. */
+export function getAudioContext(): AudioContext | null {
   if (isSoundMuted()) return null;
   try {
     const AudioCtor =
@@ -64,7 +65,7 @@ function tone(
   volume = 0.08,
   delay = 0,
 ): void {
-  const ctx = getContext();
+  const ctx = getAudioContext();
   if (!ctx) return;
   try {
     const now = ctx.currentTime + delay;
@@ -88,7 +89,7 @@ function tone(
 }
 
 function noiseBurst(duration: number, filterFreq: number, volume = 0.05, delay = 0): void {
-  const ctx = getContext();
+  const ctx = getAudioContext();
   if (!ctx) return;
   try {
     const now = ctx.currentTime + delay;

@@ -1,0 +1,444 @@
+/**
+ * Cenário LPC das cidades: monta o chão com transições automáticas entre terrenos
+ * e a lista de objetos (casas, árvores, cercas) a partir da grade do mapa.
+ *
+ * A arte tem 32 px por tile. O chão usa a grade "dupla": cada peça é desenhada
+ * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
+ */
+import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
+import type { TownMapDef } from './townMaps.ts';
+
+/** Pixels de arte por tile */
+const ART = 32;
+const TILE_WORLD = 16;
+
+type Terrain = 'G' | 'D' | 'S' | 'W';
+type Point = readonly [number, number];
+
+/** Terreno sob cada letra da grade; o que não está aqui fica sobre grama. */
+const TERRAIN: Record<string, Terrain> = { ':': 'D', E: 'D', a: 'S', k: 'S', '~': 'W', B: 'W', '=': 'D' };
+
+export interface SceneObject {
+  /** Linha usada na ordenação por profundidade */
+  y: number;
+  /** `time` em segundos, para o que se mexe */
+  draw(ctx: CanvasRenderingContext2D, time: number): void;
+}
+
+export interface TownScene {
+  /** Quadros da maré */
+  ground: HTMLCanvasElement[];
+  objects: SceneObject[];
+  drawChest(ctx: CanvasRenderingContext2D, x: number, y: number, opened: boolean): void;
+}
+
+type Sheets = Record<SceneSheet, HTMLImageElement>;
+
+let sheetsPromise: Promise<Sheets> | null = null;
+
+function loadSheets(): Promise<Sheets> {
+  sheetsPromise ??= Promise.all(
+    (Object.keys(SCENE_SHEETS) as SceneSheet[]).map(async (name) => {
+      const img = new Image();
+      img.src = `/assets/mapa/${name}.png`;
+      try {
+        await img.decode();
+      } catch {
+        throw new Error(`Cenário não encontrado: ${name}. Rode "npm run sync:lpc".`);
+      }
+      return [name, img] as const;
+    }),
+  )
+    .then((entries) => Object.fromEntries(entries) as Sheets)
+    .catch((err: unknown) => {
+      sheetsPromise = null;
+      throw err;
+    });
+  return sheetsPromise;
+}
+
+/** Sorteio fixo por posição: o mapa sai sempre igual. */
+function hash(x: number, y: number, salt = 0): number {
+  let h = Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663) ^ Math.imul(salt + 3, 83492791);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const pick = <T>(list: readonly T[], r: number): T => list[Math.floor(r * list.length)];
+
+/** Cantos: 1 = cima-esquerda, 2 = cima-direita, 4 = baixo-esquerda, 8 = baixo-direita */
+const PATCH: Record<number, Point> = {
+  8: [0, 0], 12: [1, 0], 4: [2, 0],
+  10: [0, 1], 15: [1, 1], 5: [2, 1],
+  2: [0, 2], 3: [1, 2], 1: [2, 2],
+};
+const HOLE: Record<number, Point> = { 7: [0, 0], 11: [1, 0], 13: [0, 1], 14: [1, 1] };
+
+function patchTiles(mask: number, patch: Point, hole: Point): Point[] {
+  if (mask === 6 || mask === 9) {
+    return (mask === 6 ? [2, 4] : [1, 8]).flatMap((m) => patchTiles(m, patch, hole));
+  }
+  const inPatch = PATCH[mask];
+  if (inPatch) return [[patch[0] + inPatch[0], patch[1] + inPatch[1]]];
+  const inHole = HOLE[mask];
+  return inHole ? [[hole[0] + inHole[0], hole[1] + inHole[1]]] : [];
+}
+
+const GRASS_PLAIN: Point = [1, 1];
+const GRASS_TUFTS: Point[] = [[3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2]];
+const DIRT: Point[] = [[3, 3], [4, 3], [5, 3], [3, 4], [4, 4], [5, 4]];
+const SAND: Point[] = [[3, 5], [3, 5], [3, 5], [4, 5], [5, 5]];
+const WATER: Point = [1, 21];
+const TIDE: { patch: Point; hole: Point }[] = [
+  { patch: [0, 20], hole: [3, 20] },
+  { patch: [10, 20], hole: [13, 20] },
+  { patch: [5, 20], hole: [8, 20] },
+];
+
+/** Água doce: margem de grama, ou de terra onde a trilha encosta */
+const RIVER: { grass: { patch: Point; hole: Point }; dirt: { patch: Point; hole: Point } }[] = [0, 3, 0].map((dx) => ({
+  grass: { patch: [dx, 10], hole: [dx, 13] },
+  dirt: { patch: [6 + dx, 10], hole: [6 + dx, 13] },
+}));
+
+function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanvasElement {
+  const { grid } = town;
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols * ART;
+  canvas.height = rows * ART;
+  const ctx = canvas.getContext('2d')!;
+
+  const clamp = (v: number, max: number): number => Math.max(0, Math.min(max - 1, v));
+  const charAt = (x: number, y: number): string => grid[clamp(y, rows)][clamp(x, cols)];
+  // Pedra não tem terreno próprio: fica sobre o do tile à esquerda
+  const terrainAt = (x: number, y: number): Terrain =>
+    TERRAIN[charAt(x, y) === 'o' ? charAt(x - 1, y) : charAt(x, y)] ?? 'G';
+  const near = (x: number, y: number, radius: number, test: (t: Terrain) => boolean): boolean => {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) if (test(terrainAt(x + dx, y + dy))) return true;
+    }
+    return false;
+  };
+  const isWet = (x: number, y: number): boolean => near(x, y, 1, (t) => t === 'W');
+  const isDeep = (x: number, y: number): boolean => !near(x, y, 2, (t) => t !== 'W');
+
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= cols; i++) {
+      const corners: Point[] = [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]];
+      const maskOf = (test: (x: number, y: number) => boolean): number =>
+        corners.reduce((mask, [x, y], bit) => (test(x, y) ? mask | (1 << bit) : mask), 0);
+      const tile = ([tx, ty]: Point): void => {
+        ctx.drawImage(sheets.terreno, tx * ART, ty * ART, ART, ART, i * ART - ART / 2, j * ART - ART / 2, ART, ART);
+      };
+      const roll = hash(i, j);
+
+      const water = maskOf((x, y) => terrainAt(x, y) === 'W');
+      const wet = maskOf(isWet);
+      const dirt = maskOf((x, y) => terrainAt(x, y) === 'D');
+      const sand = maskOf((x, y) => terrainAt(x, y) === 'S');
+      const grass = maskOf((x, y) => terrainAt(x, y) === 'G');
+
+      const bank = water !== 0 && water !== 15 && town.scene?.rio === true;
+      if (bank) {
+        const river = dirt ? RIVER[frame].dirt : RIVER[frame].grass;
+        patchTiles(water, river.patch, river.hole).forEach(tile);
+      } else if (water === 15) {
+        tile(WATER);
+        if (!town.scene?.rio) patchTiles(maskOf(isDeep), [0, 23], [3, 23]).forEach(tile);
+      } else if (water) {
+        patchTiles(water, TIDE[frame].patch, TIDE[frame].hole).forEach(tile);
+      } else if (wet && !town.scene?.rio) {
+        patchTiles(wet, [9, 5], [9, 8]).forEach(tile);
+      } else if (dirt && sand) {
+        patchTiles(sand, [9, 0], [9, 3]).forEach(tile);
+      } else if (dirt) {
+        tile(pick(DIRT, roll));
+      } else if (sand) {
+        tile(pick(SAND, roll));
+      }
+
+      if (bank && !dirt) continue;
+      if (grass === 15) tile(roll < 0.3 ? pick(GRASS_TUFTS, hash(i, j, 1)) : GRASS_PLAIN);
+      else patchTiles(grass, [0, 0], [0, 6]).forEach(tile);
+    }
+  }
+
+  const shadow = (x: number, y: number): void => {
+    ctx.drawImage(sheets.arvores, 16, 88, 64, 32, x * ART - 16, y * ART + 6, 64, 32);
+  };
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const ch = grid[y][x];
+      if ((ch === '.' || ch === ',') && hash(x, y, 2) < 0.1) {
+        const [sx, sy] = [Math.floor(hash(x, y, 3) * 4), Math.floor(hash(x, y, 4) * 5)];
+        if (town.biome === 'forest' && sx < 2) {
+          ctx.drawImage(sheets.cogumelos, (3 + sx) * ART, (sy % 2) * ART, ART, ART, x * ART, y * ART, ART, ART);
+        } else {
+          ctx.drawImage(sheets.florzinhas, sx * ART, sy * ART, ART, ART, x * ART, y * ART, ART, ART);
+        }
+      } else if (ch === '~' && town.scene?.rio && hash(x, y, 2) < 0.16) {
+        // Vitória-régia ou junco
+        const sx = (hash(x, y, 3) < 0.6 ? 12 : 14) + Math.floor(hash(x, y, 4) * 2);
+        ctx.drawImage(sheets.plantas, sx * ART, 2 * ART, ART, ART, x * ART, y * ART, ART, ART);
+      } else if (ch === '#') {
+        // Topo com a borda da grama, miolo de terra e pé do barranco
+        const row = charAt(x, y - 1) !== '#' ? 7 : charAt(x, y + 1) !== '#' ? 8 : 3;
+        ctx.drawImage(sheets.barranco, 2 * ART, row * ART, ART, ART, x * ART, y * ART, ART, ART);
+      } else if (ch === '=' && charAt(x, y - 1) === '=') {
+        const col = charAt(x - 1, y) === '=' ? 13 : 12;
+        const row = charAt(x, y + 1) === '=' ? 10 : 11;
+        ctx.drawImage(sheets.barranco, col * ART, row * ART, ART, ART, x * ART, y * ART, ART, ART);
+      } else if (ch === 'T' || ch === 'Y') {
+        shadow(x, y);
+      } else if (ch === 'B' || ch === 'k') {
+        const plank = (c: string): boolean => c === 'B' || c === 'k';
+        // Peça de três tiles: bordas nas pontas, miolo no meio
+        const part = !plank(charAt(x - 1, y)) || x === 0 ? 0 : !plank(charAt(x + 1, y)) ? 2 : 1;
+        ctx.drawImage(sheets.pier, part * ART, 112 + (y % 2) * ART, ART, ART, x * ART, y * ART, ART, ART);
+        if (charAt(x, y + 1) === '~') {
+          ctx.fillStyle = '#4a2a1c';
+          ctx.fillRect(x * ART, (y + 1) * ART, ART, 5);
+          ctx.fillStyle = 'rgba(12, 30, 56, 0.4)';
+          ctx.fillRect(x * ART, (y + 1) * ART + 5, ART, 7);
+        }
+      }
+    }
+  }
+  return canvas;
+}
+
+/** Três cartas em leque sobre uma tábua: o letreiro da loja. */
+function drawShopBoard(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx / 2, y + dy / 2, w / 2, h / 2);
+  };
+  rect(0, 0, 64, 30, '#2b1722');
+  rect(2, 2, 60, 26, '#e9a93c');
+  rect(4, 4, 56, 22, '#5a2f24');
+  rect(4, 4, 56, 2, '#7d4632');
+  [10, 25, 40].forEach((cx, i) => {
+    const cy = i === 1 ? 6 : 7;
+    rect(cx, cy, 14, 18, '#2b1722');
+    // Moldura, arte e caixa de texto: monstro, magia e armadilha
+    const [frame, art] = [['#d99a4e', '#4f8fe6'], ['#3fa88a', '#f5c945'], ['#c2568f', '#8c58cf']][i];
+    rect(cx + 1, cy + 1, 12, 16, '#fff6e2');
+    rect(cx + 2, cy + 2, 10, 14, frame);
+    rect(cx + 3, cy + 4, 8, 6, art);
+    rect(cx + 3, cy + 11, 8, 4, '#fff6e2');
+  });
+}
+
+/** Duas espadas cruzadas: o letreiro da arena. */
+function drawDojoBoard(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx / 2, y + dy / 2, w / 2, h / 2);
+  };
+  rect(0, 0, 44, 32, '#2b1722');
+  rect(2, 2, 40, 28, '#e9a93c');
+  rect(4, 4, 36, 24, '#7a2438');
+  for (let i = 0; i < 16; i++) {
+    for (const px of [13 + i, 29 - i]) rect(px, 5 + i, 2, 2, i % 2 ? '#dfe5ef' : '#ffffff');
+  }
+  for (const [px, dir] of [[29, 1], [13, -1]] as const) {
+    rect(px - 3, 20, 8, 2, '#f5c945');
+    rect(px + dir * 2, 22, 2, 2, '#f5c945');
+    rect(px + dir * 4, 24, 2, 2, '#f5c945');
+  }
+}
+
+function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
+  const { grid } = town;
+  const objects: SceneObject[] = [];
+  /** `dx`/`dy`: posição em pixels de arte a partir do tile */
+  const add = (
+    sheet: SceneSheet, src: readonly [number, number, number, number], x: number, y: number, dx: number, dy: number, depth = y,
+  ): void => {
+    const [sx, sy, w, h] = src;
+    objects.push({
+      y: depth,
+      draw: (ctx) =>
+        ctx.drawImage(sheets[sheet], sx, sy, w, h, x * TILE_WORLD + dx / 2, y * TILE_WORLD + dy / 2, w / 2, h / 2),
+    });
+  };
+  const isFence = (x: number, y: number): boolean => grid[y]?.[x] === 'F';
+
+  grid.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const roll = hash(x, y, 5);
+      switch (row[x]) {
+        case 'T':
+          add('arvores', [128, town.biome === 'forest' ? 264 : 8, 96, 102], x, y, -32, -74);
+          break;
+        case 'Y':
+          add('arvores', [128, 384, 96, 110], x, y, -32, -82);
+          break;
+        case 'r':
+          add('plantas', [0, 0, 32, 32], x, y, 0, 0);
+          break;
+        case 'R':
+          add('flores', [Math.floor(roll * 9) * ART, 0, 32, 32], x, y, 0, 0);
+          break;
+        case 'f':
+          add('flores', [Math.floor(roll * 9) * ART, 96, 32, 32], x, y, 0, 0);
+          break;
+        case 'o':
+          add('pedras', [128, 64, 32, 32], x, y, 0, 0);
+          break;
+        case 's':
+          add('cerca', [128, 96, 32, 32], x, y, 0, 0);
+          add('placa', [0, 32, 32, 32], x, y, 0, -10);
+          objects.push({
+            y,
+            draw: (ctx) => {
+              ctx.fillStyle = '#5a3a2c';
+              [14, 10, 12].forEach((w, i) => ctx.fillRect(x * TILE_WORLD + 4.5, y * TILE_WORLD + 0.5 + i * 2, w / 2, 1));
+            },
+          });
+          break;
+        case 'F': {
+          const [l, r, u, d] = [isFence(x - 1, y), isFence(x + 1, y), isFence(x, y - 1), isFence(x, y + 1)];
+          const onlyVertical = !l && !r && (u || d);
+          const line = u && d ? 1 : d ? 0 : 2;
+          const col = onlyVertical ? 3 : l && r ? 1 : l ? 2 : 0;
+          add('cerca', !l && !r && !u && !d ? [128, 96, 32, 32] : [col * ART, line * ART, 32, 32], x, y, 0, 0);
+          break;
+        }
+      }
+    }
+  });
+
+  for (const prop of town.scene?.props ?? []) {
+    const { x, y } = prop;
+    switch (prop.kind) {
+      // Casas: (x, y) é o tile do canto de cima; a profundidade é a linha da parede da frente
+      case 'casa-tijolo':
+        add('casa-tijolo', [0, 0, 192, 192], x, y, 0, 0, y + 5);
+        add('porta-alta', [224, 38, 32, 58], x, y, 96, 134, y + 5);
+        break;
+      case 'casa-pedra':
+        add('casa-pedra', [0, 0, 256, 224], x, y, 0, 0, y + 5);
+        add('porta-baixa', [224, 112, 32, 48], x, y, 64, 128, y + 5);
+        break;
+      case 'loja':
+        add('loja', [0, 0, 160, 160], x, y, 16, 0, y + 3);
+        add('porta-baixa', [224, 16, 32, 48], x, y, 128, 80, y + 3);
+        objects.push({
+          y: y + 3,
+          draw: (ctx) => drawShopBoard(ctx, x * TILE_WORLD + 18, y * TILE_WORLD + 11),
+        });
+        break;
+      case 'dojo':
+        add('casa-pedra', [0, 0, 256, 224], x, y, 0, 0, y + 5);
+        add('porta-baixa', [224, 112, 32, 48], x, y, 64, 128, y + 5);
+        objects.push({
+          y: y + 5,
+          draw: (ctx) => drawDojoBoard(ctx, x * TILE_WORLD + 29, y * TILE_WORLD + 44),
+        });
+        break;
+      case 'cachoeira':
+        // (x, y) é a beirada de cima; desce dois tiles e espirra no terceiro
+        // Água lisa por baixo da beirada, para a margem do rio não aparecer
+        for (const dx of [0, 1]) add('terreno', [WATER[0] * ART, WATER[1] * ART, ART, ART], x + dx, y, 0, 0, y - 0.6);
+        [0, 2, 3, 4].forEach((row, i) =>
+          objects.push({
+            y: y + i - 0.5,
+            draw: (ctx, time) =>
+              ctx.drawImage(
+                sheets.cachoeira, (Math.floor(time * 7) % 4) * 96, row * ART, 96, ART,
+                (x - 0.5) * TILE_WORLD, (y + i) * TILE_WORLD, 48, TILE_WORLD,
+              ),
+          }),
+        );
+        break;
+      case 'fogueira':
+        objects.push({
+          y,
+          draw: (ctx, time) =>
+            ctx.drawImage(
+              sheets.fogueira, (Math.floor(time * 8) % 4) * ART, ART, ART, ART,
+              x * TILE_WORLD, y * TILE_WORLD, TILE_WORLD, TILE_WORLD,
+            ),
+        });
+        break;
+      case 'toco':
+        add('arvores', [24, 434, 44, 36], x, y, -6, -4);
+        break;
+      case 'poste-treino':
+        add('arvores', [32, 490, 32, 68], x, y, 0, -38);
+        // Corda enrolada e marca de alvo
+        objects.push({
+          y,
+          draw: (ctx) => {
+            const [px, py] = [x * TILE_WORLD + 4, y * TILE_WORLD - 13];
+            [0, 1.5, 3, 9, 10.5].forEach((dy, i) => {
+              ctx.fillStyle = i % 2 ? '#c9a566' : '#e3c78c';
+              ctx.fillRect(px, py + dy, 8, 1.5);
+            });
+            ctx.fillStyle = '#b3323f';
+            ctx.fillRect(px + 2.5, py + 5.5, 3, 2);
+          },
+        });
+        break;
+      case 'ringue':
+        // Riscado de giz de 10 × 5 tiles, no chão
+        objects.push({
+          y: -1,
+          draw: (ctx) => {
+            const [px, py] = [x * TILE_WORLD + 8, y * TILE_WORLD + 8];
+            const [w, h] = [10 * TILE_WORLD - 16, 5 * TILE_WORLD - 16];
+            ctx.fillStyle = 'rgba(255, 246, 226, 0.5)';
+            ctx.fillRect(px, py, w, 1);
+            ctx.fillRect(px, py + h - 1, w, 1);
+            ctx.fillRect(px, py + 1, 1, h - 2);
+            ctx.fillRect(px + w - 1, py + 1, 1, h - 2);
+            // Meio-campo e o lugar de cada duelista
+            ctx.fillRect(px + 8, py + h / 2, w - 16, 1);
+            for (const dy of [10, h - 11]) ctx.fillRect(px + w / 2 - 12, py + dy, 24, 1);
+          },
+        });
+        break;
+      case 'lenha':
+        add('lenha', [hash(x, y, 6) < 0.5 ? 0 : 64, 64, 64, 32], x, y, 0, 0);
+        break;
+      case 'lobo':
+        add('lobo', [64, 0, 64, 64], x, y, 0, -32);
+        break;
+      case 'pedrao':
+        add('pedras', [128, 128, 64, 60], x, y, 0, -28);
+        break;
+      case 'bigorna':
+        add('bigorna', [32, 0, 32, 32], x, y, 0, 0);
+        break;
+      case 'rebolo':
+        add('rebolo', [0, 32, 32, 32], x, y, 0, 0);
+        break;
+      case 'bancada':
+        add('bancada', [64, 0, 64, 64], x, y, 0, -32);
+        break;
+      case 'poste':
+        add('poste', [0, 0, 32, 96], x, y, 0, -68);
+        break;
+      case 'barril':
+        add('barril', [0, 0, 32, 48], x, y, 0, -18);
+        break;
+      case 'caixote':
+        add('caixote', [0, 0, 32, 32], x, y, 0, -4);
+        break;
+    }
+  }
+  return objects;
+}
+
+export async function buildTownScene(town: TownMapDef): Promise<TownScene> {
+  const sheets = await loadSheets();
+  return {
+    ground: TIDE.map((_, frame) => buildGround(town, sheets, frame)),
+    objects: buildObjects(town, sheets),
+    drawChest: (ctx, x, y, opened) =>
+      ctx.drawImage(sheets.bau, 64, opened ? 64 : 0, 32, 32, x * TILE_WORLD, y * TILE_WORLD, TILE_WORLD, TILE_WORLD),
+  };
+}

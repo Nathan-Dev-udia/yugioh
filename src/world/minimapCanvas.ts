@@ -4,7 +4,7 @@
  */
 
 import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
-import { getTownMap, MAP_ROWS } from './townMaps.ts';
+import { getTownMap } from './townMaps.ts';
 import { getNodeById, WORLD_EDGES, WORLD_NODES } from './worldData.ts';
 
 export class MinimapCanvas {
@@ -94,7 +94,7 @@ export class MinimapCanvas {
         if (a && b) {
           const pa = this.mapCoord(a.x, a.z);
           const pb = this.mapCoord(b.x, b.z);
-          const t = Math.max(0, Math.min(1, 1 - playerTileY / (MAP_ROWS - 1)));
+          const t = Math.max(0, Math.min(1, 1 - playerTileY / (zone.grid.length - 1)));
           marker = {
             px: pa.px + (pb.px - pa.px) * t,
             py: pa.py + (pb.py - pa.py) * t,

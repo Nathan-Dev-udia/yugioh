@@ -15,6 +15,7 @@ export default defineConfig({
         duelo: 'duelo.html',
         deck: 'deck.html',
         mapa: 'mapa.html',
+        inicio: 'inicio.html',
       },
     },
   },

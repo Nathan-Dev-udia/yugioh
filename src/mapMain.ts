@@ -11,8 +11,12 @@ import {
   setCurrentNode,
   type SaveData,
 } from './game/progress.ts';
+import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
+import { MusicPlayer } from './game/music.ts';
+import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { OverworldEngine, type InteractionEvent } from './world/overworldEngine.ts';
+import { getKuribohSprite, type Facing } from './world/pixelSprites.ts';
 import { RegionMapCanvas } from './world/regionMapCanvas.ts';
 import {
   findPendingStoryEvent,
@@ -34,7 +38,7 @@ root.innerHTML = `
     <div class="town-banner" id="town-banner"></div>
     <div class="map-stats-bar" id="map-stats-bar"></div>
   </header>
-  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Clique: interagir • M: Mapa • J: Relíquias</div>
+  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Relíquias</div>
   <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
     <div class="minimap-head">
       <span id="minimap-label">Região</span>
@@ -49,6 +53,7 @@ root.innerHTML = `
 
 const canvas = root.querySelector<HTMLCanvasElement>('#map-canvas')!;
 const townBanner = root.querySelector<HTMLDivElement>('#town-banner')!;
+const hudTop = root.querySelector<HTMLElement>('.map-hud-top')!;
 const statsBar = root.querySelector<HTMLDivElement>('#map-stats-bar')!;
 const dialogLayer = root.querySelector<HTMLDivElement>('#dialog-layer')!;
 const modalLayer = root.querySelector<HTMLDivElement>('#modal-layer')!;
@@ -72,11 +77,45 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const ambient = new AmbientSound();
+const music = new MusicPlayer();
+document.addEventListener('visibilitychange', () => ambient.setHidden(document.hidden));
+
 const overworld = new OverworldEngine(canvas, save, {
   onInteract: (event) => handleInteraction(event),
-  onFrame: (zoneId, _px, py, timeSec) => {
+  onStep: (tile) => ambient.step(surfaceAt(tile, getTownMap(overworld.getActiveZoneId()).biome)),
+  onFrame: (zoneId, px, py, timeSec) => {
+    ambient.update(getTownMap(zoneId), px, py);
+    music.play(zoneTrack(zoneId));
     minimap.render(save, zoneId, py, timeSec);
+    // Perto da borda de cima, a barra não pode esconder o jogador
+    hudTop.classList.toggle('faded', overworld.getPlayerScreenY() < hudTop.offsetHeight + 60);
   },
+});
+
+// Voltar de um duelo ou da loja deixa o jogador onde estava (as rotas não ficam no save)
+const RETURN_KEY = 'yugi_mapa_posicao';
+try {
+  const back = JSON.parse(window.sessionStorage.getItem(RETURN_KEY) ?? 'null') as
+    | { zone: string; x: number; y: number; facing: Facing; save: string }
+    | null;
+  // Outro personagem ou jogo reiniciado começa do ponto normal
+  if (back && back.save === (save.player?.name ?? '') + save.currentNodeId) {
+    overworld.restorePosition(back.zone, back.x, back.y, back.facing);
+  }
+} catch {
+  // posição inválida: começa do ponto normal
+}
+window.addEventListener('pagehide', () => {
+  const pos = overworld.getPlayerPos();
+  const back = {
+    zone: overworld.getActiveZoneId(),
+    x: Math.round(pos.x),
+    y: Math.round(pos.y),
+    facing: overworld.getFacing(),
+    save: (save.player?.name ?? '') + save.currentNodeId,
+  };
+  window.sessionStorage.setItem(RETURN_KEY, JSON.stringify(back));
 });
 
 minimapCard.addEventListener('click', () => {
@@ -129,6 +168,42 @@ function renderHud(): void {
   });
 }
 
+/** Retrato de quem fala; quem ainda não tem arte aparece só pelo nome. */
+function portraitHtml(speaker: string): string {
+  if (speaker === 'Lina') return '<img class="ds-dialog-portrait" src="/assets/retratos/lina.png" alt="" />';
+  if (speaker === 'Kuriboh') return `<img class="ds-dialog-portrait kuriboh" src="${getKuribohSprite(0).toDataURL()}" alt="" />`;
+  return '';
+}
+
+/** Botão que segue a conversa: o último, seja "Próximo", "Fechar" ou "Desafiar". */
+function getDialogAction(): HTMLElement | undefined {
+  return [...dialogLayer.querySelectorAll<HTMLElement>('.ds-dialog-actions .btn')].pop();
+}
+
+function focusDialogAction(): void {
+  getDialogAction()?.focus({ preventScroll: true });
+}
+
+// "E" (e Enter, se o foco saiu do diálogo) segue a conversa. Na fase de captura e sem
+// propagar: senão o mesmo toque que fecha o diálogo falaria com o NPC de novo.
+window.addEventListener(
+  'keydown',
+  (e) => {
+    const isInteract = e.key.toLowerCase() === 'e' || (e.key === 'Enter' && !dialogLayer.contains(e.target as Node));
+    const action = getDialogAction();
+    if (!isInteract || !action || regionOpen || journalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) action.click();
+  },
+  true,
+);
+
+// Segurar Enter não pode atravessar o diálogo recém-aberto
+dialogLayer.addEventListener('keydown', (e) => {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+});
+
 function closeDialog(): void {
   dialogLayer.innerHTML = '';
   overworld.setPaused(regionOpen || journalOpen || storyPlaying);
@@ -145,6 +220,7 @@ function showDialog(opts: {
   overworld.setPaused(true);
   dialogLayer.innerHTML = `
     <div class="ds-dialog" role="dialog">
+      ${portraitHtml(opts.title)}
       <div class="ds-dialog-head">
         <span class="ds-dialog-name">${escapeHtml(opts.title)}</span>
         ${opts.tag ? `<span class="badge badge-warn">${escapeHtml(opts.tag)}</span>` : ''}
@@ -157,6 +233,7 @@ function showDialog(opts: {
     </div>
   `;
   dialogLayer.querySelector('#btn-dialog-close')?.addEventListener('click', closeDialog);
+  focusDialogAction();
 }
 
 function handleInteraction(event: InteractionEvent): void {
@@ -333,7 +410,7 @@ function openJournalModal(): void {
           <span class="badge badge-warn">Objetivo Atual</span>
           <div>
             <strong>${escapeHtml(obj.title)}</strong>
-            <div class="muted" style="font-size:0.78rem;">${escapeHtml(obj.detail)}</div>
+            <div class="muted">${escapeHtml(obj.detail)}</div>
           </div>
         </div>
         <div class="relic-grid">${fragsHtml}</div>
@@ -357,6 +434,7 @@ function playStoryEvent(event: StoryEventDef): void {
     const isLast = pageIdx >= event.pages.length - 1;
     dialogLayer.innerHTML = `
       <div class="ds-dialog ds-story-dialog" role="dialog">
+        ${portraitHtml(page.speaker)}
         <div class="ds-dialog-head">
           <span class="ds-dialog-name">${escapeHtml(page.speaker)}</span>
           <span class="badge badge-warn">${escapeHtml(event.chapterTitle)} (${pageIdx + 1}/${event.pages.length})</span>
@@ -387,6 +465,7 @@ function playStoryEvent(event: StoryEventDef): void {
       overworld.setPaused(regionOpen || journalOpen);
       renderHud();
     });
+    focusDialogAction();
   };
 
   renderPage();
@@ -417,7 +496,7 @@ function renderRegionModal(): void {
         <div class="region-footer">
           <div style="min-width:0; flex:1;">
             <strong style="color:#ffe08a;">${escapeHtml(selectedRegionNode.name)}</strong>
-            <div class="muted" style="font-size:0.78rem;">${escapeHtml(selectedRegionNode.subtitle)} • ${escapeHtml(selectedRegionNode.description)}</div>
+            <div class="muted">${escapeHtml(selectedRegionNode.subtitle)} • ${escapeHtml(selectedRegionNode.description)}</div>
           </div>
           <button
             type="button"

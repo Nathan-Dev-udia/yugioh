@@ -247,6 +247,12 @@ export type PromptContext =
       type: 'ATTACK_TARGET';
       attackerUid: string;
       attackerSlot: number;
+      /** true = replay: o campo do defensor mudou depois da declaração do ataque */
+      replay?: boolean;
+    }
+  | {
+      type: 'HAND_LIMIT_DISCARD';
+      count: number;
     }
   | {
       type: 'SUMMON_RESPONSE';
@@ -273,6 +279,7 @@ export type DuelAction =
   | { type: 'SPECIAL_SUMMON_HAND'; handUid: string; slotIndex?: number }
   | { type: 'ACTIVATE_SPELL_HAND'; handUid: string; slotIndex?: number }
   | { type: 'SET_SPELL_TRAP'; handUid: string; slotIndex?: number }
+  /** `slotIndex` -1 = Magia de Campo baixada */
   | { type: 'ACTIVATE_SET_ST'; slotIndex: number }
   | { type: 'ACTIVATE_MONSTER_EFFECT'; slotIndex: number }
   | { type: 'CHANGE_POSITION'; slotIndex: number }
@@ -297,6 +304,7 @@ export interface AvailableActions {
   canSpecialSummonHand: string[];
   canActivateSpellHand: string[];
   canSetSpellTrap: string[];
+  /** Índices das Zonas M/A; -1 representa a Magia de Campo baixada */
   canActivateSetST: number[];
   canActivateMonsterEffect: number[];
   canChangePosition: number[];

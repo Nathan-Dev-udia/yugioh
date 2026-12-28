@@ -19,7 +19,6 @@ import {
   playSummon,
   playToGraveyard,
   playTrap,
-  playVictory,
 } from './sound.ts';
 import type { DuelState, Phase, PlayerId } from './types.ts';
 
@@ -1173,8 +1172,8 @@ export function playTransitionFx(
 
   // Disparo sonoro consolidado (sem empilhar ruído excessivo)
   if (nextState.winner && !prev.winner) {
-    if (nextState.winner === 'player') playVictory();
-    else playDefeat();
+    // Na vitória quem toca é a música (ver duelMain)
+    if (nextState.winner !== 'player') playDefeat();
     return { showcaseMs, activatedCardId };
   }
   if (playedDamage) playDamage();

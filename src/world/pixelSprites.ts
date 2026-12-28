@@ -201,32 +201,58 @@ export function getNpcSprite(id: string, facing: Facing = 'down'): HTMLCanvasEle
 
 const KURIBOH_CACHE: HTMLCanvasElement[] = [];
 
+/** Kuriboh em 32×32, na mesma densidade de pixels dos personagens LPC. */
 export function getKuribohSprite(frame: 0 | 1): HTMLCanvasElement {
   if (KURIBOH_CACHE[frame]) return KURIBOH_CACHE[frame];
-  const [c, ctx] = makeSpriteCanvas(16, 16);
-  const bob = frame === 0 ? 0 : -1;
+  const [c, ctx] = makeSpriteCanvas(32, 32);
+  const top = frame === 0 ? 0 : -1;
+  const fur = ['#4a2a18', '#6e4222', '#8f5b34', '#b27a48', '#d09a62'];
 
-  // Sombra
-  px(ctx, 4, 14, 8, 2, 'rgba(15, 25, 35, 0.3)');
-  // Corpo peludo fofo marrom
-  px(ctx, 4, 4 + bob, 8, 9, OUTLINE);
-  px(ctx, 3, 6 + bob, 10, 6, OUTLINE);
-  px(ctx, 5, 5 + bob, 6, 7, '#8f5b34');
-  px(ctx, 4, 6 + bob, 8, 5, '#8f5b34');
-  px(ctx, 5, 5 + bob, 4, 3, '#b87a4b');
-  // Orelhas/pelinhos no topo
-  px(ctx, 4, 3 + bob, 2, 2, '#6e4222');
-  px(ctx, 10, 3 + bob, 2, 2, '#6e4222');
-  // Olhos amarelos grandões
-  px(ctx, 5, 7 + bob, 2, 2, '#ffe052');
-  px(ctx, 9, 7 + bob, 2, 2, '#ffe052');
-  px(ctx, 6, 8 + bob, 1, 1, OUTLINE);
-  px(ctx, 9, 8 + bob, 1, 1, OUTLINE);
-  // Pezinhos e bracinhos
-  px(ctx, 2, 9 + bob, 2, 2, '#6e4222');
-  px(ctx, 12, 9 + bob, 2, 2, '#6e4222');
-  px(ctx, 5, 12 + bob, 2, 2, '#5c3418');
-  px(ctx, 9, 12 + bob, 2, 2, '#5c3418');
+  px(ctx, 8, 28, 16, 2, 'rgba(15, 25, 35, 0.3)');
+  px(ctx, 6, 29, 20, 1, 'rgba(15, 25, 35, 0.3)');
+
+  // Pés
+  for (const x of [8, 18]) {
+    px(ctx, x, 25, 6, 4, OUTLINE);
+    px(ctx, x + 1, 25, 4, 3, '#7f9a3f');
+    px(ctx, x + 1, 27, 1, 1, '#f3ecd2');
+    px(ctx, x + 4, 27, 1, 1, '#f3ecd2');
+  }
+
+  // Pelo: círculo de borda espetada, com luz vindo de cima à esquerda
+  const inside = (x: number, y: number): boolean => {
+    const dx = x - 15.5;
+    const dy = y - 15.5;
+    const spikes = Math.abs(((Math.atan2(dy, dx) / Math.PI) * 9 + 18) % 1 - 0.5) * 4;
+    return Math.hypot(dx, dy) < 10 + spikes;
+  };
+  for (let y = 2; y < 30; y++) {
+    for (let x = 2; x < 30; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      const tuft = ((x * 7 + y * 13 + x * y) % 5) / 9 - 0.2;
+      const light = 0.5 - ((x - 15.5) * 0.35 + (y - 15.5) * 0.65) / 13 + tuft;
+      px(ctx, x, y + top, 1, 1, edge ? OUTLINE : fur[Math.max(0, Math.min(4, Math.floor(light * 5)))]);
+    }
+  }
+
+  // Olhos grandes
+  for (const [x, inner] of [[8, 3], [18, 1]] as const) {
+    px(ctx, x, 12 + top, 6, 7, OUTLINE);
+    px(ctx, x + 1, 11 + top, 4, 9, OUTLINE);
+    px(ctx, x + 1, 12 + top, 4, 7, '#f7f3d8');
+    px(ctx, x + inner - 1, 14 + top, 3, 4, '#7b4fb5');
+    px(ctx, x + inner, 15 + top, 1, 3, OUTLINE);
+    px(ctx, x + inner - 1, 14 + top, 1, 1, '#ffffff');
+  }
+
+  // Mãozinhas
+  for (const x of [2, 25]) {
+    px(ctx, x, 18 - top, 5, 5, OUTLINE);
+    px(ctx, x + 1, 19 - top, 3, 3, '#7f9a3f');
+    px(ctx, x + 1, 21 - top, 1, 1, '#f3ecd2');
+    px(ctx, x + 3, 21 - top, 1, 1, '#f3ecd2');
+  }
 
   KURIBOH_CACHE[frame] = c;
   return c;

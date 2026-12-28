@@ -1,5 +1,5 @@
 /**
- * Mapas em tiles (22x15) das 10 cidades e 9 rotas intermediárias de
+ * Mapas em tiles das 10 cidades e 9 rotas intermediárias de
  * "A Liga dos Duelos e as Relíquias Perdidas", estilo Pokémon HeartGold/SoulSilver.
  *
  * Legenda:
@@ -9,13 +9,15 @@
  *   'H' telh. casa  'h' par. casa     'd' porta casa
  *   'P' telh. loja  'p' par. loja     'b' porta loja
  *   'G' telh. arena 'g' par. arena    'D' porta arena
+ * Só em mapas com `scene` (cenário LPC, desenhado por `townScene.ts`):
+ *   'a' areia       'B' píer no mar   'k' píer na areia
+ *   'Y' pinheiro    't' mata fechada  'r' arbusto       'R' roseira
+ *   Nesses mapas, '#' é um barranco com a face virada para baixo (2 linhas ou mais)
+ *   e '=' é a escada que o atravessa.
  */
 
 import type { BiomeId } from './pixelTiles.ts';
 import type { Facing } from './pixelSprites.ts';
-
-export const MAP_COLS = 22;
-export const MAP_ROWS = 15;
 
 export interface MapNpcSpawn {
   id: string;
@@ -63,12 +65,47 @@ export interface MapChest {
   label: string;
 }
 
+/** Tiles que cada objeto ocupa na largura; 0 = não bloqueia (as casas já bloqueiam pela grade). */
+export const PROP_WIDTH = {
+  'casa-tijolo': 0,
+  'casa-pedra': 0,
+  loja: 0,
+  dojo: 0,
+  cachoeira: 0,
+  ringue: 0,
+  poste: 1,
+  barril: 1,
+  caixote: 1,
+  fogueira: 1,
+  toco: 1,
+  'poste-treino': 1,
+  bigorna: 1,
+  rebolo: 1,
+  bancada: 2,
+  lenha: 2,
+  lobo: 2,
+  pedrao: 2,
+} as const;
+
+/** Objetos do cenário LPC. Nas casas, (x, y) é o tile do canto superior esquerdo do desenho. */
+export interface SceneProp {
+  kind: keyof typeof PROP_WIDTH;
+  x: number;
+  y: number;
+}
+
 export interface TownMapDef {
   nodeId: string;
   biome: BiomeId;
   displayName?: string;
   displaySubtitle?: string;
   routeBetween?: [string, string];
+  /** Presente nas cidades já refeitas com cenário LPC */
+  scene?: {
+    props: SceneProp[];
+    /** Água doce, com margem de grama; sem isso a água é mar, com praia */
+    rio?: boolean;
+  };
   grid: string[];
   spawn: { x: number; y: number };
   npcs: MapNpcSpawn[];
@@ -83,30 +120,55 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
   'porto-inicial': {
     nodeId: 'porto-inicial',
     biome: 'grass',
+    scene: {
+      props: [
+        { kind: 'casa-tijolo', x: 4, y: 1 },
+        { kind: 'loja', x: 21, y: 3 },
+        { kind: 'casa-pedra', x: 2, y: 9 },
+        { kind: 'poste', x: 11, y: 7 },
+        { kind: 'poste', x: 20, y: 7 },
+        { kind: 'poste', x: 14, y: 16 },
+        { kind: 'poste', x: 17, y: 16 },
+        { kind: 'barril', x: 22, y: 7 },
+        { kind: 'barril', x: 11, y: 18 },
+        { kind: 'caixote', x: 12, y: 18 },
+        { kind: 'caixote', x: 18, y: 18 },
+      ],
+    },
     grid: [
-      'TTTTTTTTT:EE:TTTTTTTTT',
-      'T..,.....::::.....,..T',
-      'T.HHH..,.::::.,.PPPP.T',
-      'T.hdh....,::,...pbpp.T',
-      'T..:..s..::::....::..T',
-      'T..:::::::..:::::::..T',
-      'T..,....::::::...,...T',
-      'T.FFFFFF.::::.FFFFFF.T',
-      'T.FffffF.::::.FffffF.T',
-      'T.FFFFFF.::::.FFFFFF.T',
-      'T...o....::::....o...T',
-      'T..,.~~~~::::~~~~.,..T',
-      '~~~~~~~~~~~~~~~~~~~~~~',
-      '~~~~~~~~~~~~~~~~~~~~~~',
-      '~~~~~~~~~~~~~~~~~~~~~~',
+      'tTtTtTtTtTtTtTtEEtTtTtTtTtTtTtTt',
+      'TtTtTtTtTtTtTtt::ttTtTtTtTtTtTtT',
+      'Tt.............::.............tT',
+      'tT...HHHH......::....PPPPPP...Tt',
+      'Tt...HHHH......::..T.PPPPPP...tT',
+      'tT...HHHHf.T...::....PPPPPP.Y.Tt',
+      'Tt...hhdhff..s.::...fppppbp...tT',
+      'tTY.r..:.....::::::..r...:.r..Tt',
+      'Tt.....:::::::::::::::::::..T.tT',
+      'tT..........::::::::..........Tt',
+      'Tt.HHHHHH...::::::::FFFFFFFFo.tT',
+      'tT.HHHHHH...::::::::FRf..fRF..Tt',
+      'Tt.HHHHHH....::::::.Fff..ffF..tT',
+      'tT.HHHHHHf.....::...FRf..fRF..Tt',
+      'Tt.hdhh...r.T..::...FFF..FFF..tT',
+      'tT.r:::::::::::::.T...........Tt',
+      'Ttf............::..........ff.tT',
+      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaa',
+      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaa',
+      '~~~~~~aaaaaaaaakkaaaaaaaaaaaaaaa',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~aaaaaa',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     ],
-    spawn: { x: 10, y: 6 },
-    npcs: [{ id: 'novato-leo', x: 7, y: 6, facing: 'right' }],
+    spawn: { x: 15, y: 10 },
+    npcs: [{ id: 'novato-leo', x: 12, y: 9, facing: 'right' }],
     townsfolk: [
       {
         id: 'folk-porto-1',
-        x: 15,
-        y: 6,
+        x: 18,
+        y: 11,
         facing: 'left',
         name: 'Guia Bia',
         role: 'Moradora',
@@ -115,20 +177,20 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       },
     ],
     shopKeeper: {
-      x: 17,
-      y: 4,
-      name: 'Vendedora Clara',
+      x: 24,
+      y: 7,
+      name: 'Lina',
       quote: 'Bem-vindo à Loja de Cartas! Quer montar seu deck ou abrir pacotes de reforço?',
     },
     signs: [
-      { x: 6, y: 4, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
+      { x: 13, y: 6, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
     ],
     chests: [
-      { id: 'chest-porto-1', x: 18, y: 10, rewardDp: 100, label: 'Baú da Praia' },
+      { id: 'chest-porto-1', x: 28, y: 18, rewardDp: 100, label: 'Baú da Praia' },
     ],
     exits: [
-      { x: 10, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
-      { x: 11, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 15, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 16, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
     ],
   },
 
@@ -138,84 +200,182 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     displayName: 'Rota 1 — Trilha da Brisa',
     displaySubtitle: 'Ligação • Vila Porto ↔ Bosque da Lâmina',
     routeBetween: ['porto-inicial', 'floresta-lamina'],
+    scene: {
+      rio: true,
+      props: [
+        { kind: 'cachoeira', x: 5, y: 9 },
+        { kind: 'pedrao', x: 9, y: 12 },
+        { kind: 'fogueira', x: 8, y: 22 },
+        { kind: 'toco', x: 5, y: 22 },
+        { kind: 'toco', x: 11, y: 23 },
+        { kind: 'lenha', x: 5, y: 20 },
+        { kind: 'barril', x: 14, y: 22 },
+        { kind: 'caixote', x: 14, y: 23 },
+        { kind: 'poste', x: 15, y: 19 },
+        { kind: 'poste', x: 16, y: 12 },
+      ],
+    },
     grid: [
-      'TTTTTTTTT:EE:TTTTTTTTT',
-      'TT..,.f..::::..f.,..TT',
-      'T..o.....::::..~~~...T',
-      'T..f..FF.::::.~~~~~..T',
-      'T.....s..::::..~~~...T',
-      'T..,.:::::::.........T',
-      'T.TT.::..::::..FF.o..T',
-      'T..f.::..::::..f.....T',
-      'T....::::::::..,.TT..T',
-      'T..o.....::::....f...T',
-      'T..FF.,..::::..FF....T',
-      'T..f.....::::...,..o.T',
-      'TT...,...::::...f...TT',
-      'TTTTTTTTT::::TTTTTTTTT',
-      'TTTTTTTTT:EE:TTTTTTTTT',
+      'TtTtTtTtTtTtTEETtTtTtTtTtTtT',
+      'tTTtTtTtTtTt.::.TtTtTtTtTtTt',
+      'TttTtT......::.....fftTtTttT',
+      'tT......R...::....,....T..Tt',
+      'Tt..~~~~....::..s...f.....tT',
+      'tT.~~~~~~...::.......o...YTt',
+      'Tt.~~~~~....:::::....ff...tT',
+      'tT..~~~..f.....:::::.fRf..Tt',
+      'Tt...~~...........::......tT',
+      '#####~~###########==########',
+      '##################==########',
+      '##################==########',
+      'Tt..~~~~~~........::......tT',
+      'tT.~~~~~~~~.......::..o...Tt',
+      'Tt.~~~~~~~~..f..:::::..ff.tT',
+      'tT..~~~~~~~.....:::::.ff..Tt',
+      'Tt...~~~~~~~....::........tT',
+      'tT....~~~~~~~~~~BB~~~~~~~~~~',
+      'Tt.....~~~~~~~~~BB~~~~~~~~~~',
+      'tT......f.......::........Tt',
+      'Tt..T....:::::::::..f.....tT',
+      'tT.....:::::::::::...TtT..Tt',
+      'Tt....::::::....::..Tt....tT',
+      'tT....:::::.....::..Trrr..Tt',
+      'Tt..f..:::......::........tT',
+      'tT.............:::........Tt',
+      'Tt.f..........:::..ff.ff..tT',
+      'tT..TT.......:::....fff.f.Tt',
+      'Tt..TtT..s...::......f....tT',
+      'tT...T.......::......fRf..Tt',
+      'Tt....,......::....ff.....tT',
+      'tTTtTtTt.....::......TtTtTTt',
+      'TttTtTtTtTt..::..tTtTtTtTttT',
+      'TtTtTtTtTtTtTEETtTtTtTtTtTtT',
     ],
-    spawn: { x: 10, y: 12 },
-    npcs: [],
+    spawn: { x: 13, y: 31 },
+    npcs: [
+      { id: 'pescador-tito', x: 12, y: 16, facing: 'left' },
+      { id: 'aprendiz-nara', x: 19, y: 13, facing: 'down' },
+    ],
+    townsfolk: [
+      {
+        id: 'folk-rota-1',
+        x: 9,
+        y: 21,
+        facing: 'down',
+        name: 'Campista Davi',
+        role: 'Viajante',
+        quote: 'Parei para descansar antes do Bosque. Se um duelo ficar difícil, volte à Loja da Lina e reforce o deck com os DP que ganhou!',
+      },
+    ],
     signs: [
-      { x: 6, y: 4, text: 'Rota 1 — Norte: Bosque da Lâmina (Arena #1) • Sul: Vila Porto das Cartas.' },
+      { x: 9, y: 28, text: 'Rota 1 — Trilha da Brisa. Norte: Bosque da Lâmina (Arena #1) • Sul: Vila Porto das Cartas.' },
+      { x: 16, y: 4, text: 'Adiante: Bosque da Lâmina. O Mestre Renan só respeita quem ataca na hora certa!' },
     ],
     chests: [
-      { id: 'chest-rota-1', x: 16, y: 7, rewardDp: 150, label: 'Baú da Trilha' },
+      { id: 'chest-rota-1', x: 22, y: 22, rewardDp: 150, label: 'Baú da Trilha' },
     ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
-      { x: 11, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
-      { x: 10, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
-      { x: 11, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
+      { x: 13, y: 33, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
+      { x: 14, y: 33, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
+      { x: 13, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
+      { x: 14, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
     ],
   },
 
   'floresta-lamina': {
     nodeId: 'floresta-lamina',
     biome: 'forest',
+    scene: {
+      props: [
+        { kind: 'dojo', x: 4, y: 2 },
+        { kind: 'casa-tijolo', x: 3, y: 21 },
+        { kind: 'bancada', x: 18, y: 8 },
+        { kind: 'bigorna', x: 21, y: 8 },
+        { kind: 'rebolo', x: 23, y: 8 },
+        { kind: 'barril', x: 25, y: 9 },
+        { kind: 'lobo', x: 10, y: 11 },
+        { kind: 'lobo', x: 18, y: 11 },
+        { kind: 'ringue', x: 10, y: 13 },
+        { kind: 'poste-treino', x: 5, y: 15 },
+        { kind: 'poste-treino', x: 7, y: 16 },
+        { kind: 'poste-treino', x: 5, y: 17 },
+        { kind: 'poste-treino', x: 24, y: 15 },
+        { kind: 'poste-treino', x: 26, y: 17 },
+        { kind: 'lenha', x: 24, y: 25 },
+        { kind: 'lenha', x: 23, y: 23 },
+        { kind: 'toco', x: 19, y: 25 },
+        { kind: 'toco', x: 24, y: 22 },
+        { kind: 'poste', x: 12, y: 20 },
+        { kind: 'poste', x: 17, y: 20 },
+        { kind: 'poste', x: 9, y: 8 },
+      ],
+    },
     grid: [
-      'TTTTTTTTT:EE:TTTTTTTTT',
-      'TT...,.TT::::TT.,...TT',
-      'T..###..GGGGGG..###..T',
-      'T..#o#..ggDDgg..#o#..T',
-      'T...,.s...==...,.....T',
-      'T.TT..:::::::::..TT..T',
-      'T..f..:::::::::..f...T',
-      'T.FF..::.,..,::..FF..T',
-      'T.f...::.f..f::...f..T',
-      'T..o..:::::::::..o...T',
-      'T..,...T.::::.T..,...T',
-      'TT..FF...::::...FF..TT',
-      'TTTTTT...::::...TTTTTT',
-      'TTTTTTTTT::::TTTTTTTTT',
-      'TTTTTTTTT:EE:TTTTTTTTT',
+      'TtTtTtTtTtTtYtEEtYtYtTtYtTtTtT',
+      'tTYtYtYtYtTtT.::.YtYtYtYtTtYYt',
+      'YttTtYtTtY....::....YtYtTtYttY',
+      'tYtY.HHHHHH...::..f.r..YtTtYTt',
+      'TtT..HHHHHH...::......YtTtTttY',
+      'tTY..HHHHHH...::........YtTtYt',
+      'Ttt..HHHHHH...::.........tTttT',
+      'tYT..hDhh.....::..........TtYt',
+      'Ttt...:..f....::...........YtY',
+      'tTT...::::::::::::::::....tTYt',
+      'Ytt...........::..........TttT',
+      'tT...T........::......r...Y.Tt',
+      'Yt.r.....FFFF.::.FFFF....r..tY',
+      'tY..Y....F::::::::::F....Y..Tt',
+      'Tt.......F::::::::::F.......tY',
+      'tY.......F::::::::::F.......Tt',
+      'Yt.......F::::::::::F.......tY',
+      'tY.f.....F::::::::::F.....f.Tt',
+      'Tt.......FFFF.::.FFFF.......tT',
+      'tT...........::::...........Tt',
+      'Yt..T..::::::::::::::::..T..tT',
+      'tT.....:......::......:.....Tt',
+      'Tt.....:...T..::......:..oo.tY',
+      'tT..HHHH:.....::......:.....Tt',
+      'Tt..HHHH:.....::....T.:...f.tY',
+      'tT..HHHH:.....::......:.....Tt',
+      'Tt..hhdh:..R..::s...::::....tT',
+      'tYT...:::.....::...........TYt',
+      'TttY..........::.........YtYtY',
+      'tYTtTtTtTtTtY.::.YtYtTtTtTtTTt',
+      'YtTtTtYtYtYtTtEEtYtYtYtYtYtTtT',
     ],
-    spawn: { x: 10, y: 12 },
-    npcs: [{ id: 'mestre-renan', x: 10, y: 5, facing: 'down' }],
+    spawn: { x: 14, y: 23 },
+    npcs: [{ id: 'mestre-renan', x: 14, y: 14, facing: 'down' }],
     townsfolk: [
       {
         id: 'folk-floresta-1',
-        x: 4,
-        y: 6,
+        x: 12,
+        y: 22,
         facing: 'right',
         name: 'Escoteiro Caio',
         role: 'Treinador',
         quote: 'Monstros Nível 5 ou 6 exigem 1 tributo! Use cartas como Fissura para abrir caminho antes de atacar.',
-        spriteId: 'novato-leo',
+      },
+      {
+        id: 'folk-floresta-2',
+        x: 22,
+        y: 9,
+        facing: 'down',
+        name: 'Ferreira Iara',
+        role: 'Ferreira',
+        quote: 'O deck do Renan é quase todo de Guerreiros. Guarde uma armadilha para quando a Força de Ataque dos Goblins vier com 2300 de ATK!',
       },
     ],
     signs: [
-      { x: 6, y: 4, text: 'Bosque da Lâmina — Arena #1 (Guerreiros). Mestre Renan aguarda!' },
+      { x: 16, y: 26, text: 'Bosque da Lâmina — Arena #1 (Guerreiros). O Mestre Renan aguarda no ringue!' },
     ],
     chests: [
-      { id: 'chest-floresta-1', x: 19, y: 8, rewardDp: 150, label: 'Baú do Bosque' },
+      { id: 'chest-floresta-1', x: 26, y: 23, rewardDp: 150, label: 'Baú do Bosque' },
     ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
-      { x: 11, y: 14, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
-      { x: 10, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
-      { x: 11, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+      { x: 14, y: 30, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 15, y: 30, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 14, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+      { x: 15, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
     ],
   },
 
@@ -263,7 +423,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     biome: 'mystic',
     grid: [
       '#########:EE:#########',
-      '#..,..o..::::..o..,..#',
+      '#..,.....::::.....,..#',
       '#.TT...GGGGGGGG...TT.#',
       '#.f....gggDDggg....f.#',
       '#...,..s..==..,...o..#',
@@ -353,7 +513,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     biome: 'snow',
     grid: [
       '#########:EE:#########',
-      '##..o..TT::::TT..o..##',
+      '##..o....::::....o..##',
       '#...~..GGGGGGGG..~...#',
       '#..~~~.gggDDggg.~~~..#',
       '#...,..s..==..,...o..#',
@@ -533,7 +693,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     biome: 'coast',
     grid: [
       '~~~~~~~~~:EE:~~~~~~~~~',
-      '~~..o..FF::::FF..o..~~',
+      '~~..o....::::....o..~~',
       '~..TT..GGGGGGGG..TT..~',
       '~..f...gggDDggg...f..~',
       '~..,...s..==..,...o..~',
@@ -797,7 +957,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     biome: 'shadow',
     grid: [
       '#########:EE:#########',
-      '#..TT.o..::::..o.TT..#',
+      '#..TT....::::....TT..#',
       '#.###..GGGGGGGG..###.#',
       '#..o...gggDDggg...o..#',
       '#...,..s..==...,..o..#',
@@ -942,8 +1102,25 @@ export function isSolidTile(ch: string): boolean {
     ch === 'b' ||
     ch === 'G' ||
     ch === 'g' ||
-    ch === 'D'
+    ch === 'D' ||
+    ch === 'Y' ||
+    ch === 't' ||
+    ch === 'r' ||
+    ch === 'R'
   );
+}
+
+export function isPropAt(town: TownMapDef, x: number, y: number): boolean {
+  return !!town.scene?.props.some(
+    (p) => p.y === y && x >= p.x && x < p.x + PROP_WIDTH[p.kind],
+  );
+}
+
+export function isWalkable(town: TownMapDef, x: number, y: number): boolean {
+  const ch = town.grid[y]?.[x];
+  if (ch === undefined || isSolidTile(ch) || isPropAt(town, x, y)) return false;
+  const occupied = [...town.npcs, ...(town.townsfolk ?? []), ...(town.chests ?? []), ...(town.shopKeeper ? [town.shopKeeper] : [])];
+  return !occupied.some((o) => o.x === x && o.y === y);
 }
 
 export function getTownMap(nodeId: string): TownMapDef {
@@ -958,17 +1135,19 @@ export function getDirectionalSpawn(
   if (!target) return null;
   const match = target.exits.find((ex) => ex.targetNodeId === fromZoneId);
   if (!match) return null;
+  const lastRow = target.grid.length - 1;
+  const lastCol = target.grid[0].length - 1;
   if (match.y === 0) {
     return { x: match.x, y: 1, facing: 'down' };
   }
-  if (match.y === MAP_ROWS - 1) {
-    return { x: match.x, y: MAP_ROWS - 2, facing: 'up' };
+  if (match.y === lastRow) {
+    return { x: match.x, y: lastRow - 1, facing: 'up' };
   }
   if (match.x === 0) {
     return { x: 1, y: match.y, facing: 'right' };
   }
-  if (match.x === MAP_COLS - 1) {
-    return { x: MAP_COLS - 2, y: match.y, facing: 'left' };
+  if (match.x === lastCol) {
+    return { x: lastCol - 1, y: match.y, facing: 'left' };
   }
   return { x: match.x, y: match.y, facing: 'down' };
 }

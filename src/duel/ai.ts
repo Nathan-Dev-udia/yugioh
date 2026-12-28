@@ -160,6 +160,7 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
       return { type: 'PROMPT_SUBMIT', optionIds: [sorted[0].id] };
     }
 
+    case 'HAND_LIMIT_DISCARD':
     case 'GRACEFUL_DISCARD': {
       const sorted = chooseDiscardOrder(engine, prompt.options);
       return {
@@ -373,6 +374,9 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
 
     // 2. Armadilhas livres vantajosas já baixadas
     for (const idx of avail.canActivateSetST) {
+      if (idx === -1) {
+        return { type: 'ACTIVATE_SET_ST', slotIndex: -1 };
+      }
       const st = ps.spellsTraps[idx]!;
       const def = engine.getCard(st.card.cardId);
       if (def.effectId === 'draw_cards') {

@@ -7,13 +7,17 @@
  */
 
 import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
+import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
+import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
+import { NPC_APPEARANCES } from './npcAppearances.ts';
 import { getKuribohSprite, getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
 import {
   getTownMap,
+  isPropAt,
   isSolidTile,
-  MAP_COLS,
-  MAP_ROWS,
+  isWalkable,
+  TOWN_MAPS,
   type MapChest,
   type MapNpcSpawn,
   type MapShopKeeper,
@@ -21,6 +25,7 @@ import {
   type MapTownsfolk,
   type TownMapDef,
 } from './townMaps.ts';
+import { buildTownScene, type TownScene } from './townScene.ts';
 import { getNodeById } from './worldData.ts';
 
 export type InteractionEvent =
@@ -35,6 +40,8 @@ export type InteractionEvent =
 
 export interface OverworldCallbacks {
   onInteract(event: InteractionEvent): void;
+  /** Início de um passo, com a letra do tile de destino */
+  onStep?(tile: string): void;
   onFrame?(zoneId: string, px: number, py: number, timeSec: number): void;
 }
 
@@ -68,6 +75,8 @@ export class OverworldEngine {
   private readonly callbacks: OverworldCallbacks;
   private save: SaveData;
   private town: TownMapDef;
+  /** Cenário LPC da cidade atual; `null` usa os tiles procedurais */
+  private scene: TownScene | null = null;
 
   // Posição em tiles
   private px = 10;
@@ -79,6 +88,10 @@ export class OverworldEngine {
   private moveProgress = 1;
   private facing: Facing = 'down';
   private walkStep: 0 | 1 | 2 = 0;
+  /** Folhas LPC já montadas; até carregarem, o mapa usa os sprites procedurais */
+  private readonly sheets = new Map<string, HTMLCanvasElement>();
+  /** Tempo parado: evita um quadro de "parado" entre dois passos seguidos */
+  private idleTime = 1;
   private walkToggle = false;
 
   // Parceiro Kuriboh (segue 1 tile atrás)
@@ -109,11 +122,100 @@ export class OverworldEngine {
     this.callbacks = callbacks;
     this.town = getTownMap(save.currentNodeId);
     this.placeAtSpawn(this.town.spawn.x, this.town.spawn.y);
+    this.loadScene();
+
+    this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE);
+    for (const [id, look] of Object.entries(NPC_APPEARANCES)) this.loadSheet(id, look);
 
     this.resize();
     this.bindEvents();
     this.lastTime = performance.now();
     this.rafId = window.requestAnimationFrame(this.loop);
+  }
+
+  private get cols(): number {
+    return this.town.grid[0].length;
+  }
+
+  private get rows(): number {
+    return this.town.grid.length;
+  }
+
+  private loadScene(): void {
+    this.scene = null;
+    const town = this.town;
+    if (!town.scene) return;
+    buildTownScene(town)
+      .then((scene) => {
+        if (this.town === town) this.scene = scene;
+      })
+      .catch((err: unknown) => console.warn(err));
+  }
+
+  /** Encaixa na grade de pixels da tela, para o movimento não tremer nem borrar. */
+  private snap(value: number): number {
+    return Math.round(value * this.scale) / this.scale;
+  }
+
+  private loadSheet(id: string, appearance: Appearance): void {
+    composeSheet(appearance)
+      .then((sheet) => this.sheets.set(id, sheet))
+      .catch((err: unknown) => console.warn(err));
+  }
+
+  /** Desenha um personagem com os pés na base do tile. */
+  private drawCharacter(id: string, facing: Facing, tileX: number, tileY: number, walkFrame: number | null): void {
+    const ctx = this.ctx;
+    const x = this.snap(tileX * TILE_SIZE);
+    const y = this.snap(tileY * TILE_SIZE);
+    const sheet = this.sheets.get(id);
+    if (!sheet) {
+      ctx.drawImage(id === 'player' ? getPlayerSprite(facing, this.walkStep) : getNpcSprite(id, facing), x, y - 4);
+      return;
+    }
+    ctx.fillStyle = 'rgba(15, 25, 35, 0.28)';
+    ctx.fillRect(x + 3, y + 13, 10, 2);
+    ctx.fillRect(x + 4, y + 12, 8, 4);
+    drawFrame(ctx, sheet, facing, walkFrame, x - 8, y - 17, 32);
+  }
+
+  /** Balão sobre a cabeça, no mesmo tamanho de pixel dos personagens (meia unidade). */
+  private drawBalloon(tileX: number, tileY: number, kind: 'conversa' | 'desafio'): void {
+    const ctx = this.ctx;
+    const x = tileX * TILE_SIZE + 2;
+    const y = tileY * TILE_SIZE - 27 + (Math.sin(this.elapsed * 4) > 0 ? 0.5 : 0);
+    const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + dx / 2, y + dy / 2, w / 2, h / 2);
+    };
+    const [paper, ink] = kind === 'desafio' ? ['#ffd166', '#9a3150'] : ['#fff6e2', '#2b2440'];
+    rect(1, 0, 22, 18, '#2b2440');
+    rect(0, 1, 24, 16, '#2b2440');
+    rect(9, 18, 6, 2, '#2b2440');
+    rect(11, 20, 2, 2, '#2b2440');
+    rect(2, 2, 20, 14, paper);
+    rect(11, 16, 2, 3, paper);
+    if (kind === 'desafio') {
+      rect(10, 4, 4, 6, ink);
+      rect(10, 12, 4, 3, ink);
+    } else {
+      for (const dx of [5, 10, 15]) rect(dx, 8, 3, 3, ink);
+    }
+  }
+
+  /** Folhas caindo devagar por cima de tudo; a posição sai do tempo, sem guardar estado. */
+  private drawFallingLeaves(): void {
+    const ctx = this.ctx;
+    const [w, h] = [this.viewW / this.scale + 20, this.viewH / this.scale + 20];
+    const wrap = (v: number, max: number): number => ((v % max) + max) % max;
+    for (let i = 0; i < 16; i++) {
+      const t = this.elapsed * (0.8 + (i % 5) * 0.12) + i * 37;
+      const x = this.camX - 10 + wrap(i * 71 - this.camX + t * 5 + Math.sin(t * 1.3) * 9, w);
+      const y = this.camY - 10 + wrap(i * 53 - this.camY + t * 11, h);
+      const flat = Math.sin(t * 2.6) > 0;
+      ctx.fillStyle = ['#8fbf4a', '#d9a441', '#5f9a3c'][i % 3];
+      ctx.fillRect(this.snap(x), this.snap(y), flat ? 2 : 1, flat ? 1 : 2);
+    }
   }
 
   public destroy(): void {
@@ -137,11 +239,29 @@ export class OverworldEngine {
     return { x: this.px, y: this.py };
   }
 
+  public getFacing(): Facing {
+    return this.facing;
+  }
+
+  /** Volta a um ponto salvo; recusa se ele não existe mais ou está ocupado. */
+  public restorePosition(nodeId: string, x: number, y: number, facing: Facing): void {
+    const town = TOWN_MAPS[nodeId];
+    if (!town || !isWalkable(town, x, y) || town.exits.some((ex) => ex.x === x && ex.y === y)) return;
+    this.loadTown(nodeId, { x, y, facing });
+  }
+
+  /** Altura do jogador na tela, em pixels */
+  public getPlayerScreenY(): number {
+    return (this.py * TILE_SIZE - this.camY) * this.scale;
+  }
+
   public loadTown(nodeId: string, spawnOverride?: { x: number; y: number; facing?: Facing }): void {
     this.town = getTownMap(nodeId);
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
     this.facing = spawnOverride?.facing ?? 'down';
+    this.loadScene();
+    this.resize();
   }
 
   private placeAtSpawn(x: number, y: number): void {
@@ -149,7 +269,7 @@ export class OverworldEngine {
     this.py = this.startY = this.targetY = y;
     this.moveProgress = 1;
     // Posiciona Kuriboh logo abaixo ou acima se for sólido
-    const kyTry = y + 1 < MAP_ROWS && !this.isBlocked(x, y + 1) ? y + 1 : Math.max(0, y - 1);
+    const kyTry = y + 1 < this.rows && !this.isBlocked(x, y + 1) ? y + 1 : Math.max(0, y - 1);
     this.kx = this.kStartX = this.kTargetX = x;
     this.ky = this.kStartY = this.kTargetY = kyTry;
   }
@@ -160,7 +280,12 @@ export class OverworldEngine {
     this.canvas.width = this.viewW;
     this.canvas.height = this.viewH;
     this.ctx.imageSmoothingEnabled = false;
-    const rawScale = Math.min(this.viewW / (MAP_COLS * TILE_SIZE * 0.85), this.viewH / (MAP_ROWS * TILE_SIZE * 0.88));
+    if (this.town.scene) {
+      // Escala par: cada pixel da arte de 32 px ocupa um número inteiro de pixels da tela
+      this.scale = 2 * Math.max(1, Math.round(Math.min(this.viewW / 320, this.viewH / 384)));
+      return;
+    }
+    const rawScale = Math.min(this.viewW / (this.cols * TILE_SIZE * 0.85), this.viewH / (this.rows * TILE_SIZE * 0.88));
     this.scale = Math.max(2, Math.min(4, Math.floor(rawScale)));
   }
 
@@ -195,7 +320,7 @@ export class OverworldEngine {
   }
 
   private getCharAt(x: number, y: number): string {
-    if (x < 0 || y < 0 || x >= MAP_COLS || y >= MAP_ROWS) return '#';
+    if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return '#';
     return this.town.grid[y]?.[x] ?? '#';
   }
 
@@ -221,7 +346,7 @@ export class OverworldEngine {
 
   private isBlocked(x: number, y: number): boolean {
     const ch = this.getCharAt(x, y);
-    if (isSolidTile(ch)) return true;
+    if (isSolidTile(ch) || isPropAt(this.town, x, y)) return true;
     if (this.findNpcAt(x, y)) return true;
     if (this.findTownsfolkAt(x, y)) return true;
     if (this.findChestAt(x, y)) return true;
@@ -382,10 +507,12 @@ export class OverworldEngine {
     this.moveProgress = 0;
     this.walkToggle = !this.walkToggle;
     this.walkStep = this.walkToggle ? 1 : 2;
+    this.callbacks.onStep?.(this.getCharAt(nx, ny));
   }
 
   private update(dt: number): void {
     this.elapsed += dt;
+    this.idleTime = this.moveProgress < 1 ? 0 : this.idleTime + dt;
     if (this.emoteTimer > 0) {
       this.emoteTimer = Math.max(0, this.emoteTimer - dt);
     }
@@ -417,8 +544,8 @@ export class OverworldEngine {
     }
 
     // Câmera centralizada no jogador com limites no mapa
-    const worldW = MAP_COLS * TILE_SIZE;
-    const worldH = MAP_ROWS * TILE_SIZE;
+    const worldW = this.cols * TILE_SIZE;
+    const worldH = this.rows * TILE_SIZE;
     const viewWorldW = this.viewW / this.scale;
     const viewWorldH = this.viewH / this.scale;
 
@@ -437,8 +564,8 @@ export class OverworldEngine {
       wantY = Math.max(0, Math.min(worldH - viewWorldH, wantY));
     }
 
-    this.camX = Math.round(wantX);
-    this.camY = Math.round(wantY);
+    this.camX = this.snap(wantX);
+    this.camY = this.snap(wantY);
   }
 
   private render(): void {
@@ -455,9 +582,14 @@ export class OverworldEngine {
     const animFrame = Math.floor(this.elapsed * 2) % 2;
 
     // 1. Camada de terreno
-    for (let y = 0; y < MAP_ROWS; y++) {
+    if (this.scene) {
+      const { ground } = this.scene;
+      const tide = [0, 1, 2, 1][Math.floor(this.elapsed * 1.6) % 4];
+      ctx.drawImage(ground[tide], 0, 0, this.cols * TILE_SIZE, this.rows * TILE_SIZE);
+    }
+    for (let y = 0; y < this.rows && !this.scene; y++) {
       const row = this.town.grid[y];
-      for (let x = 0; x < MAP_COLS; x++) {
+      for (let x = 0; x < this.cols; x++) {
         const ch = row[x] ?? '.';
         let key: TileKey = CHAR_TO_TILE[ch] ?? 'grass';
         if (ch === '~') key = animFrame === 0 ? 'water0' : 'water1';
@@ -467,12 +599,12 @@ export class OverworldEngine {
     }
 
     // 2. Entidades ordenadas por Y (depth sort estilo Pokémon DS)
-    const entities: Array<{ y: number; draw: () => void }> = [];
+    const entities: Array<{ y: number; draw: (ctx: CanvasRenderingContext2D, time: number) => void }> = [...(this.scene?.objects ?? [])];
 
     // Setas animadas nas saídas de rota
     const arrowBob = Math.round(Math.sin(this.elapsed * 5) * 1.5);
     for (const ex of this.town.exits) {
-      if (ex.y === 0 || ex.y === MAP_ROWS - 1) {
+      if (ex.y === 0 || ex.y === this.rows - 1) {
         ctx.fillStyle = 'rgba(255, 224, 130, 0.92)';
         ctx.font = 'bold 9px system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -488,6 +620,10 @@ export class OverworldEngine {
       entities.push({
         y: chest.y,
         draw: () => {
+          if (this.scene) {
+            this.scene.drawChest(ctx, chest.x, chest.y, opened);
+            return;
+          }
           const cx = chest.x * TILE_SIZE + 2;
           const cy = chest.y * TILE_SIZE + 3;
           // Sombra
@@ -521,9 +657,9 @@ export class OverworldEngine {
       y: this.ky,
       draw: () => {
         const kSprite = getKuribohSprite(animFrame as 0 | 1);
-        const dx = Math.round(this.kx * TILE_SIZE);
-        const dy = Math.round(this.ky * TILE_SIZE);
-        ctx.drawImage(kSprite, dx, dy);
+        const dx = this.snap(this.kx * TILE_SIZE);
+        const dy = this.snap(this.ky * TILE_SIZE);
+        ctx.drawImage(kSprite, dx, dy, TILE_SIZE, TILE_SIZE);
 
         // Balãozinho de emoção estilo HGSS
         if (this.emoteTimer > 0) {
@@ -545,8 +681,11 @@ export class OverworldEngine {
     entities.push({
       y: this.py,
       draw: () => {
-        const pSprite = getPlayerSprite(this.facing, this.walkStep);
-        ctx.drawImage(pSprite, Math.round(this.px * TILE_SIZE), Math.round(this.py * TILE_SIZE - 4));
+        // Um ciclo completo de caminhada a cada dois tiles
+        const half = WALK_FRAMES / 2;
+        const inStep = Math.min(half - 1, Math.floor(this.moveProgress * half));
+        const walkFrame = this.idleTime > 0.05 ? null : (this.walkToggle ? 0 : half) + inStep;
+        this.drawCharacter('player', this.facing, this.px, this.py, walkFrame);
       },
     });
 
@@ -556,7 +695,7 @@ export class OverworldEngine {
       entities.push({
         y: sk.y,
         draw: () => {
-          ctx.drawImage(getNpcSprite('shop', 'down'), sk.x * TILE_SIZE, sk.y * TILE_SIZE - 4);
+          this.drawCharacter('shop', 'down', sk.x, sk.y, null);
         },
       });
     }
@@ -566,15 +705,8 @@ export class OverworldEngine {
       entities.push({
         y: person.y,
         draw: () => {
-          const px = person.x * TILE_SIZE;
-          const py = person.y * TILE_SIZE - 4;
-          ctx.drawImage(getNpcSprite(person.spriteId ?? 'novato-leo', person.facing), px, py);
-          ctx.fillStyle = 'rgba(16, 26, 46, 0.85)';
-          ctx.fillRect(px + 3, py - 7, 10, 6);
-          ctx.fillStyle = '#93c5fd';
-          ctx.font = 'bold 5px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('...', px + 8, py - 2);
+          this.drawCharacter(NPC_APPEARANCES[person.id] ? person.id : (person.spriteId ?? 'novato-leo'), person.facing, person.x, person.y, null);
+          this.drawBalloon(person.x, person.y, 'conversa');
         },
       });
     }
@@ -585,24 +717,16 @@ export class OverworldEngine {
       entities.push({
         y: npc.y,
         draw: () => {
-          const nx = npc.x * TILE_SIZE;
-          const ny = npc.y * TILE_SIZE - 4;
-          ctx.drawImage(getNpcSprite(npc.id, npc.facing), nx, ny);
+          this.drawCharacter(npc.id, npc.facing, npc.x, npc.y, null);
 
-          if (!defeated) {
-            const floatY = Math.round(Math.sin(this.elapsed * 4) * 1.5);
-            ctx.fillStyle = '#1b2430';
-            ctx.fillRect(nx + 5, ny - 9 + floatY, 6, 8);
-            ctx.fillStyle = '#ffd166';
-            ctx.fillRect(nx + 6, ny - 8 + floatY, 4, 4);
-            ctx.fillRect(nx + 6, ny - 3 + floatY, 4, 1);
-          }
+          if (!defeated) this.drawBalloon(npc.x, npc.y, 'desafio');
         },
       });
     }
 
     entities.sort((a, b) => a.y - b.y);
-    for (const e of entities) e.draw();
+    for (const e of entities) e.draw(ctx, this.elapsed);
+    if (this.scene && this.town.biome === 'forest') this.drawFallingLeaves();
 
     ctx.restore();
     this.callbacks.onFrame?.(this.town.nodeId, this.px, this.py, this.elapsed);

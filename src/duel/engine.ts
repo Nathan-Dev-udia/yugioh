@@ -41,7 +41,6 @@ interface PendingTrigger {
     | 'GY_SEARCH_DEF1500'
     | 'GY_BATTLE_DESTROY'
     | 'GY_BATTLE_RECRUIT'
-    | 'DD_WARRIOR_LADY'
     | 'ON_SUMMON_CAPTAIN'
     | 'ON_TRIBUTE_ZABORG'
     | 'ON_TRIBUTE_MOBIUS';
@@ -50,7 +49,6 @@ interface PendingTrigger {
   cardUid: string;
   attr?: string;
   maxAtk?: number;
-  oppUid?: string;
 }
 
 interface PendingBattle {
@@ -60,7 +58,20 @@ interface PendingBattle {
   defenderOwner: PlayerId | null;
   defenderUid: string | null;
   defenderSlot: number | null;
+  /** Monstros do defensor na declaração: se mudarem antes do cálculo, ocorre replay */
+  opponentUidsAtDeclaration: string[];
 }
+
+/** Fim da Etapa de Dano: monstros vencidos continuam em campo até os efeitos "depois do cálculo de dano" */
+interface PendingBattleEnd {
+  attackerUid: string;
+  destroyed: { uid: string; reason: string }[];
+  /** D.D. Lady Guerreira que ainda podem usar o efeito (a do atacante primeiro) */
+  ladies: { selfUid: string; oppUid: string }[];
+  bounceAttacker: boolean;
+}
+
+export const HAND_LIMIT = 6;
 
 function createMulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -162,6 +173,7 @@ export class DuelEngine implements CardLookup {
   private promptCounter = 1;
   private pendingTriggers: PendingTrigger[] = [];
   private pendingBattle: PendingBattle | null = null;
+  private pendingBattleEnd: PendingBattleEnd | null = null;
   public readonly state: DuelState;
 
   constructor(options: {
@@ -458,6 +470,10 @@ export class DuelEngine implements CardLookup {
         }
       }
 
+      if (ps.fieldSpell && !ps.fieldSpell.faceUp) {
+        empty.canActivateSetST.push(-1);
+      }
+
       for (let i = 0; i < 5; i++) {
         const st = ps.spellsTraps[i];
         if (st && !st.faceUp) {
@@ -620,10 +636,9 @@ export class DuelEngine implements CardLookup {
             cardUid: slot.card.uid,
           });
         }
+        // A janela de resposta vem antes dos efeitos: sem correntes, equivale a responder a eles
+        this.maybeOpenSummonResponse(player, slot, action.slotIndex, 'flip');
         this.drainPendingTriggers();
-        if (!this.state.pendingPrompt && !this.state.winner) {
-          this.maybeOpenSummonResponse(player, slot, action.slotIndex, 'flip');
-        }
         return { ok: true };
       }
       case 'DECLARE_ATTACK': {
@@ -652,7 +667,7 @@ export class DuelEngine implements CardLookup {
         if (!avail.canEndTurn) {
           return { ok: false, error: 'Não é possível encerrar o turno agora.' };
         }
-        this.endTurn();
+        this.startEndPhase();
         return { ok: true };
       }
     }
@@ -740,6 +755,7 @@ export class DuelEngine implements CardLookup {
     this.state.pendingPrompt = null;
     this.pendingTriggers = [];
     this.pendingBattle = null;
+    this.pendingBattleEnd = null;
     this.addLog(`FIM DE DUELO! Vitória de ${this.state.players[winner].name} — ${reason}`, 'end');
   }
 
@@ -1097,10 +1113,11 @@ export class DuelEngine implements CardLookup {
       }
     }
 
-    this.drainPendingTriggers();
-    if (!this.state.pendingPrompt && !this.state.winner && position === 'ATK') {
+    // A janela de resposta vem antes dos efeitos: sem correntes, equivale a responder a eles
+    if (position === 'ATK') {
       this.maybeOpenSummonResponse(player, slot, slotIndex, 'normal');
     }
+    this.drainPendingTriggers();
   }
 
   private specialSummonFromHand(
@@ -1186,6 +1203,7 @@ export class DuelEngine implements CardLookup {
     slotIndex: number,
     summonKind: 'normal' | 'flip' | 'special',
   ): void {
+    if (this.state.winner || this.state.pendingPrompt) return;
     const responder = getOpponent(summoner);
     const rs = this.state.players[responder];
     const trapsNegated = this.isTrapNegated();
@@ -1453,6 +1471,16 @@ export class DuelEngine implements CardLookup {
   }
 
   private activateSetST(player: PlayerId, slotIndex: number): { ok: boolean; error?: string } {
+    if (slotIndex === -1) {
+      const field = this.state.players[player].fieldSpell;
+      if (!field) return { ok: false, error: 'Zona vazia.' };
+      field.faceUp = true;
+      this.addLog(
+        `${this.state.players[player].name} ativou a Magia de Campo: ${this.getCard(field.card.cardId).name}!`,
+        'spell',
+      );
+      return { ok: true };
+    }
     const st = this.state.players[player].spellsTraps[slotIndex];
     if (!st) return { ok: false, error: 'Zona vazia.' };
     st.faceUp = true;
@@ -2065,24 +2093,25 @@ export class DuelEngine implements CardLookup {
   private startDeclareAttack(attackerOwner: PlayerId, attackerSlot: number): { ok: boolean; error?: string } {
     const slot = this.state.players[attackerOwner].monsters[attackerSlot];
     if (!slot) return { ok: false, error: 'Atacante não encontrado.' };
-    const atkDef = this.getCard(slot.card.cardId);
-    const opp = getOpponent(attackerOwner);
-    const isDirectCapable = atkDef.effectId === 'direct_attacker';
 
-    const oppMonsters = this.state.players[opp].monsters
-      .map((m, idx) => ({ m, idx }))
-      .filter((x): x is { m: MonsterSlot; idx: number } => x.m !== null);
-
-    if (oppMonsters.length === 0) {
+    if (this.countMonsters(getOpponent(attackerOwner)) === 0) {
       this.proceedAttackDeclaration(attackerOwner, attackerSlot, null);
       return { ok: true };
     }
 
-    const options: PromptOption[] = oppMonsters.map(({ idx }) =>
-      this.makeMonsterOption(opp, idx, attackerOwner),
-    );
+    this.openAttackTargetPrompt(attackerOwner, attackerSlot, false);
+    return { ok: true };
+  }
 
-    if (isDirectCapable) {
+  private openAttackTargetPrompt(attackerOwner: PlayerId, attackerSlot: number, replay: boolean): void {
+    const slot = this.state.players[attackerOwner].monsters[attackerSlot]!;
+    const atkDef = this.getCard(slot.card.cardId);
+    const opp = getOpponent(attackerOwner);
+    const options: PromptOption[] = this.getAllMonsters()
+      .filter((m) => m.owner === opp)
+      .map((m) => this.makeMonsterOption(opp, m.slotIndex, attackerOwner));
+
+    if (atkDef.effectId === 'direct_attacker') {
       options.unshift({
         id: 'DIRECT',
         label: `ATAQUE DIRETO em ${this.state.players[opp].name}!`,
@@ -2094,8 +2123,10 @@ export class DuelEngine implements CardLookup {
     this.setPrompt({
       kind: 'SELECT_ATTACK_TARGET',
       player: attackerOwner,
-      title: `Escolha o alvo de ataque de ${atkDef.name}`,
-      description: `ATK efetivo: ${this.getEffectiveAtk(slot)}.`,
+      title: replay
+        ? `O campo mudou! Novo alvo para ${atkDef.name}`
+        : `Escolha o alvo de ataque de ${atkDef.name}`,
+      description: `ATK efetivo: ${this.getEffectiveAtk(slot)}.${replay ? ' Cancele para desistir do ataque.' : ''}`,
       minSelect: 1,
       maxSelect: 1,
       options,
@@ -2104,9 +2135,9 @@ export class DuelEngine implements CardLookup {
         type: 'ATTACK_TARGET',
         attackerUid: slot.card.uid,
         attackerSlot,
+        replay,
       },
     });
-    return { ok: true };
   }
 
   private proceedAttackDeclaration(
@@ -2136,6 +2167,7 @@ export class DuelEngine implements CardLookup {
       defenderOwner: defender ? opp : null,
       defenderUid: defender ? defender.card.uid : null,
       defenderSlot,
+      opponentUidsAtDeclaration: this.getMonsterUids(opp),
     };
 
     const responseOptions = this.getAttackResponseOptions(opp);
@@ -2290,7 +2322,29 @@ export class DuelEngine implements CardLookup {
     if (this.state.pendingPrompt || this.state.winner) return;
     const battle = this.pendingBattle;
     this.pendingBattle = null;
+
+    const attacker = this.findMonsterByUid(battle.attackerUid);
+    const opp = getOpponent(battle.attackerOwner);
+    const before = battle.opponentUidsAtDeclaration;
+    const now = this.getMonsterUids(opp);
+    const fieldChanged = before.length !== now.length || now.some((uid) => !before.includes(uid));
+    const canStillAttack =
+      attacker !== null && attacker.owner === battle.attackerOwner && attacker.slot.position === 'ATK';
+
+    if (fieldChanged && canStillAttack) {
+      this.addLog('O campo do defensor mudou: o ataque é refeito (replay)!', 'battle');
+      if (now.length > 0) {
+        this.openAttackTargetPrompt(battle.attackerOwner, attacker.slotIndex, true);
+        return;
+      }
+      this.resolveBattle({ ...battle, defenderOwner: null, defenderUid: null, defenderSlot: null });
+      return;
+    }
     this.resolveBattle(battle);
+  }
+
+  private getMonsterUids(owner: PlayerId): string[] {
+    return this.state.players[owner].monsters.flatMap((m) => (m ? [m.card.uid] : []));
   }
 
   private resolveBattle(battle: PendingBattle): void {
@@ -2306,8 +2360,12 @@ export class DuelEngine implements CardLookup {
     const opp = getOpponent(battle.attackerOwner);
     let damageDealtToDefender = 0;
     let wasDirectAttack = false;
-    let defenderSurvivedForWall: { owner: PlayerId; slotIndex: number; uid: string } | null = null;
-    let ddLadyTrigger: PendingTrigger | null = null;
+    const end: PendingBattleEnd = {
+      attackerUid: battle.attackerUid,
+      destroyed: [],
+      ladies: [],
+      bounceAttacker: false,
+    };
 
     if (!battle.defenderUid || battle.defenderOwner === null) {
       if (atkDef.effectId !== 'direct_attacker' && this.state.players[opp].monsters.some((m) => m !== null)) {
@@ -2360,7 +2418,7 @@ export class DuelEngine implements CardLookup {
         if (atkVal > defVal) {
           damageDealtToDefender = this.applyBattleDamage(defFound.owner, atkVal - defVal);
           if (!waboku && !defIndestructible) {
-            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, `batalha contra ${atkDef.name}`, true);
+            end.destroyed.push({ uid: defSlot.card.uid, reason: `batalha contra ${atkDef.name}` });
           } else {
             this.addLog(`${defDef.name} não foi destruído em batalha!`, 'battle');
           }
@@ -2371,7 +2429,7 @@ export class DuelEngine implements CardLookup {
         } else if (atkVal < defVal) {
           const dmg = this.applyBattleDamage(atkFound.owner, defVal - atkVal);
           if (!atkIndestructible) {
-            this.sendMonsterToGraveyard(atkFound.owner, atkFound.slotIndex, `batalha contra ${defDef.name}`, true);
+            end.destroyed.push({ uid: atkSlot.card.uid, reason: `batalha contra ${defDef.name}` });
           }
           this.addLog(
             `${defDef.name} (${defVal}) destruiu o atacante ${atkDef.name} (${atkVal})! Dano em ${this.state.players[atkFound.owner].name}: ${dmg} (LP: ${this.state.players[atkFound.owner].lp}).`,
@@ -2379,10 +2437,10 @@ export class DuelEngine implements CardLookup {
           );
         } else {
           if (!atkIndestructible) {
-            this.sendMonsterToGraveyard(atkFound.owner, atkFound.slotIndex, 'empate de batalha', true);
+            end.destroyed.push({ uid: atkSlot.card.uid, reason: 'empate de batalha' });
           }
           if (!waboku && !defIndestructible) {
-            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, 'empate de batalha', true);
+            end.destroyed.push({ uid: defSlot.card.uid, reason: 'empate de batalha' });
           }
           this.addLog(`Empate! ${atkDef.name} e ${defDef.name} (${atkVal}) se enfrentaram.`, 'battle');
         }
@@ -2399,7 +2457,7 @@ export class DuelEngine implements CardLookup {
           }
 
           if (!waboku && !defIndestructible) {
-            this.sendMonsterToGraveyard(defFound.owner, defFound.slotIndex, `batalha contra ${atkDef.name}`, true);
+            end.destroyed.push({ uid: defSlot.card.uid, reason: `batalha contra ${atkDef.name}` });
             this.addLog(
               `${atkDef.name} (${atkVal}) destruiu ${defDef.name} em Defesa (${defVal})${damageDealtToDefender > 0 ? ` • Dano perfurante: ${damageDealtToDefender}` : ''}!`,
               damageDealtToDefender > 0 ? 'damage' : 'battle',
@@ -2421,18 +2479,13 @@ export class DuelEngine implements CardLookup {
         }
       }
 
-      if (defDef.effectId === 'wall_of_illusion') {
-        defenderSurvivedForWall = { owner: battle.attackerOwner, slotIndex: atkFound.slotIndex, uid: atkSlot.card.uid };
-      }
+      end.bounceAttacker = defDef.effectId === 'wall_of_illusion';
 
-      const atkStill = this.findMonsterByUid(battle.attackerUid);
-      const defStill = this.findMonsterByUid(battle.defenderUid);
-      if (atkStill && defStill) {
-        if (atkDef.effectId === 'dd_warrior_lady') {
-          ddLadyTrigger = { type: 'DD_WARRIOR_LADY', owner: atkStill.owner, cardId: atkDef.id, cardUid: atkStill.slot.card.uid, oppUid: defStill.slot.card.uid };
-        } else if (defDef.effectId === 'dd_warrior_lady') {
-          ddLadyTrigger = { type: 'DD_WARRIOR_LADY', owner: defStill.owner, cardId: defDef.id, cardUid: defStill.slot.card.uid, oppUid: atkStill.slot.card.uid };
-        }
+      if (atkDef.effectId === 'dd_warrior_lady') {
+        end.ladies.push({ selfUid: atkSlot.card.uid, oppUid: defSlot.card.uid });
+      }
+      if (defDef.effectId === 'dd_warrior_lady') {
+        end.ladies.push({ selfUid: defSlot.card.uid, oppUid: atkSlot.card.uid });
       }
     }
 
@@ -2451,8 +2504,48 @@ export class DuelEngine implements CardLookup {
       }
     }
 
-    const atkAfter = this.findMonsterByUid(battle.attackerUid);
-    if (atkAfter && !this.state.winner) {
+    this.checkLpWinner();
+    if (this.state.winner) return;
+    this.pendingBattleEnd = end;
+    this.continueBattleEnd();
+  }
+
+  /** Oferece o efeito da D.D. Lady Guerreira e só então conclui as destruições da batalha. */
+  private continueBattleEnd(): void {
+    const end = this.pendingBattleEnd;
+    if (!end) return;
+
+    while (end.ladies.length > 0) {
+      const { selfUid, oppUid } = end.ladies.shift()!;
+      const lady = this.findMonsterByUid(selfUid);
+      if (!lady || !this.findMonsterByUid(oppUid)) continue;
+      const def = this.getCard(lady.slot.card.cardId);
+      this.setPrompt({
+        kind: 'RESPONSE_WINDOW',
+        player: lady.owner,
+        title: `${def.name}: banir ambos os monstros?`,
+        description: 'Efeito opcional após cálculo de dano.',
+        minSelect: 1,
+        maxSelect: 1,
+        options: [
+          { id: 'YES', label: 'Sim, banir ambos os monstros', detail: 'Remove os dois do jogo' },
+          { id: 'PASS', label: 'Não (Passar)', detail: 'Segue o resultado normal da batalha', isPass: true },
+        ],
+        canCancel: false,
+        context: { type: 'DD_WARRIOR_LADY_CONFIRM', caster: lady.owner, selfUid, oppUid },
+      });
+      return;
+    }
+
+    this.pendingBattleEnd = null;
+    for (const d of end.destroyed) {
+      const found = this.findMonsterByUid(d.uid);
+      if (found) this.sendMonsterToGraveyard(found.owner, found.slotIndex, d.reason, true);
+    }
+
+    const atkAfter = this.findMonsterByUid(end.attackerUid);
+    if (atkAfter) {
+      const atkDef = this.getCard(atkAfter.slot.card.cardId);
       if (atkDef.effectId === 'spear_dragon' && atkAfter.slot.position === 'ATK') {
         atkAfter.slot.position = 'DEF';
         this.addLog(`${atkDef.name} mudou para Posição de Defesa após atacar.`, 'info');
@@ -2461,17 +2554,9 @@ export class DuelEngine implements CardLookup {
         atkAfter.slot.cannotChangePosUntilTurn = this.state.turn + 2;
         this.addLog(`${atkDef.name} mudou para Defesa (bloqueado até o próximo turno).`, 'info');
       }
-    }
-
-    if (defenderSurvivedForWall && !this.state.winner) {
-      const stillAtk = this.findMonsterByUid(defenderSurvivedForWall.uid);
-      if (stillAtk) {
-        this.bounceMonster(stillAtk.owner, stillAtk.slotIndex, 'Barreira Ilusória');
+      if (end.bounceAttacker) {
+        this.bounceMonster(atkAfter.owner, atkAfter.slotIndex, 'Barreira Ilusória');
       }
-    }
-
-    if (ddLadyTrigger && !this.state.winner) {
-      this.pendingTriggers.push(ddLadyTrigger);
     }
 
     this.checkLpWinner();
@@ -2639,24 +2724,10 @@ export class DuelEngine implements CardLookup {
         this.openDestroyMonsterPrompt(trig.owner, 'zaborg', `${def.name}: escolha 1 monstro para destruir`);
       } else if (trig.type === 'ON_TRIBUTE_MOBIUS') {
         this.openDestroySTPrompt(trig.owner, '', def.name, 2, false);
-      } else if (trig.type === 'DD_WARRIOR_LADY' && trig.oppUid) {
-        if (!this.findMonsterByUid(trig.cardUid) || !this.findMonsterByUid(trig.oppUid)) continue;
-        this.setPrompt({
-          kind: 'RESPONSE_WINDOW',
-          player: trig.owner,
-          title: `${def.name}: banir ambos os monstros?`,
-          description: 'Efeito opcional após cálculo de dano.',
-          minSelect: 1,
-          maxSelect: 1,
-          options: [
-            { id: 'YES', label: 'Sim, banir ambos os monstros', detail: 'Remove os dois do jogo' },
-            { id: 'PASS', label: 'Não (Passar)', detail: 'Mantém ambos em campo', isPass: true },
-          ],
-          canCancel: false,
-          context: { type: 'DD_WARRIOR_LADY_CONFIRM', caster: trig.owner, selfUid: trig.cardUid, oppUid: trig.oppUid },
-        });
       }
     }
+    // Uma invocação no meio do ataque pode ter aberto uma janela: a batalha continua quando tudo resolver
+    this.resumePendingBattleIfAny();
   }
 
   private handlePromptCancel(): { ok: boolean; error?: string } {
@@ -2757,8 +2828,9 @@ export class DuelEngine implements CardLookup {
         this.openDestroyMonsterPrompt(ctx.caster, 'tribute_doomed', `${spellDef.name}: escolha 1 monstro para destruir`);
         return { ok: true };
       }
+      case 'HAND_LIMIT_DISCARD':
       case 'GRACEFUL_DISCARD': {
-        const ps = this.state.players[ctx.caster];
+        const ps = this.state.players[prompt.player];
         for (const uid of unique) {
           const idx = ps.hand.findIndex((c) => c.uid === uid);
           if (idx !== -1) {
@@ -2767,6 +2839,7 @@ export class DuelEngine implements CardLookup {
             this.addLog(`${ps.name} descartou ${this.getCard(discarded.cardId).name}.`, 'spell');
           }
         }
+        if (ctx.type === 'HAND_LIMIT_DISCARD') this.endTurn();
         return { ok: true };
       }
       case 'DESTROY_MONSTER_TARGET': {
@@ -2979,6 +3052,7 @@ export class DuelEngine implements CardLookup {
           this.state.players[ctx.caster].monsters[slotIndex] = slot;
           const def = this.getCard(card.cardId);
           this.addLog(`${this.state.players[ctx.caster].name} recrutou ${def.name} do Deck (${ctx.sourceLabel})!`, 'summon');
+          this.maybeOpenSummonResponse(ctx.caster, slot, slotIndex, 'special');
         }
         this.drainPendingTriggers();
         return { ok: true };
@@ -2992,6 +3066,7 @@ export class DuelEngine implements CardLookup {
           const slot = createEmptyMonsterSlot(card, 'ATK', this.state.turn);
           ps.monsters[slotIndex] = slot;
           this.addLog(`${ps.name} Invocou Especialmente ${this.getCard(card.cardId).name} (Capitão Saqueador)!`, 'summon');
+          this.maybeOpenSummonResponse(ctx.caster, slot, slotIndex, 'special');
         }
         this.drainPendingTriggers();
         return { ok: true };
@@ -3003,12 +3078,24 @@ export class DuelEngine implements CardLookup {
           const o = this.findMonsterByUid(ctx.oppUid);
           if (o) this.banishMonster(o.owner, o.slotIndex, 'D.D. Lady Guerreira');
         }
-        this.drainPendingTriggers();
+        this.continueBattleEnd();
         return { ok: true };
       }
       case 'ATTACK_TARGET': {
         const opt = prompt.options.find((o) => o.id === unique[0])!;
-        if (opt.isDirectAttack) {
+        if (ctx.replay) {
+          // Replay não é uma nova declaração: não abre outra janela de resposta
+          const opp = getOpponent(prompt.player);
+          this.resolveBattle({
+            attackerOwner: prompt.player,
+            attackerUid: ctx.attackerUid,
+            attackerSlot: ctx.attackerSlot,
+            defenderOwner: opt.isDirectAttack ? null : opp,
+            defenderUid: opt.isDirectAttack ? null : (opt.uid ?? null),
+            defenderSlot: opt.isDirectAttack ? null : (opt.zoneIndex ?? null),
+            opponentUidsAtDeclaration: this.getMonsterUids(opp),
+          });
+        } else if (opt.isDirectAttack) {
           this.proceedAttackDeclaration(prompt.player, ctx.attackerSlot, null);
         } else {
           this.proceedAttackDeclaration(prompt.player, ctx.attackerSlot, opt.zoneIndex ?? null);
@@ -3018,6 +3105,7 @@ export class DuelEngine implements CardLookup {
       case 'SUMMON_RESPONSE': {
         if (unique[0] === 'PASS') {
           this.addLog(`${this.state.players[ctx.responder].name} deixou a invocação acontecer.`, 'info');
+          this.drainPendingTriggers();
           return { ok: true };
         }
         const stFound = this.findSpellTrapByUid(unique[0]);
@@ -3155,6 +3243,44 @@ export class DuelEngine implements CardLookup {
       `${this.state.players[caster].name} reviveu ${def.name} em Posição de ${position === 'ATK' ? 'Ataque' : 'Defesa'}!`,
       'summon',
     );
+    this.maybeOpenSummonResponse(caster, slot, slotIndex, 'special');
+  }
+
+  /** Fase Final: descarta até o limite de cartas na mão antes de passar o turno. */
+  private startEndPhase(): void {
+    const player = this.state.activePlayer;
+    const ps = this.state.players[player];
+    const excess = ps.hand.length - HAND_LIMIT;
+    if (excess <= 0) {
+      this.endTurn();
+      return;
+    }
+    this.state.phase = 'END';
+    this.setPrompt({
+      kind: 'SELECT_HAND_DISCARD',
+      player,
+      title: `Limite de mão: descarte ${excess} carta(s)`,
+      description: `Você só pode terminar o turno com ${HAND_LIMIT} cartas na mão.`,
+      minSelect: excess,
+      maxSelect: excess,
+      options: ps.hand.map((c) => {
+        const cDef = this.getCard(c.cardId);
+        return {
+          id: c.uid,
+          label: cDef.name,
+          detail: isMonsterCard(cDef)
+            ? `ATK ${cDef.atk ?? 0} / DEF ${cDef.def ?? 0}`
+            : isSpellCard(cDef)
+              ? 'Magia'
+              : 'Armadilha',
+          cardId: cDef.id,
+          uid: c.uid,
+          owner: player,
+        };
+      }),
+      canCancel: false,
+      context: { type: 'HAND_LIMIT_DISCARD', count: excess },
+    });
   }
 
   private endTurn(): void {

@@ -56,7 +56,16 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 ## Estrutura
 
 - `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save e insígnias)
-- `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, parceiro Kuriboh, Mapa da Região `[M]` e 12 NPCs da campanha
+- `inicio.html` + `src/inicioMain.ts`: abertura (falas em `src/world/introData.ts`) e criador de personagem (`?editar=1`)
+- `src/character/`: catálogo de peças LPC e cores (`appearance.ts`, sem DOM) e montagem dos sprites (`characterSprite.ts`)
+- `src/world/npcAppearances.ts`: visual LPC dos NPCs e figurantes
+- `src/world/townScene.ts` + `sceneAssets.ts`: cenário LPC (chão com transições automáticas, casas, árvores) das cidades com `scene` em `townMaps.ts`; as demais ainda usam `pixelTiles.ts`
+- `src/world/ambientSound.ts`: som ambiente gerado por código (vento, água, pássaros e passos por tipo de chão; volumes em `VOLUME`)
+- `src/game/musicData.ts` + `music.ts`: trilha sonora (faixas, volumes e onde cada uma toca) e o tocador; MP3 em `public/assets/musicas/`
+- `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
+- `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no hub)
+- `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
+- `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, parceiro Kuriboh, Mapa da Região `[M]` e 14 NPCs da campanha
 - `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
 - `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes estilo Millennium Duels (Fase 2)
 - `src/world/`: dados das regiões (`worldData.ts`), tiles pixel art (`pixelTiles.ts`), sprites (`pixelSprites.ts`), 10 cidades (`townMaps.ts`), mapa regional (`regionMapCanvas.ts`) e engine 2D (`overworldEngine.ts`)
@@ -68,7 +77,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D), `deck.css` (deckbuilder/pacotes) e `worldmap.css` (mapa 3D)
 - `data/pool-fase1.json`: definição do pool de 136 cartas e seus `effectId`
 - `scripts/sync-cards.mjs`: sincronizador offline YGOPRODeck → `public/data/cards-fase1.json` + `public/cards/*.jpg`
-- `scripts/test-duel.ts`: bateria de 52 partidas Bot vs Bot (4 presets + 12 NPCs) + validação de cobertura dos pacotes
+- `scripts/test-duel.ts`: bateria de 54 partidas Bot vs Bot (4 presets + 14 NPCs) + validação de cobertura dos pacotes
 - `public/data/cards-fase1.json`: catálogo gerado 100% PT-BR
 - `public/cards/` *(ignorado no git)*: cache local de miniaturas das cartas
 - `arq/` *(ignorado no git)*: referências visuais adicionadas pelo Nathan

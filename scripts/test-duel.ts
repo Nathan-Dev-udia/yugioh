@@ -168,7 +168,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // Testa também todos os 12 NPCs da campanha contra o Deck do Mago
+  // Testa também todos os NPCs da campanha contra o Deck do Mago
   let npcMatchesOk = 0;
   for (let i = 0; i < ALL_NPCS.length; i++) {
     const npc = ALL_NPCS[i];
