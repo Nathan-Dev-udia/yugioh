@@ -266,3 +266,106 @@
 .map-fade.active {
   opacity: 1;
 }
+
+/* Objetivo da história no banner */
+.objective-strip {
+  margin-top: 0.2rem;
+  font-size: 0.68rem;
+  color: #e2f1ff;
+  background: rgba(37, 99, 235, 0.26);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 5px;
+  padding: 0.12rem 0.42rem;
+}
+
+.objective-strip strong {
+  color: #fde047;
+}
+
+/* Diálogo de história e recompensa */
+.ds-story-dialog {
+  border-color: #c4962c;
+}
+
+.story-reward-box {
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid #c4962c;
+  color: #6b4504;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border-radius: 7px;
+  padding: 0.36rem 0.62rem;
+}
+
+/* Modal Diário da Liga & Relíquias */
+.journal-modal {
+  width: min(820px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.journal-objective {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  background: #0e1929;
+  border: 1px solid #2b4c7e;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+}
+
+.journal-objective strong {
+  color: #ffe08a;
+  font-size: 0.9rem;
+}
+
+.relic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.55rem;
+}
+
+.relic-card {
+  border-radius: 9px;
+  padding: 0.6rem 0.68rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  background: #0c1727;
+}
+
+.relic-card.collected {
+  border-color: var(--relic-color, #ffd166);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--relic-color, #ffd166) 22%, #0e1929), #0a1320);
+}
+
+.relic-card.locked {
+  opacity: 0.68;
+}
+
+.relic-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: #fff6c2;
+}
+
+.relic-gem {
+  color: var(--relic-color, #ffd166);
+  font-size: 0.95rem;
+}
+
+.relic-city {
+  font-size: 0.7rem;
+  color: #93c5fd;
+}
+
+.relic-card p {
+  margin: 0;
+  font-size: 0.71rem;
+  color: #cfe0f5;
+  line-height: 1.32;
+}

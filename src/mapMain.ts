@@ -7,12 +7,19 @@ import {
   countUniqueOwned,
   isNodeUnlocked,
   loadProgress,
+  markStoryFlag,
   setCurrentNode,
   type SaveData,
 } from './game/progress.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { OverworldEngine, type InteractionEvent } from './world/overworldEngine.ts';
 import { RegionMapCanvas } from './world/regionMapCanvas.ts';
+import {
+  findPendingStoryEvent,
+  getCurrentObjective,
+  RELIC_FRAGMENTS,
+  type StoryEventDef,
+} from './world/storyData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
@@ -27,7 +34,7 @@ root.innerHTML = `
     <div class="town-banner" id="town-banner"></div>
     <div class="map-stats-bar" id="map-stats-bar"></div>
   </header>
-  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Clique: interagir • M: Mapa</div>
+  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Clique: interagir • M: Mapa • J: Relíquias</div>
   <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
     <div class="minimap-head">
       <span id="minimap-label">Região</span>
@@ -52,6 +59,8 @@ const minimap = new MinimapCanvas(root.querySelector<HTMLCanvasElement>('#minima
 
 let save: SaveData = loadProgress();
 let regionOpen = false;
+let journalOpen = false;
+let storyPlaying = false;
 let transitioning = false;
 let selectedRegionNode: WorldNodeDef = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
 
@@ -84,19 +93,22 @@ function renderHud(): void {
     ? `${city.subtitle} • ${city.biome}`
     : zone.displaySubtitle ?? 'Estrada entre cidades';
 
+  const obj = getCurrentObjective(save);
   townBanner.innerHTML = `
     <h1>${escapeHtml(displayName)}</h1>
     <p>${escapeHtml(displaySub)}</p>
+    <div class="objective-strip"><strong>Objetivo:</strong> ${escapeHtml(obj.title)}</div>
   `;
   minimapLabel.textContent = displayName;
 
   const uniqueOwned = countUniqueOwned(save);
   const muted = isSoundMuted();
   statsBar.innerHTML = `
-    <span class="badge badge-warn">Insígnias: ${save.badges.length} / 8</span>
+    <span class="badge badge-warn">Relíquias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
     <span class="badge">Cartas: ${uniqueOwned} / 136</span>
     <button type="button" class="btn btn-sm" id="btn-map-sound" title="Ativar/Desativar sons">${muted ? '🔇' : '🔊'}</button>
+    <button type="button" class="btn btn-sm" id="btn-open-journal" title="Diário da Liga [J]">Relíquias [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
     <a class="btn btn-sm" href="/deck.html?tab=shop">Loja</a>
     <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
@@ -107,6 +119,10 @@ function renderHud(): void {
     playClick();
     openRegionModal();
   });
+  statsBar.querySelector('#btn-open-journal')?.addEventListener('click', () => {
+    playClick();
+    openJournalModal();
+  });
   statsBar.querySelector('#btn-map-sound')?.addEventListener('click', () => {
     toggleSoundMuted();
     renderHud();
@@ -115,7 +131,7 @@ function renderHud(): void {
 
 function closeDialog(): void {
   dialogLayer.innerHTML = '';
-  overworld.setPaused(regionOpen);
+  overworld.setPaused(regionOpen || journalOpen || storyPlaying);
 }
 
 function showDialog(opts: {
@@ -166,13 +182,22 @@ function handleInteraction(event: InteractionEvent): void {
       });
       break;
     }
+    case 'townsfolk': {
+      playClick();
+      showDialog({
+        title: event.person.name,
+        tag: event.person.role,
+        text: `“${event.person.quote}”`,
+      });
+      break;
+    }
     case 'shop': {
       showDialog({
         title: event.shop.name,
         tag: 'Loja de Cartas',
         text: `“${event.shop.quote}”`,
-        primaryLabel: 'Abrir Loja de Pacotes & Deck',
-        primaryHref: '/deck.html',
+        primaryLabel: 'Abrir Loja de Pacotes',
+        primaryHref: '/deck.html?tab=shop',
       });
       break;
     }
@@ -257,21 +282,122 @@ function travelToTown(zoneId: string, fromZoneId?: string): void {
       mapFade.classList.remove('active');
       overworld.setPaused(false);
       transitioning = false;
+      triggerPendingStory();
     }, 60);
   }, 180);
 }
 
 function closeRegionModal(): void {
   regionOpen = false;
+  journalOpen = false;
   modalLayer.innerHTML = '';
-  overworld.setPaused(dialogLayer.innerHTML.trim().length > 0);
+  overworld.setPaused(dialogLayer.innerHTML.trim().length > 0 || storyPlaying);
 }
 
 function openRegionModal(): void {
+  journalOpen = false;
   regionOpen = true;
   overworld.setPaused(true);
   selectedRegionNode = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
   renderRegionModal();
+}
+
+function openJournalModal(): void {
+  regionOpen = false;
+  journalOpen = true;
+  overworld.setPaused(true);
+  const obj = getCurrentObjective(save);
+
+  const fragsHtml = RELIC_FRAGMENTS.map((frag) => {
+    const owned = save.badges.includes(frag.badgeId);
+    return `
+      <div class="relic-card ${owned ? 'collected' : 'locked'}" style="--relic-color:${frag.color};">
+        <div class="relic-head">
+          <span class="relic-gem">${owned ? '◆' : '◇'}</span>
+          <strong>#${frag.order} ${escapeHtml(frag.name)}</strong>
+        </div>
+        <div class="relic-city">${escapeHtml(frag.cityName)} • ${escapeHtml(frag.masterName)}</div>
+        <p>${owned ? escapeHtml(frag.lore) : 'Derrote o Mestre desta arena para despertar este fragmento.'}</p>
+      </div>
+    `;
+  }).join('');
+
+  modalLayer.innerHTML = `
+    <div class="region-modal-backdrop" id="journal-backdrop">
+      <div class="region-modal journal-modal">
+        <div class="region-modal-head">
+          <h2>Diário da Liga &amp; Relíquias Perdidas (${save.badges.length}/8)</h2>
+          <button type="button" class="btn btn-sm" id="btn-close-journal">Fechar [Esc]</button>
+        </div>
+        <div class="journal-objective">
+          <span class="badge badge-warn">Objetivo Atual</span>
+          <div>
+            <strong>${escapeHtml(obj.title)}</strong>
+            <div class="muted" style="font-size:0.78rem;">${escapeHtml(obj.detail)}</div>
+          </div>
+        </div>
+        <div class="relic-grid">${fragsHtml}</div>
+      </div>
+    </div>
+  `;
+
+  modalLayer.querySelector('#btn-close-journal')?.addEventListener('click', closeRegionModal);
+  modalLayer.querySelector('#journal-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeRegionModal();
+  });
+}
+
+function playStoryEvent(event: StoryEventDef): void {
+  storyPlaying = true;
+  overworld.setPaused(true);
+  let pageIdx = 0;
+
+  const renderPage = (): void => {
+    const page = event.pages[pageIdx];
+    const isLast = pageIdx >= event.pages.length - 1;
+    dialogLayer.innerHTML = `
+      <div class="ds-dialog ds-story-dialog" role="dialog">
+        <div class="ds-dialog-head">
+          <span class="ds-dialog-name">${escapeHtml(page.speaker)}</span>
+          <span class="badge badge-warn">${escapeHtml(event.chapterTitle)} (${pageIdx + 1}/${event.pages.length})</span>
+        </div>
+        <p class="ds-dialog-text">${escapeHtml(page.text)}</p>
+        ${isLast && event.reward ? `<div class="story-reward-box">✦ Recompensa: ${escapeHtml(event.reward.summaryText)}</div>` : ''}
+        <div class="ds-dialog-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-story-next">
+            ${isLast ? 'Concluir' : 'Próximo →'}
+          </button>
+        </div>
+      </div>
+    `;
+    dialogLayer.querySelector('#btn-story-next')?.addEventListener('click', () => {
+      playClick();
+      if (!isLast) {
+        pageIdx += 1;
+        renderPage();
+        return;
+      }
+      save = markStoryFlag(event.id, event.reward);
+      overworld.syncSave(save);
+      if (event.reward) {
+        playVictory();
+      }
+      storyPlaying = false;
+      dialogLayer.innerHTML = '';
+      overworld.setPaused(regionOpen || journalOpen);
+      renderHud();
+    });
+  };
+
+  renderPage();
+}
+
+function triggerPendingStory(): void {
+  if (storyPlaying) return;
+  const ev = findPendingStoryEvent(overworld.getActiveZoneId(), save);
+  if (ev) {
+    playStoryEvent(ev);
+  }
 }
 
 function renderRegionModal(): void {
@@ -323,13 +449,17 @@ function renderRegionModal(): void {
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (k === 'm') {
+  if (k === 'm' && !storyPlaying) {
     if (regionOpen) closeRegionModal();
     else openRegionModal();
-  } else if (k === 'escape') {
-    if (regionOpen) closeRegionModal();
+  } else if (k === 'j' && !storyPlaying) {
+    if (journalOpen) closeRegionModal();
+    else openJournalModal();
+  } else if (k === 'escape' && !storyPlaying) {
+    if (regionOpen || journalOpen) closeRegionModal();
     else if (dialogLayer.innerHTML.trim().length > 0) closeDialog();
   }
 });
 
 renderHud();
+triggerPendingStory();

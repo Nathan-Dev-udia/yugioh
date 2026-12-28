@@ -1,5 +1,5 @@
 /**
- * Mapas em tiles (22x15) das 10 cidades e arenas de
+ * Mapas em tiles (22x15) das 10 cidades e 9 rotas intermediárias de
  * "A Liga dos Duelos e as Relíquias Perdidas", estilo Pokémon HeartGold/SoulSilver.
  *
  * Legenda:
@@ -22,6 +22,17 @@ export interface MapNpcSpawn {
   x: number;
   y: number;
   facing: Facing;
+}
+
+export interface MapTownsfolk {
+  id: string;
+  x: number;
+  y: number;
+  facing: Facing;
+  name: string;
+  role: string;
+  quote: string;
+  spriteId?: string;
 }
 
 export interface MapShopKeeper {
@@ -61,6 +72,7 @@ export interface TownMapDef {
   grid: string[];
   spawn: { x: number; y: number };
   npcs: MapNpcSpawn[];
+  townsfolk?: MapTownsfolk[];
   shopKeeper?: MapShopKeeper;
   signs: MapSign[];
   exits: MapExit[];
@@ -90,6 +102,18 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     ],
     spawn: { x: 10, y: 6 },
     npcs: [{ id: 'novato-leo', x: 7, y: 6, facing: 'right' }],
+    townsfolk: [
+      {
+        id: 'folk-porto-1',
+        x: 15,
+        y: 6,
+        facing: 'left',
+        name: 'Guia Bia',
+        role: 'Moradora',
+        quote: 'Dica: clique em um espaço verde ao jogar uma carta da mão para escolher onde e em que posição invocá-la!',
+        spriteId: 'shop',
+      },
+    ],
     shopKeeper: {
       x: 17,
       y: 4,
@@ -169,6 +193,18 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     ],
     spawn: { x: 10, y: 12 },
     npcs: [{ id: 'mestre-renan', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-floresta-1',
+        x: 4,
+        y: 6,
+        facing: 'right',
+        name: 'Escoteiro Caio',
+        role: 'Treinador',
+        quote: 'Monstros Nível 5 ou 6 exigem 1 tributo! Use cartas como Fissura para abrir caminho antes de atacar.',
+        spriteId: 'novato-leo',
+      },
+    ],
     signs: [
       { x: 6, y: 4, text: 'Bosque da Lâmina — Arena #1 (Guerreiros). Mestre Renan aguarda!' },
     ],
@@ -226,7 +262,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'torre-sombras',
     biome: 'mystic',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '#..,..o..::::..o..,..#',
       '#.TT...GGGGGGGG...TT.#',
       '#.f....gggDDggg....f.#',
@@ -240,19 +276,73 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#..f...FF::::FF...f..#',
       '#...o....::::....o...#',
       '###::::::::::::::::###',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [
       { id: 'cacador-vulto', x: 10, y: 8, facing: 'down' },
       { id: 'mestre-helena', x: 10, y: 5, facing: 'down' },
     ],
+    townsfolk: [
+      {
+        id: 'folk-torre-1',
+        x: 4,
+        y: 9,
+        facing: 'right',
+        name: 'Aprendiz Sara',
+        role: 'Estudiosa',
+        quote: 'A Ordem das Sombras surgiu ontem à noite perguntando pelo Fragmento Arcano. Tenha cuidado!',
+        spriteId: 'shop',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Torre Arcana — Arena #2 (Magos). Cuidado com o Caçador das Sombras!' },
+    ],
+    chests: [
+      { id: 'chest-torre-1', x: 18, y: 9, rewardDp: 200, label: 'Baú da Torre' },
     ],
     exits: [
       { x: 10, y: 14, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
       { x: 11, y: 14, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+      { x: 10, y: 0, targetNodeId: 'rota-3', label: 'Rota 3 — Subida Nevada' },
+      { x: 11, y: 0, targetNodeId: 'rota-3', label: 'Rota 3 — Subida Nevada' },
+    ],
+  },
+
+  'rota-3': {
+    nodeId: 'rota-3',
+    biome: 'snow',
+    displayName: 'Rota 3 — Subida Nevada',
+    displaySubtitle: 'Ligação • Torre Arcana ↔ Pico dos Dragões',
+    routeBetween: ['torre-sombras', 'pico-dragoes'],
+    grid: [
+      '#########:EE:#########',
+      '##..o....::::....o..##',
+      '#...TT..::::::..~~~..#',
+      '#..f...FF::::..~~~~~.#',
+      '#......s.::::...~~~..#',
+      '#..,.:::::::::::.....#',
+      '#..o.::..TT...::.FF..#',
+      '#....::..f....::.....#',
+      '#..,.:::::::::::..o..#',
+      '#..FF....::::...TT...#',
+      '#...f....::::....f...#',
+      '#..o..,..::::..,...o.#',
+      '##.......::::.......##',
+      '#########::::#########',
+      '#########:EE:#########',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 7, y: 4, text: 'Rota 3 — Norte: Pico dos Dragões (exige 2 Insígnias) • Sul: Torre Arcana.' },
+    ],
+    chests: [
+      { id: 'chest-rota-3', x: 18, y: 7, rewardDp: 200, label: 'Baú Glacial' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
+      { x: 11, y: 14, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
       { x: 10, y: 0, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
       { x: 11, y: 0, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
     ],
@@ -262,7 +352,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'pico-dragoes',
     biome: 'snow',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '##..o..TT::::TT..o..##',
       '#...~..GGGGGGGG..~...#',
       '#..~~~.gggDDggg.~~~..#',
@@ -276,16 +366,70 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#...o....::::....o...#',
       '#..,..TT.::::.TT..,.##',
       '#########::::#########',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [{ id: 'mestre-kaio', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-pico-1',
+        x: 3,
+        y: 11,
+        facing: 'right',
+        name: 'Alpinista Igor',
+        role: 'Viajante',
+        quote: 'Dragões têm ATK altíssimo! Armadilhas como Armadura Sakuretsu ou Força do Espelho viram o jogo.',
+        spriteId: 'mestre-renan',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Pico dos Dragões — Arena #3 (Dragões). Mestre Kaio domina os céus!' },
     ],
+    chests: [
+      { id: 'chest-pico-1', x: 19, y: 10, rewardDp: 250, label: 'Baú do Cume' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
-      { x: 11, y: 14, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
+      { x: 10, y: 14, targetNodeId: 'rota-3', label: 'Rota 3 — Subida Nevada' },
+      { x: 11, y: 14, targetNodeId: 'rota-3', label: 'Rota 3 — Subida Nevada' },
+      { x: 10, y: 0, targetNodeId: 'rota-4', label: 'Rota 4 — Estrada de Ferro' },
+      { x: 11, y: 0, targetNodeId: 'rota-4', label: 'Rota 4 — Estrada de Ferro' },
+    ],
+  },
+
+  'rota-4': {
+    nodeId: 'rota-4',
+    biome: 'steel',
+    displayName: 'Rota 4 — Estrada de Ferro',
+    displaySubtitle: 'Ligação • Pico dos Dragões ↔ Cidadela de Ferro',
+    routeBetween: ['pico-dragoes', 'cidadela-ferro'],
+    grid: [
+      '#########:EE:#########',
+      '#..o.....::::.....o..#',
+      '#..FF..::::::::..FF..#',
+      '#..oo..::....::..oo..#',
+      '#...s..::.oo.::......#',
+      '#..::::::::::::::::..#',
+      '#..::..FF::::FF..::..#',
+      '#..::............::..#',
+      '#..::::::::::::::::..#',
+      '#......oo::::oo......#',
+      '#..FF....::::....FF..#',
+      '#..o.....::::.....o..#',
+      '#........::::........#',
+      '#########::::#########',
+      '#########:EE:#########',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 4, y: 4, text: 'Rota 4 — Norte: Cidadela de Ferro (exige 3 Insígnias) • Sul: Pico dos Dragões.' },
+    ],
+    chests: [
+      { id: 'chest-rota-4', x: 17, y: 7, rewardDp: 250, label: 'Baú da Ferrovia' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
+      { x: 11, y: 14, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
       { x: 10, y: 0, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
       { x: 11, y: 0, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
     ],
@@ -295,7 +439,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'cidadela-ferro',
     biome: 'steel',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '#..o.....::::.....o..#',
       '#.PPPP..GGGGGG..HHHH.#',
       '#.pbpp..ggDDgg..hdhh.#',
@@ -309,10 +453,22 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#.FF..o..::::..o..FF.#',
       '#........::::........#',
       '#########::::#########',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [{ id: 'mestre-bruno', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-cidadela-1',
+        x: 15,
+        y: 4,
+        facing: 'left',
+        name: 'Engenheira Tati',
+        role: 'Técnica',
+        quote: 'Contra o Jinzo de Bruno, Armadilhas não funcionam! Aposte em Magias como Buraco Negro ou Fissura.',
+        spriteId: 'shop',
+      },
+    ],
     shopKeeper: {
       x: 3,
       y: 4,
@@ -322,9 +478,51 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     signs: [
       { x: 7, y: 4, text: 'Cidadela de Ferro — Arena #4 (Máquinas & Controle).' },
     ],
+    chests: [
+      { id: 'chest-cidadela-1', x: 18, y: 10, rewardDp: 250, label: 'Baú de Aço' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
-      { x: 11, y: 14, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
+      { x: 10, y: 14, targetNodeId: 'rota-4', label: 'Rota 4 — Estrada de Ferro' },
+      { x: 11, y: 14, targetNodeId: 'rota-4', label: 'Rota 4 — Estrada de Ferro' },
+      { x: 10, y: 0, targetNodeId: 'rota-5', label: 'Rota 5 — Ponte da Baía' },
+      { x: 11, y: 0, targetNodeId: 'rota-5', label: 'Rota 5 — Ponte da Baía' },
+    ],
+  },
+
+  'rota-5': {
+    nodeId: 'rota-5',
+    biome: 'coast',
+    displayName: 'Rota 5 — Ponte da Baía',
+    displaySubtitle: 'Ligação • Cidadela de Ferro ↔ Porto das Marés',
+    routeBetween: ['cidadela-ferro', 'porto-mares'],
+    grid: [
+      '~~~~~~~~~:EE:~~~~~~~~~',
+      '~~..f....::::....f..~~',
+      '~..~~~..::::::..~~~..~',
+      '~.~~~~~..::::..~~~~~.~',
+      '~..~~~.s.::::...~~~..~',
+      '~..::::::::::::::::..~',
+      '~..::..f..::..f..::..~',
+      '~..::.....::.....::..~',
+      '~..::::::::::::::::..~',
+      '~..FF....::::....FF..~',
+      '~~..f....::::....f..~~',
+      '~~~..o...::::...o..~~~',
+      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~:EE:~~~~~~~~~',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 7, y: 4, text: 'Rota 5 — Norte: Porto das Marés (exige 4 Insígnias) • Sul: Cidadela de Ferro.' },
+    ],
+    chests: [
+      { id: 'chest-rota-5', x: 16, y: 7, rewardDp: 250, label: 'Baú da Maré' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
+      { x: 11, y: 14, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
       { x: 10, y: 0, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
       { x: 11, y: 0, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
     ],
@@ -334,7 +532,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'porto-mares',
     biome: 'coast',
     grid: [
-      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~:EE:~~~~~~~~~',
       '~~..o..FF::::FF..o..~~',
       '~..TT..GGGGGGGG..TT..~',
       '~..f...gggDDggg...f..~',
@@ -348,16 +546,70 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '~~~..~~..::::..~~..~~~',
       '~~~~~~~~~::::~~~~~~~~~',
       '~~~~~~~~~::::~~~~~~~~~',
-      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~:EE:~~~~~~~~~',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [{ id: 'mestre-marina', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-mares-1',
+        x: 6,
+        y: 8,
+        facing: 'right',
+        name: 'Marinheiro Beto',
+        role: 'Pescador',
+        quote: 'Um navio suspeito da Ordem das Sombras rumou para a Cratera Rubra carregando caixas de cartas!',
+        spriteId: 'novato-leo',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Porto das Marés — Arena #5 (Águas & Flip).' },
     ],
+    chests: [
+      { id: 'chest-mares-1', x: 19, y: 6, rewardDp: 300, label: 'Baú do Farol' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
-      { x: 11, y: 14, targetNodeId: 'cidadela-ferro', label: 'Cidadela de Ferro' },
+      { x: 10, y: 14, targetNodeId: 'rota-5', label: 'Rota 5 — Ponte da Baía' },
+      { x: 11, y: 14, targetNodeId: 'rota-5', label: 'Rota 5 — Ponte da Baía' },
+      { x: 10, y: 0, targetNodeId: 'rota-6', label: 'Rota 6 — Trilha das Cinzas' },
+      { x: 11, y: 0, targetNodeId: 'rota-6', label: 'Rota 6 — Trilha das Cinzas' },
+    ],
+  },
+
+  'rota-6': {
+    nodeId: 'rota-6',
+    biome: 'volcano',
+    displayName: 'Rota 6 — Trilha das Cinzas',
+    displaySubtitle: 'Ligação • Porto das Marés ↔ Cratera Rubra',
+    routeBetween: ['porto-mares', 'cratera-rubra'],
+    grid: [
+      '#########:EE:#########',
+      '#..~~~...::::...~~~..#',
+      '#..~~...::::::...~~..#',
+      '#...o....::::....o...#',
+      '#...s..::::::::......#',
+      '#..o...::.~~.::...o..#',
+      '#......::.~~.::......#',
+      '#..###.::::::::.###..#',
+      '#..o.....::::.....o..#',
+      '#..~~~...::::...~~~..#',
+      '#..o.....::::.....o..#',
+      '#..,.o...::::...o.,..#',
+      '#........::::........#',
+      '#########::::#########',
+      '#########:EE:#########',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 4, y: 4, text: 'Rota 6 — Norte: Cratera Rubra (exige 5 Insígnias) • Sul: Porto das Marés.' },
+    ],
+    chests: [
+      { id: 'chest-rota-6', x: 17, y: 6, rewardDp: 300, label: 'Baú das Cinzas' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
+      { x: 11, y: 14, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
       { x: 10, y: 0, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
       { x: 11, y: 0, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
     ],
@@ -367,7 +619,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'cratera-rubra',
     biome: 'volcano',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '#..~~~...::::...~~~..#',
       '#.~~~~..GGGGGG..~~~~.#',
       '#..~~...ggDDgg...~~..#',
@@ -381,19 +633,73 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#.###....::::....###.#',
       '#..,..o..::::..o..,..#',
       '#########::::#########',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [
       { id: 'cacador-elite', x: 10, y: 8, facing: 'down' },
       { id: 'mestre-dante', x: 10, y: 5, facing: 'down' },
     ],
+    townsfolk: [
+      {
+        id: 'folk-cratera-1',
+        x: 6,
+        y: 10,
+        facing: 'right',
+        name: 'Geóloga Lídia',
+        role: 'Pesquisadora',
+        quote: 'Os ataques perfurantes de Dante atravessam monstros em Defesa! Proteja seus Pontos de Vida.',
+        spriteId: 'shop',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Cratera Rubra — Arena #6 (Chamas & Perfurante).' },
     ],
+    chests: [
+      { id: 'chest-cratera-1', x: 18, y: 10, rewardDp: 300, label: 'Baú da Cratera' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
-      { x: 11, y: 14, targetNodeId: 'porto-mares', label: 'Porto das Marés' },
+      { x: 10, y: 14, targetNodeId: 'rota-6', label: 'Rota 6 — Trilha das Cinzas' },
+      { x: 11, y: 14, targetNodeId: 'rota-6', label: 'Rota 6 — Trilha das Cinzas' },
+      { x: 10, y: 0, targetNodeId: 'rota-7', label: 'Rota 7 — Dunas do Sol' },
+      { x: 11, y: 0, targetNodeId: 'rota-7', label: 'Rota 7 — Dunas do Sol' },
+    ],
+  },
+
+  'rota-7': {
+    nodeId: 'rota-7',
+    biome: 'desert',
+    displayName: 'Rota 7 — Dunas do Sol',
+    displaySubtitle: 'Ligação • Cratera Rubra ↔ Ruínas Douradas',
+    routeBetween: ['cratera-rubra', 'ruinas-douradas'],
+    grid: [
+      '#########:EE:#########',
+      '#..o..f..::::..f..o..#',
+      '#..TT...::::::...TT..#',
+      '#..FF....::::....FF..#',
+      '#...s..::::::::......#',
+      '#..o...::.FF.::...o..#',
+      '#......::.ff.::......#',
+      '#..TT..::::::::..TT..#',
+      '#..f.....::::.....f..#',
+      '#..FF....::::....FF..#',
+      '#..o.....::::.....o..#',
+      '#..,.....::::.....,..#',
+      '#........::::........#',
+      '#########::::#########',
+      '#########:EE:#########',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 4, y: 4, text: 'Rota 7 — Norte: Ruínas Douradas (exige 6 Insígnias) • Sul: Cratera Rubra.' },
+    ],
+    chests: [
+      { id: 'chest-rota-7', x: 17, y: 6, rewardDp: 300, label: 'Baú das Dunas' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
+      { x: 11, y: 14, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
       { x: 10, y: 0, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
       { x: 11, y: 0, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
     ],
@@ -403,7 +709,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'ruinas-douradas',
     biome: 'desert',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '#..o..f..::::..f..o..#',
       '#.TT...GGGGGGGG...TT.#',
       '#.o....gggDDggg....o.#',
@@ -417,16 +723,70 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#..,.....::::.....,..#',
       '#..FF..o.::::.o..FF..#',
       '#########::::#########',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [{ id: 'mestre-sofia', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-ruinas-1',
+        x: 2,
+        y: 10,
+        facing: 'right',
+        name: 'Arqueólogo Davi',
+        role: 'Historiador',
+        quote: 'As inscrições dizem que quando os 8 Fragmentos se unirem na Ilha Central, duas cartas lendárias despertarão!',
+        spriteId: 'mestre-renan',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Ruínas Douradas — Arena #7 (Luz & Monarcas).' },
     ],
+    chests: [
+      { id: 'chest-ruinas-1', x: 19, y: 12, rewardDp: 350, label: 'Baú Solar' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
-      { x: 11, y: 14, targetNodeId: 'cratera-rubra', label: 'Cratera Rubra' },
+      { x: 10, y: 14, targetNodeId: 'rota-7', label: 'Rota 7 — Dunas do Sol' },
+      { x: 11, y: 14, targetNodeId: 'rota-7', label: 'Rota 7 — Dunas do Sol' },
+      { x: 10, y: 0, targetNodeId: 'rota-8', label: 'Rota 8 — Desfiladeiro do Eclipse' },
+      { x: 11, y: 0, targetNodeId: 'rota-8', label: 'Rota 8 — Desfiladeiro do Eclipse' },
+    ],
+  },
+
+  'rota-8': {
+    nodeId: 'rota-8',
+    biome: 'shadow',
+    displayName: 'Rota 8 — Desfiladeiro do Eclipse',
+    displaySubtitle: 'Ligação • Ruínas Douradas ↔ Santuário do Eclipse',
+    routeBetween: ['ruinas-douradas', 'santuario-sombrio'],
+    grid: [
+      '#########:EE:#########',
+      '#..TT.o..::::..o.TT..#',
+      '#..###..::::::..###..#',
+      '#..o.....::::.....o..#',
+      '#...s..::::::::......#',
+      '#..~...::.oo.::...~..#',
+      '#..~...::.TT.::...~..#',
+      '#......::::::::......#',
+      '#..o.....::::.....o..#',
+      '#..FF....::::....FF..#',
+      '#..TT....::::....TT..#',
+      '#..o.....::::.....o..#',
+      '#........::::........#',
+      '#########::::#########',
+      '#########:EE:#########',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 4, y: 4, text: 'Rota 8 — Norte: Santuário do Eclipse (exige 7 Insígnias) • Sul: Ruínas Douradas.' },
+    ],
+    chests: [
+      { id: 'chest-rota-8', x: 16, y: 6, rewardDp: 350, label: 'Baú do Eclipse' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
+      { x: 11, y: 14, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
       { x: 10, y: 0, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
       { x: 11, y: 0, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
     ],
@@ -436,7 +796,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     nodeId: 'santuario-sombrio',
     biome: 'shadow',
     grid: [
-      '#########::::#########',
+      '#########:EE:#########',
       '#..TT.o..::::..o.TT..#',
       '#.###..GGGGGGGG..###.#',
       '#..o...gggDDggg...o..#',
@@ -450,16 +810,70 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#..,.....::::.....,..#',
       '#..TT....::::....TT..#',
       '#########::::#########',
-      '#########::::#########',
+      '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
     npcs: [{ id: 'mestre-malik', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-santuario-1',
+        x: 4,
+        y: 10,
+        facing: 'right',
+        name: 'Guardião Ivo',
+        role: 'Sentinela',
+        quote: 'Malik testa se o coração do duelista merece portar o oitavo selo. Boa sorte contra Órion na ilha!',
+        spriteId: 'cacador-vulto',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Santuário do Eclipse — Arena #8. O último selo antes do Grande Torneio!' },
     ],
+    chests: [
+      { id: 'chest-santuario-1', x: 19, y: 10, rewardDp: 350, label: 'Baú Sombrio' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
-      { x: 11, y: 14, targetNodeId: 'ruinas-douradas', label: 'Ruínas Douradas' },
+      { x: 10, y: 14, targetNodeId: 'rota-8', label: 'Rota 8 — Desfiladeiro do Eclipse' },
+      { x: 11, y: 14, targetNodeId: 'rota-8', label: 'Rota 8 — Desfiladeiro do Eclipse' },
+      { x: 10, y: 0, targetNodeId: 'rota-9', label: 'Rota 9 — Ponte da Liga' },
+      { x: 11, y: 0, targetNodeId: 'rota-9', label: 'Rota 9 — Ponte da Liga' },
+    ],
+  },
+
+  'rota-9': {
+    nodeId: 'rota-9',
+    biome: 'tournament',
+    displayName: 'Rota 9 — Ponte da Liga',
+    displaySubtitle: 'Ligação • Santuário do Eclipse ↔ Ilha do Torneio',
+    routeBetween: ['santuario-sombrio', 'ilha-torneio'],
+    grid: [
+      '~~~~~~~~~:EE:~~~~~~~~~',
+      '~~~~..f..::::..f..~~~~',
+      '~~~..FF..::::..FF..~~~',
+      '~~..ff...::::...ff..~~',
+      '~~...s..==::==......~~',
+      '~~..::::::==::::::..~~',
+      '~~..::..f.::.f..::..~~',
+      '~~..::....::....::..~~',
+      '~~..::::::==::::::..~~',
+      '~~~..FF..::::..FF..~~~',
+      '~~~~..f..::::..f..~~~~',
+      '~~~~~....::::....~~~~~',
+      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~::::~~~~~~~~~',
+      '~~~~~~~~~:EE:~~~~~~~~~',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 5, y: 4, text: 'Rota 9 — Ponte da Liga. Norte: Ilha do Grande Torneio (exige 8 Insígnias)!' },
+    ],
+    chests: [
+      { id: 'chest-rota-9', x: 16, y: 7, rewardDp: 400, label: 'Baú da Ponte' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
+      { x: 11, y: 14, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
       { x: 10, y: 0, targetNodeId: 'ilha-torneio', label: 'Ilha do Grande Torneio' },
       { x: 11, y: 0, targetNodeId: 'ilha-torneio', label: 'Ilha do Grande Torneio' },
     ],
@@ -487,12 +901,27 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     ],
     spawn: { x: 10, y: 12 },
     npcs: [{ id: 'campeao-orion', x: 10, y: 5, facing: 'down' }],
+    townsfolk: [
+      {
+        id: 'folk-ilha-1',
+        x: 3,
+        y: 6,
+        facing: 'right',
+        name: 'Juíza Helena',
+        role: 'Liga',
+        quote: 'Os holofotes do estádio estão prontos! Dê tudo de si contra o Líder Supremo Órion!',
+        spriteId: 'shop',
+      },
+    ],
     signs: [
       { x: 7, y: 4, text: 'Estádio do Grande Torneio — Aqui aguarda o Líder Supremo Órion!' },
     ],
+    chests: [
+      { id: 'chest-ilha-1', x: 18, y: 6, rewardDp: 500, label: 'Baú Real' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
-      { x: 11, y: 14, targetNodeId: 'santuario-sombrio', label: 'Santuário do Eclipse' },
+      { x: 10, y: 14, targetNodeId: 'rota-9', label: 'Rota 9 — Ponte da Liga' },
+      { x: 11, y: 14, targetNodeId: 'rota-9', label: 'Rota 9 — Ponte da Liga' },
     ],
   },
 };

@@ -9,11 +9,23 @@
 import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { getKuribohSprite, getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
-import { getTownMap, isSolidTile, MAP_COLS, MAP_ROWS, type MapChest, type MapNpcSpawn, type MapShopKeeper, type MapSign, type TownMapDef } from './townMaps.ts';
+import {
+  getTownMap,
+  isSolidTile,
+  MAP_COLS,
+  MAP_ROWS,
+  type MapChest,
+  type MapNpcSpawn,
+  type MapShopKeeper,
+  type MapSign,
+  type MapTownsfolk,
+  type TownMapDef,
+} from './townMaps.ts';
 import { getNodeById } from './worldData.ts';
 
 export type InteractionEvent =
   | { kind: 'npc'; npcId: string }
+  | { kind: 'townsfolk'; person: MapTownsfolk }
   | { kind: 'shop'; shop: MapShopKeeper }
   | { kind: 'sign'; text: string }
   | { kind: 'chest'; chest: MapChest }
@@ -191,6 +203,10 @@ export class OverworldEngine {
     return this.town.npcs.find((n) => n.x === x && n.y === y);
   }
 
+  private findTownsfolkAt(x: number, y: number): MapTownsfolk | undefined {
+    return this.town.townsfolk?.find((t) => t.x === x && t.y === y);
+  }
+
   private findSignAt(x: number, y: number): MapSign | undefined {
     return this.town.signs.find((s) => s.x === x && s.y === y);
   }
@@ -207,6 +223,7 @@ export class OverworldEngine {
     const ch = this.getCharAt(x, y);
     if (isSolidTile(ch)) return true;
     if (this.findNpcAt(x, y)) return true;
+    if (this.findTownsfolkAt(x, y)) return true;
     if (this.findChestAt(x, y)) return true;
     if (this.isShopAt(x, y)) return true;
     return false;
@@ -232,6 +249,11 @@ export class OverworldEngine {
     const npc = this.findNpcAt(tx, ty);
     if (npc) {
       this.callbacks.onInteract({ kind: 'npc', npcId: npc.id });
+      return;
+    }
+    const person = this.findTownsfolkAt(tx, ty);
+    if (person) {
+      this.callbacks.onInteract({ kind: 'townsfolk', person });
       return;
     }
     if (this.isShopAt(tx, ty) && this.town.shopKeeper) {
@@ -270,6 +292,11 @@ export class OverworldEngine {
     const npc = this.findNpcAt(fx, fy);
     if (npc) {
       this.callbacks.onInteract({ kind: 'npc', npcId: npc.id });
+      return;
+    }
+    const person = this.findTownsfolkAt(fx, fy);
+    if (person) {
+      this.callbacks.onInteract({ kind: 'townsfolk', person });
       return;
     }
     if (this.isShopAt(fx, fy) && this.town.shopKeeper) {
@@ -530,6 +557,24 @@ export class OverworldEngine {
         y: sk.y,
         draw: () => {
           ctx.drawImage(getNpcSprite('shop', 'down'), sk.x * TILE_SIZE, sk.y * TILE_SIZE - 4);
+        },
+      });
+    }
+
+    // NPCs figurantes (dicas e lore)
+    for (const person of this.town.townsfolk ?? []) {
+      entities.push({
+        y: person.y,
+        draw: () => {
+          const px = person.x * TILE_SIZE;
+          const py = person.y * TILE_SIZE - 4;
+          ctx.drawImage(getNpcSprite(person.spriteId ?? 'novato-leo', person.facing), px, py);
+          ctx.fillStyle = 'rgba(16, 26, 46, 0.85)';
+          ctx.fillRect(px + 3, py - 7, 10, 6);
+          ctx.fillStyle = '#93c5fd';
+          ctx.font = 'bold 5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('...', px + 8, py - 2);
         },
       });
     }

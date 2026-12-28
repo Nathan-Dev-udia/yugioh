@@ -42,6 +42,7 @@ export interface SaveData {
   ownedPlaymats: string[];
   equippedSleeve: string;
   equippedPlaymat: string;
+  storyFlags: string[];
 }
 
 const STARTER_EXTRA_CARDS: number[] = [
@@ -87,6 +88,7 @@ export function createDefaultSave(): SaveData {
     ownedPlaymats: ['cyber-teal'],
     equippedSleeve: 'classic',
     equippedPlaymat: 'cyber-teal',
+    storyFlags: [],
   };
 }
 
@@ -142,6 +144,7 @@ export function loadProgress(): SaveData {
         : ['cyber-teal'],
       equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
+      storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
     };
   } catch {
     return createDefaultSave();
@@ -322,6 +325,25 @@ export function setActiveDeckSlot(deckId: string): SaveData {
   }
   data.activeDeckId = target.id;
   data.customDeck = [...target.cards];
+  saveProgress(data);
+  return data;
+}
+
+export function markStoryFlag(
+  flagId: string,
+  reward?: { dp?: number; cardIds?: number[] },
+): SaveData {
+  const data = loadProgress();
+  if (data.storyFlags.includes(flagId)) {
+    return data;
+  }
+  data.storyFlags.push(flagId);
+  if (reward?.dp && reward.dp > 0) {
+    data.dp += Math.floor(reward.dp);
+  }
+  if (reward?.cardIds && reward.cardIds.length > 0) {
+    addCardsToCollection(data, reward.cardIds);
+  }
   saveProgress(data);
   return data;
 }
