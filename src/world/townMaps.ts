@@ -44,15 +44,27 @@ export interface MapExit {
   label: string;
 }
 
+export interface MapChest {
+  id: string;
+  x: number;
+  y: number;
+  rewardDp: number;
+  label: string;
+}
+
 export interface TownMapDef {
   nodeId: string;
   biome: BiomeId;
+  displayName?: string;
+  displaySubtitle?: string;
+  routeBetween?: [string, string];
   grid: string[];
   spawn: { x: number; y: number };
   npcs: MapNpcSpawn[];
   shopKeeper?: MapShopKeeper;
   signs: MapSign[];
   exits: MapExit[];
+  chests?: MapChest[];
 }
 
 export const TOWN_MAPS: Record<string, TownMapDef> = {
@@ -85,9 +97,51 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       quote: 'Bem-vindo à Loja de Cartas! Quer montar seu deck ou abrir pacotes de reforço?',
     },
     signs: [
-      { x: 6, y: 4, text: 'Vila Porto das Cartas — Ao norte fica o Bosque da Lâmina (Arena #1).' },
+      { x: 6, y: 4, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
+    ],
+    chests: [
+      { id: 'chest-porto-1', x: 18, y: 10, rewardDp: 100, label: 'Baú da Praia' },
     ],
     exits: [
+      { x: 10, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 11, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+    ],
+  },
+
+  'rota-1': {
+    nodeId: 'rota-1',
+    biome: 'grass',
+    displayName: 'Rota 1 — Trilha da Brisa',
+    displaySubtitle: 'Ligação • Vila Porto ↔ Bosque da Lâmina',
+    routeBetween: ['porto-inicial', 'floresta-lamina'],
+    grid: [
+      'TTTTTTTTT:EE:TTTTTTTTT',
+      'TT..,.f..::::..f.,..TT',
+      'T..o.....::::..~~~...T',
+      'T..f..FF.::::.~~~~~..T',
+      'T.....s..::::..~~~...T',
+      'T..,.:::::::.........T',
+      'T.TT.::..::::..FF.o..T',
+      'T..f.::..::::..f.....T',
+      'T....::::::::..,.TT..T',
+      'T..o.....::::....f...T',
+      'T..FF.,..::::..FF....T',
+      'T..f.....::::...,..o.T',
+      'TT...,...::::...f...TT',
+      'TTTTTTTTT::::TTTTTTTTT',
+      'TTTTTTTTT:EE:TTTTTTTTT',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 6, y: 4, text: 'Rota 1 — Norte: Bosque da Lâmina (Arena #1) • Sul: Vila Porto das Cartas.' },
+    ],
+    chests: [
+      { id: 'chest-rota-1', x: 16, y: 7, rewardDp: 150, label: 'Baú da Trilha' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
+      { x: 11, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
       { x: 10, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
       { x: 11, y: 0, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
     ],
@@ -118,9 +172,51 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     signs: [
       { x: 6, y: 4, text: 'Bosque da Lâmina — Arena #1 (Guerreiros). Mestre Renan aguarda!' },
     ],
+    chests: [
+      { id: 'chest-floresta-1', x: 19, y: 8, rewardDp: 150, label: 'Baú do Bosque' },
+    ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
-      { x: 11, y: 14, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
+      { x: 10, y: 14, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 11, y: 14, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 10, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+      { x: 11, y: 0, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+    ],
+  },
+
+  'rota-2': {
+    nodeId: 'rota-2',
+    biome: 'forest',
+    displayName: 'Rota 2 — Caminho das Brumas',
+    displaySubtitle: 'Ligação • Bosque ↔ Torre Arcana',
+    routeBetween: ['floresta-lamina', 'torre-sombras'],
+    grid: [
+      'TTTTTTTTT:EE:TTTTTTTTT',
+      'TT..o....::::....o..TT',
+      'T..~~~..::::::..FF...T',
+      'T.~~~~~..::::...f.,..T',
+      'T..~~~..s::::...TT...T',
+      'T...,....::::........T',
+      'T.FF..::::::::::..o..T',
+      'T..f..::..o...::..f..T',
+      'T..o..::..f...::.....T',
+      'T..,.:::::::::::.,...T',
+      'T.TT.....::::..FF.TT.T',
+      'T..f..o..::::...f....T',
+      'TT...,...::::...,...TT',
+      'TTTTTTTTT::::TTTTTTTTT',
+      'TTTTTTTTT:EE:TTTTTTTTT',
+    ],
+    spawn: { x: 10, y: 12 },
+    npcs: [],
+    signs: [
+      { x: 8, y: 4, text: 'Rota 2 — Norte: Torre Arcana (exige 1 Insígnia) • Sul: Bosque da Lâmina.' },
+    ],
+    chests: [
+      { id: 'chest-rota-2', x: 19, y: 8, rewardDp: 200, label: 'Baú das Brumas' },
+    ],
+    exits: [
+      { x: 10, y: 14, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
+      { x: 11, y: 14, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
       { x: 10, y: 0, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
       { x: 11, y: 0, targetNodeId: 'torre-sombras', label: 'Torre Arcana' },
     ],
@@ -155,8 +251,8 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 7, y: 4, text: 'Torre Arcana — Arena #2 (Magos). Cuidado com o Caçador das Sombras!' },
     ],
     exits: [
-      { x: 10, y: 14, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
-      { x: 11, y: 14, targetNodeId: 'floresta-lamina', label: 'Bosque da Lâmina' },
+      { x: 10, y: 14, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
+      { x: 11, y: 14, targetNodeId: 'rota-2', label: 'Rota 2 — Caminho das Brumas' },
       { x: 10, y: 0, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
       { x: 11, y: 0, targetNodeId: 'pico-dragoes', label: 'Pico dos Dragões' },
     ],
@@ -423,4 +519,27 @@ export function isSolidTile(ch: string): boolean {
 
 export function getTownMap(nodeId: string): TownMapDef {
   return TOWN_MAPS[nodeId] ?? TOWN_MAPS['porto-inicial'];
+}
+
+export function getDirectionalSpawn(
+  targetZoneId: string,
+  fromZoneId: string,
+): { x: number; y: number; facing: Facing } | null {
+  const target = TOWN_MAPS[targetZoneId];
+  if (!target) return null;
+  const match = target.exits.find((ex) => ex.targetNodeId === fromZoneId);
+  if (!match) return null;
+  if (match.y === 0) {
+    return { x: match.x, y: 1, facing: 'down' };
+  }
+  if (match.y === MAP_ROWS - 1) {
+    return { x: match.x, y: MAP_ROWS - 2, facing: 'up' };
+  }
+  if (match.x === 0) {
+    return { x: 1, y: match.y, facing: 'right' };
+  }
+  if (match.x === MAP_COLS - 1) {
+    return { x: MAP_COLS - 2, y: match.y, facing: 'left' };
+  }
+  return { x: match.x, y: match.y, facing: 'down' };
 }

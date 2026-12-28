@@ -1,15 +1,19 @@
 import './styles/base.css';
 import './styles/worldmap.css';
 import { getNpcById } from './duel/npcs.ts';
+import { isSoundMuted, playClick, playPhase, playVictory, toggleSoundMuted } from './duel/sound.ts';
 import {
+  claimWorldChest,
   countUniqueOwned,
   isNodeUnlocked,
   loadProgress,
   setCurrentNode,
   type SaveData,
 } from './game/progress.ts';
+import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { OverworldEngine, type InteractionEvent } from './world/overworldEngine.ts';
 import { RegionMapCanvas } from './world/regionMapCanvas.ts';
+import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
 const root = document.querySelector<HTMLDivElement>('#map-root');
@@ -23,7 +27,15 @@ root.innerHTML = `
     <div class="town-banner" id="town-banner"></div>
     <div class="map-stats-bar" id="map-stats-bar"></div>
   </header>
-  <div class="map-hint">WASD / Setas: andar • E / Clique: interagir • M: Mapa da Região</div>
+  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Clique: interagir • M: Mapa</div>
+  <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
+    <div class="minimap-head">
+      <span id="minimap-label">Região</span>
+      <span class="minimap-key">M</span>
+    </div>
+    <canvas id="minimap-canvas" width="212" height="128"></canvas>
+  </button>
+  <div class="map-fade" id="map-fade"></div>
   <div id="dialog-layer"></div>
   <div id="modal-layer"></div>
 `;
@@ -33,9 +45,14 @@ const townBanner = root.querySelector<HTMLDivElement>('#town-banner')!;
 const statsBar = root.querySelector<HTMLDivElement>('#map-stats-bar')!;
 const dialogLayer = root.querySelector<HTMLDivElement>('#dialog-layer')!;
 const modalLayer = root.querySelector<HTMLDivElement>('#modal-layer')!;
+const mapFade = root.querySelector<HTMLDivElement>('#map-fade')!;
+const minimapLabel = root.querySelector<HTMLSpanElement>('#minimap-label')!;
+const minimapCard = root.querySelector<HTMLButtonElement>('#minimap-card')!;
+const minimap = new MinimapCanvas(root.querySelector<HTMLCanvasElement>('#minimap-canvas')!);
 
 let save: SaveData = loadProgress();
 let regionOpen = false;
+let transitioning = false;
 let selectedRegionNode: WorldNodeDef = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
 
 function escapeHtml(text: string): string {
@@ -48,27 +65,52 @@ function escapeHtml(text: string): string {
 
 const overworld = new OverworldEngine(canvas, save, {
   onInteract: (event) => handleInteraction(event),
+  onFrame: (zoneId, _px, py, timeSec) => {
+    minimap.render(save, zoneId, py, timeSec);
+  },
+});
+
+minimapCard.addEventListener('click', () => {
+  playClick();
+  openRegionModal();
 });
 
 function renderHud(): void {
-  const node = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
+  const activeId = overworld.getActiveZoneId();
+  const city = getNodeById(activeId);
+  const zone = getTownMap(activeId);
+  const displayName = city ? city.name : zone.displayName ?? 'Rota';
+  const displaySub = city
+    ? `${city.subtitle} • ${city.biome}`
+    : zone.displaySubtitle ?? 'Estrada entre cidades';
+
   townBanner.innerHTML = `
-    <h1>${escapeHtml(node.name)}</h1>
-    <p>${escapeHtml(node.subtitle)} • ${escapeHtml(node.biome)}</p>
+    <h1>${escapeHtml(displayName)}</h1>
+    <p>${escapeHtml(displaySub)}</p>
   `;
+  minimapLabel.textContent = displayName;
 
   const uniqueOwned = countUniqueOwned(save);
+  const muted = isSoundMuted();
   statsBar.innerHTML = `
     <span class="badge badge-warn">Insígnias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
     <span class="badge">Cartas: ${uniqueOwned} / 136</span>
+    <button type="button" class="btn btn-sm" id="btn-map-sound" title="Ativar/Desativar sons">${muted ? '🔇' : '🔊'}</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
-    <a class="btn btn-sm" href="/deck.html">Deck &amp; Pacotes</a>
+    <a class="btn btn-sm" href="/deck.html?tab=shop">Loja</a>
     <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
     <a class="btn btn-sm" href="/">← Menu</a>
   `;
 
-  statsBar.querySelector('#btn-open-region')?.addEventListener('click', openRegionModal);
+  statsBar.querySelector('#btn-open-region')?.addEventListener('click', () => {
+    playClick();
+    openRegionModal();
+  });
+  statsBar.querySelector('#btn-map-sound')?.addEventListener('click', () => {
+    toggleSoundMuted();
+    renderHud();
+  });
 }
 
 function closeDialog(): void {
@@ -135,13 +177,37 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     }
     case 'sign': {
+      playClick();
       showDialog({
         title: 'Placa',
         text: event.text,
       });
       break;
     }
+    case 'chest': {
+      const res = claimWorldChest(event.chest.id, event.chest.rewardDp);
+      save = res.save;
+      overworld.syncSave(save);
+      renderHud();
+      if (res.claimed) {
+        playVictory();
+        showDialog({
+          title: event.chest.label,
+          tag: `+${event.chest.rewardDp} DP`,
+          text: `Você encontrou ${event.chest.rewardDp} Duel Points escondidos no mapa!`,
+        });
+      } else {
+        playClick();
+        showDialog({
+          title: event.chest.label,
+          tag: 'Vazio',
+          text: 'Você já abriu este baú.',
+        });
+      }
+      break;
+    }
     case 'locked_exit': {
+      playClick();
       showDialog({
         title: 'Rota bloqueada',
         tag: `Exige ${event.requiresBadges} insígnias`,
@@ -150,10 +216,11 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     }
     case 'enter_exit': {
-      travelToTown(event.targetNodeId);
+      travelToTown(event.targetNodeId, event.fromZoneId);
       break;
     }
     case 'kuriboh': {
+      playClick();
       showDialog({
         title: 'Kuriboh',
         tag: 'Parceiro',
@@ -164,17 +231,34 @@ function handleInteraction(event: InteractionEvent): void {
   }
 }
 
-function travelToTown(nodeId: string): void {
-  const target = getNodeById(nodeId);
-  if (!target || !isNodeUnlocked(target, save)) return;
-  setCurrentNode(nodeId);
-  save = loadProgress();
-  selectedRegionNode = target;
-  overworld.syncSave(save);
-  overworld.loadTown(nodeId);
-  renderHud();
-  closeRegionModal();
-  closeDialog();
+function travelToTown(zoneId: string, fromZoneId?: string): void {
+  if (transitioning) return;
+  const city = getNodeById(zoneId);
+  if (city && !isNodeUnlocked(city, save)) return;
+
+  transitioning = true;
+  overworld.setPaused(true);
+  playPhase();
+  mapFade.classList.add('active');
+
+  window.setTimeout(() => {
+    if (city) {
+      setCurrentNode(zoneId);
+      save = loadProgress();
+      selectedRegionNode = city;
+    }
+    const dirSpawn = fromZoneId ? getDirectionalSpawn(zoneId, fromZoneId) : null;
+    overworld.syncSave(save);
+    overworld.loadTown(zoneId, dirSpawn ?? undefined);
+    renderHud();
+    closeRegionModal();
+    closeDialog();
+    window.setTimeout(() => {
+      mapFade.classList.remove('active');
+      overworld.setPaused(false);
+      transitioning = false;
+    }, 60);
+  }, 180);
 }
 
 function closeRegionModal(): void {

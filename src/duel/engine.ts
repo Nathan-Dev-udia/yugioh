@@ -1505,7 +1505,7 @@ export class DuelEngine implements CardLookup {
         minSelect: 1,
         maxSelect: 1,
         options,
-        canCancel: false,
+        canCancel: true,
         context: {
           type: 'REBORN_SELECT_GY',
           caster,
@@ -2673,6 +2673,16 @@ export class DuelEngine implements CardLookup {
       this.resumePendingBattleIfAny();
     } else if (ctx.type === 'DESTROY_ST_TARGET' && ctx.resumeBattle) {
       this.resumePendingBattleIfAny();
+    } else if (ctx.type === 'REBORN_SELECT_GY' && ctx.mode === 'call_of_the_haunted') {
+      const stList = this.state.players[ctx.caster].spellsTraps;
+      const trapSlot = stList.find((st) => st !== null && st.card.uid === ctx.linkUid);
+      if (trapSlot) {
+        trapSlot.faceUp = false;
+      }
+      this.addLog(`${this.state.players[ctx.caster].name} cancelou Chamado dos Assombrados (voltou para virada para baixo).`, 'info');
+      if (ctx.resumeBattle) {
+        this.resumePendingBattleIfAny();
+      }
     } else {
       this.addLog(`Ação cancelada por ${this.state.players[prompt.player].name}.`, 'info');
     }

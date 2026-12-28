@@ -9,19 +9,21 @@
 import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { getKuribohSprite, getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
-import { getTownMap, isSolidTile, MAP_COLS, MAP_ROWS, type MapNpcSpawn, type MapShopKeeper, type MapSign, type TownMapDef } from './townMaps.ts';
+import { getTownMap, isSolidTile, MAP_COLS, MAP_ROWS, type MapChest, type MapNpcSpawn, type MapShopKeeper, type MapSign, type TownMapDef } from './townMaps.ts';
 import { getNodeById } from './worldData.ts';
 
 export type InteractionEvent =
   | { kind: 'npc'; npcId: string }
   | { kind: 'shop'; shop: MapShopKeeper }
   | { kind: 'sign'; text: string }
+  | { kind: 'chest'; chest: MapChest }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
-  | { kind: 'enter_exit'; targetNodeId: string }
+  | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string }
   | { kind: 'kuriboh' };
 
 export interface OverworldCallbacks {
   onInteract(event: InteractionEvent): void;
+  onFrame?(zoneId: string, px: number, py: number, timeSec: number): void;
 }
 
 const CHAR_TO_TILE: Record<string, TileKey> = {
@@ -115,11 +117,19 @@ export class OverworldEngine {
     this.save = save;
   }
 
-  public loadTown(nodeId: string, spawnOverride?: { x: number; y: number }): void {
+  public getActiveZoneId(): string {
+    return this.town.nodeId;
+  }
+
+  public getPlayerPos(): { x: number; y: number } {
+    return { x: this.px, y: this.py };
+  }
+
+  public loadTown(nodeId: string, spawnOverride?: { x: number; y: number; facing?: Facing }): void {
     this.town = getTownMap(nodeId);
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
-    this.facing = 'down';
+    this.facing = spawnOverride?.facing ?? 'down';
   }
 
   private placeAtSpawn(x: number, y: number): void {
@@ -185,6 +195,10 @@ export class OverworldEngine {
     return this.town.signs.find((s) => s.x === x && s.y === y);
   }
 
+  private findChestAt(x: number, y: number): MapChest | undefined {
+    return this.town.chests?.find((c) => c.x === x && c.y === y);
+  }
+
   private isShopAt(x: number, y: number): boolean {
     return !!this.town.shopKeeper && this.town.shopKeeper.x === x && this.town.shopKeeper.y === y;
   }
@@ -193,7 +207,24 @@ export class OverworldEngine {
     const ch = this.getCharAt(x, y);
     if (isSolidTile(ch)) return true;
     if (this.findNpcAt(x, y)) return true;
+    if (this.findChestAt(x, y)) return true;
     if (this.isShopAt(x, y)) return true;
+    return false;
+  }
+
+  private interactDoorAt(tx: number, ty: number): boolean {
+    const ch = this.getCharAt(tx, ty);
+    if (ch === 'b' && this.town.shopKeeper) {
+      this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
+      return true;
+    }
+    if (ch === 'D') {
+      const boss = this.town.npcs.find((n) => n.id.startsWith('mestre-') || n.id.startsWith('campeao-'));
+      if (boss) {
+        this.callbacks.onInteract({ kind: 'npc', npcId: boss.id });
+        return true;
+      }
+    }
     return false;
   }
 
@@ -207,9 +238,17 @@ export class OverworldEngine {
       this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
       return;
     }
+    const chest = this.findChestAt(tx, ty);
+    if (chest) {
+      this.callbacks.onInteract({ kind: 'chest', chest });
+      return;
+    }
     const sign = this.findSignAt(tx, ty);
     if (sign) {
       this.callbacks.onInteract({ kind: 'sign', text: sign.text });
+      return;
+    }
+    if (this.interactDoorAt(tx, ty)) {
       return;
     }
     if (tx === Math.round(this.kx) && ty === Math.round(this.ky)) {
@@ -237,9 +276,17 @@ export class OverworldEngine {
       this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
       return;
     }
+    const chest = this.findChestAt(fx, fy);
+    if (chest) {
+      this.callbacks.onInteract({ kind: 'chest', chest });
+      return;
+    }
     const sign = this.findSignAt(fx, fy);
     if (sign) {
       this.callbacks.onInteract({ kind: 'sign', text: sign.text });
+      return;
+    }
+    if (this.interactDoorAt(fx, fy)) {
       return;
     }
     if (fx === Math.round(this.kTargetX) && fy === Math.round(this.kTargetY)) {
@@ -257,8 +304,7 @@ export class OverworldEngine {
 
   private tryUseExit(targetNodeId: string): void {
     const target = getNodeById(targetNodeId);
-    if (!target) return;
-    if (!isNodeUnlocked(target, this.save)) {
+    if (target && !isNodeUnlocked(target, this.save)) {
       this.callbacks.onInteract({
         kind: 'locked_exit',
         targetName: target.name,
@@ -266,7 +312,11 @@ export class OverworldEngine {
       });
       return;
     }
-    this.callbacks.onInteract({ kind: 'enter_exit', targetNodeId });
+    this.callbacks.onInteract({
+      kind: 'enter_exit',
+      targetNodeId,
+      fromZoneId: this.town.nodeId,
+    });
   }
 
   private tryStartStep(dir: Facing): void {
@@ -314,7 +364,8 @@ export class OverworldEngine {
     }
 
     if (this.moveProgress < 1) {
-      this.moveProgress = Math.min(1, this.moveProgress + dt * 5.8);
+      const speed = this.keys.has('shift') ? 9.2 : 5.8;
+      this.moveProgress = Math.min(1, this.moveProgress + dt * speed);
       this.px = this.startX + (this.targetX - this.startX) * this.moveProgress;
       this.py = this.startY + (this.targetY - this.startY) * this.moveProgress;
       this.kx = this.kStartX + (this.kTargetX - this.kStartX) * this.moveProgress;
@@ -391,6 +442,53 @@ export class OverworldEngine {
     // 2. Entidades ordenadas por Y (depth sort estilo Pokémon DS)
     const entities: Array<{ y: number; draw: () => void }> = [];
 
+    // Setas animadas nas saídas de rota
+    const arrowBob = Math.round(Math.sin(this.elapsed * 5) * 1.5);
+    for (const ex of this.town.exits) {
+      if (ex.y === 0 || ex.y === MAP_ROWS - 1) {
+        ctx.fillStyle = 'rgba(255, 224, 130, 0.92)';
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const tx = ex.x * TILE_SIZE + TILE_SIZE / 2;
+        const ty = ex.y === 0 ? 11 + arrowBob : ex.y * TILE_SIZE + 12 - arrowBob;
+        ctx.fillText(ex.y === 0 ? '▲' : '▼', tx, ty);
+      }
+    }
+
+    // Baús de DP pixel art
+    for (const chest of this.town.chests ?? []) {
+      const opened = this.save.openedChests.includes(chest.id);
+      entities.push({
+        y: chest.y,
+        draw: () => {
+          const cx = chest.x * TILE_SIZE + 2;
+          const cy = chest.y * TILE_SIZE + 3;
+          // Sombra
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.fillRect(cx + 1, cy + 10, 10, 2);
+          // Contorno
+          ctx.fillStyle = '#1b1410';
+          ctx.fillRect(cx, cy, 12, 11);
+          if (opened) {
+            ctx.fillStyle = '#5c4028';
+            ctx.fillRect(cx + 1, cy + 5, 10, 5);
+            ctx.fillStyle = '#3b2616';
+            ctx.fillRect(cx + 1, cy + 2, 10, 3);
+          } else {
+            ctx.fillStyle = '#c27b1c';
+            ctx.fillRect(cx + 1, cy + 1, 10, 9);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(cx + 1, cy + 1, 10, 3);
+            ctx.fillRect(cx + 5, cy + 4, 2, 3);
+            if (animFrame === 0) {
+              ctx.fillStyle = '#fff9d6';
+              ctx.fillRect(cx + 2, cy - 2, 2, 2);
+            }
+          }
+        },
+      });
+    }
+
     // Kuriboh parceiro
     entities.push({
       y: this.ky,
@@ -462,6 +560,7 @@ export class OverworldEngine {
     for (const e of entities) e.draw();
 
     ctx.restore();
+    this.callbacks.onFrame?.(this.town.nodeId, this.px, this.py, this.elapsed);
   }
 
   private readonly loop = (now: number): void => {

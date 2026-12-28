@@ -183,3 +183,23 @@ export function playDefeat(): void {
     tone(n, n * 0.96, i === notes.length - 1 ? 0.42 : 0.18, 'sawtooth', 0.055, i * 0.13);
   });
 }
+
+export function playBossSummon(): void {
+  // Acorde grave dramático + ascensão brilhante + impacto final
+  tone(110, 146.8, 0.55, 'sawtooth', 0.06, 0);
+  tone(164.8, 220, 0.5, 'triangle', 0.065, 0.04);
+  noiseBurst(0.28, 760, 0.055, 0.06);
+  const rise = [293.7, 369.9, 440, 587.3, 880];
+  rise.forEach((freq, idx) => {
+    tone(freq, freq * 1.015, idx === rise.length - 1 ? 0.62 : 0.2, 'triangle', 0.068, 0.14 + idx * 0.095);
+  });
+  tone(130.8, 98, 0.48, 'sawtooth', 0.05, 0.58);
+}
+
+export function playDuelStart(): void {
+  // Impacto rápido de abertura para o splash "DUELO!"
+  noiseBurst(0.18, 1500, 0.075, 0);
+  tone(196, 130.8, 0.22, 'sawtooth', 0.07, 0);
+  tone(392, 587.3, 0.18, 'triangle', 0.065, 0.06);
+  tone(784, 784, 0.34, 'triangle', 0.07, 0.14);
+}

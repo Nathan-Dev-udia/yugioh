@@ -9,7 +9,7 @@ import type { CardCatalog, CardDef } from './cards/types.ts';
 import { chooseAiAction } from './duel/ai.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
 import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
-import { captureBoardSnapshot, playTransitionFx } from './duel/fx.ts';
+import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
 import {
@@ -141,8 +141,21 @@ function resetTutorialFlags(): void {
   tutorialAttackCompleted = false;
 }
 
-function startNewDuel(pDeckId: string, oDeckId: string, watch: boolean, seed?: number): void {
+function applyEquippedCosmetics(): void {
+  const save = loadProgress();
+  document.body.dataset.playmat = save.equippedPlaymat;
+  document.body.dataset.sleeve = save.equippedSleeve;
+}
+
+function startNewDuel(
+  pDeckId: string,
+  oDeckId: string,
+  watch: boolean,
+  seed?: number,
+  skipSplash = false,
+): void {
   stopBotTimer();
+  applyEquippedCosmetics();
   playerDeckId = pDeckId;
   opponentDeckId = oDeckId;
   watchMode = watch;
@@ -195,6 +208,12 @@ function startNewDuel(pDeckId: string, oDeckId: string, watch: boolean, seed?: n
   inspectedCardId = firstHand ? firstHand.cardId : null;
 
   render();
+  if (!watch && !tutorialSelectOpen && !skipSplash) {
+    playDuelStartSplash(
+      engine.state.players.player.name,
+      engine.state.players.opponent.name,
+    );
+  }
   scheduleBotStepIfNeeded();
 }
 
@@ -1196,43 +1215,18 @@ function renderContextualActions(): string {
   if (!engine || watchMode || engine.state.winner || engine.state.pendingPrompt || !selection) {
     return `<div class="arena-actions arena-actions-idle"></div>`;
   }
+  if (selection.kind === 'hand') {
+    // Cartas da mão usam os espaços verdes do campo — sem faixa redundante de ações
+    return `<div class="arena-actions arena-actions-idle"></div>`;
+  }
   const avail = engine.getAvailableActions('player');
   const buttons: string[] = [];
   let label = '';
-  let hint = '';
 
-  if (selection.kind === 'hand') {
-    const uid = selection.uid;
-    const inst = engine.state.players.player.hand.find((c) => c.uid === uid);
-    if (!inst) return '';
-    const def = engine.getCard(inst.cardId);
-    label = def.name;
-    const tribs = getRequiredTributes(def);
-    const tribText = tribs > 0 ? ` (${tribs} trib.)` : '';
-    const slotSuffix = pendingPlacement && pendingPlacement.slotIndex >= 0 ? ` data-slot="${pendingPlacement.slotIndex}"` : '';
-
-    if (avail.canSpecialSummonHand.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="SPECIAL_SUMMON_HAND" data-uid="${uid}"${slotSuffix}>Inv. Especial</button>`);
-    }
-    if (avail.canSummon.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-ok btn-sm" data-act="NORMAL_SUMMON" data-uid="${uid}"${slotSuffix}>Invocar ATK${tribText}</button>`);
-    }
-    if (avail.canSetMonster.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_MONSTER" data-uid="${uid}"${slotSuffix}>Baixar DEF${tribText}</button>`);
-    }
-    if (avail.canActivateSpellHand.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-act="ACTIVATE_SPELL_HAND" data-uid="${uid}"${slotSuffix}>Ativar Magia</button>`);
-    }
-    if (avail.canSetSpellTrap.includes(uid)) {
-      buttons.push(`<button type="button" class="btn btn-sm" data-act="SET_SPELL_TRAP" data-uid="${uid}"${slotSuffix}>Baixar M/A</button>`);
-    }
-    if (buttons.length > 0 && !pendingPlacement) {
-      hint = '<span class="hint-pill">Clique em um espaço verde no campo ou use os botões →</span>';
-    }
-  } else if (selection.kind === 'player_monster') {
+  if (selection.kind === 'player_monster') {
     const idx = selection.slotIndex;
     const slot = engine.state.players.player.monsters[idx];
-    if (!slot) return '';
+    if (!slot) return `<div class="arena-actions arena-actions-idle"></div>`;
     label = engine.getCard(slot.card.cardId).name;
     if (avail.canAttack.includes(idx)) {
       buttons.push(`<button type="button" class="btn btn-danger btn-sm" data-act="DECLARE_ATTACK" data-slot="${idx}">⚔ Atacar</button>`);
@@ -1249,18 +1243,21 @@ function renderContextualActions(): string {
   } else if (selection.kind === 'player_st') {
     const idx = selection.slotIndex;
     const slot = engine.state.players.player.spellsTraps[idx];
-    if (!slot) return '';
+    if (!slot) return `<div class="arena-actions arena-actions-idle"></div>`;
     label = engine.getCard(slot.card.cardId).name;
     if (avail.canActivateSetST.includes(idx)) {
       buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-act="ACTIVATE_SET_ST" data-slot="${idx}">Ativar Carta</button>`);
     }
   }
 
+  if (buttons.length === 0) {
+    return `<div class="arena-actions arena-actions-idle"></div>`;
+  }
+
   return `
     <div class="arena-actions">
       <strong style="font-size:0.8rem; color:#ffe08a;">${escapeHtml(label)}:</strong>
-      ${hint}
-      ${buttons.length > 0 ? buttons.join('') : '<span class="muted" style="font-size:0.78rem;">Sem ações disponíveis agora.</span>'}
+      ${buttons.join('')}
     </div>
   `;
 }
@@ -1946,6 +1943,16 @@ function bindEvents(): void {
       const cardId = Number(btn.dataset.cardId);
       if (cardId) inspectedCardId = cardId;
 
+      const rerenderKeepPromptScroll = (): void => {
+        const promptScroll = app!.querySelector<HTMLElement>('.arena-prompt')?.scrollTop ?? 0;
+        const optsScroll = app!.querySelector<HTMLElement>('.prompt-options')?.scrollTop ?? 0;
+        render();
+        const promptEl = app!.querySelector<HTMLElement>('.arena-prompt');
+        const optsEl = app!.querySelector<HTMLElement>('.prompt-options');
+        if (promptEl) promptEl.scrollTop = promptScroll;
+        if (optsEl) optsEl.scrollTop = optsScroll;
+      };
+
       if (prompt.maxSelect === 1) {
         if (isPreviewBeforeConfirmPrompt(prompt) && !optObj?.isPass) {
           if (promptSelection[0] === optId) {
@@ -1953,7 +1960,7 @@ function bindEvents(): void {
           } else {
             playClick();
             promptSelection = [optId];
-            render();
+            rerenderKeepPromptScroll();
           }
           return;
         }
@@ -1965,7 +1972,7 @@ function bindEvents(): void {
         } else if (promptSelection.length < prompt.maxSelect) {
           promptSelection = [...promptSelection, optId];
         }
-        render();
+        rerenderKeepPromptScroll();
       }
     });
   });
@@ -2017,7 +2024,13 @@ async function bootstrap(): Promise<void> {
       activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
     }
 
-    startNewDuel(initialDeck, 'dragao', false, tutorialMode ? 777 : activeNpc ? undefined : 42);
+    startNewDuel(
+      initialDeck,
+      'dragao',
+      false,
+      tutorialMode ? 777 : activeNpc ? undefined : 42,
+      botParam === 'auto',
+    );
     if (botParam === 'auto' && !activeNpc && !tutorialMode) {
       runBatchBotTest(12);
     }

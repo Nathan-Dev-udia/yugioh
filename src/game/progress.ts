@@ -18,17 +18,30 @@ export const MIN_DECK_SIZE = 30;
 export const MAX_DECK_SIZE = 40;
 export const MAX_COPIES_PER_CARD = 3;
 
+export interface SavedDeckEntry {
+  id: string;
+  name: string;
+  cards: number[];
+}
+
 export interface SaveData {
   version: 1;
   dp: number;
   collection: Record<number, number>;
   customDeck: number[];
+  savedDecks: SavedDeckEntry[];
+  activeDeckId: string;
   wins: number;
   losses: number;
   packsOpened: number;
   defeatedNpcs: string[];
   badges: string[];
   currentNodeId: string;
+  openedChests: string[];
+  ownedSleeves: string[];
+  ownedPlaymats: string[];
+  equippedSleeve: string;
+  equippedPlaymat: string;
 }
 
 const STARTER_EXTRA_CARDS: number[] = [
@@ -61,12 +74,19 @@ export function createDefaultSave(): SaveData {
     dp: 1200,
     collection,
     customDeck: [...DECK_MAGO.cards],
+    savedDecks: [{ id: 'deck-1', name: 'Deck Principal', cards: [...DECK_MAGO.cards] }],
+    activeDeckId: 'deck-1',
     wins: 0,
     losses: 0,
     packsOpened: 0,
     defeatedNpcs: [],
     badges: [],
     currentNodeId: 'porto-inicial',
+    openedChests: [],
+    ownedSleeves: ['classic'],
+    ownedPlaymats: ['cyber-teal'],
+    equippedSleeve: 'classic',
+    equippedPlaymat: 'cyber-teal',
   };
 }
 
@@ -84,17 +104,44 @@ export function loadProgress(): SaveData {
       saveProgress(initial);
       return initial;
     }
+    const customDeck = Array.isArray(parsed.customDeck) ? parsed.customDeck : [...DECK_MAGO.cards];
+    const savedDecks: SavedDeckEntry[] =
+      Array.isArray(parsed.savedDecks) && parsed.savedDecks.length > 0
+        ? parsed.savedDecks
+            .filter(
+              (d): d is SavedDeckEntry =>
+                Boolean(d) && typeof d.id === 'string' && typeof d.name === 'string' && Array.isArray(d.cards),
+            )
+            .map((d) => ({ id: d.id, name: d.name.trim() || 'Sem Nome', cards: [...d.cards] }))
+        : [{ id: 'deck-1', name: 'Deck Principal', cards: [...customDeck] }];
+    const activeDeckId =
+      typeof parsed.activeDeckId === 'string' && savedDecks.some((d) => d.id === parsed.activeDeckId)
+        ? parsed.activeDeckId
+        : savedDecks[0].id;
+    const activeDeck = savedDecks.find((d) => d.id === activeDeckId) ?? savedDecks[0];
+
     return {
       version: 1,
       dp: Math.max(0, Math.floor(parsed.dp)),
       collection: parsed.collection,
-      customDeck: Array.isArray(parsed.customDeck) ? parsed.customDeck : [...DECK_MAGO.cards],
+      customDeck: [...activeDeck.cards],
+      savedDecks,
+      activeDeckId,
       wins: Number(parsed.wins ?? 0),
       losses: Number(parsed.losses ?? 0),
       packsOpened: Number(parsed.packsOpened ?? 0),
       defeatedNpcs: Array.isArray(parsed.defeatedNpcs) ? parsed.defeatedNpcs : [],
       badges: Array.isArray(parsed.badges) ? parsed.badges : [],
       currentNodeId: typeof parsed.currentNodeId === 'string' ? parsed.currentNodeId : 'porto-inicial',
+      openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
+      ownedSleeves: Array.isArray(parsed.ownedSleeves) && parsed.ownedSleeves.length > 0
+        ? Array.from(new Set(['classic', ...parsed.ownedSleeves]))
+        : ['classic'],
+      ownedPlaymats: Array.isArray(parsed.ownedPlaymats) && parsed.ownedPlaymats.length > 0
+        ? Array.from(new Set(['cyber-teal', ...parsed.ownedPlaymats]))
+        : ['cyber-teal'],
+      equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
+      equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
     };
   } catch {
     return createDefaultSave();
@@ -167,6 +214,116 @@ export function setCurrentNode(nodeId: string): void {
   const data = loadProgress();
   data.currentNodeId = nodeId;
   saveProgress(data);
+}
+
+export function claimWorldChest(chestId: string, rewardDp: number): { save: SaveData; claimed: boolean } {
+  const data = loadProgress();
+  if (data.openedChests.includes(chestId)) {
+    return { save: data, claimed: false };
+  }
+  data.openedChests.push(chestId);
+  data.dp += Math.max(0, Math.floor(rewardDp));
+  saveProgress(data);
+  return { save: data, claimed: true };
+}
+
+export function buyAccessory(
+  kind: 'sleeve' | 'playmat',
+  id: string,
+  priceDp: number,
+): { ok: boolean; reason?: 'owned' | 'dp'; data: SaveData } {
+  const data = loadProgress();
+  const owned = kind === 'sleeve' ? data.ownedSleeves : data.ownedPlaymats;
+  if (owned.includes(id)) {
+    return { ok: false, reason: 'owned', data };
+  }
+  const cost = Math.max(0, Math.floor(priceDp));
+  if (data.dp < cost) {
+    return { ok: false, reason: 'dp', data };
+  }
+  data.dp -= cost;
+  owned.push(id);
+  if (kind === 'sleeve') {
+    data.equippedSleeve = id;
+  } else {
+    data.equippedPlaymat = id;
+  }
+  saveProgress(data);
+  return { ok: true, data };
+}
+
+export function equipAccessory(kind: 'sleeve' | 'playmat', id: string): SaveData {
+  const data = loadProgress();
+  const owned = kind === 'sleeve' ? data.ownedSleeves : data.ownedPlaymats;
+  if (!owned.includes(id)) {
+    return data;
+  }
+  if (kind === 'sleeve') {
+    data.equippedSleeve = id;
+  } else {
+    data.equippedPlaymat = id;
+  }
+  saveProgress(data);
+  return data;
+}
+
+export function saveDeckSlot(deckId: string, name: string, cards: number[]): SaveData {
+  const data = loadProgress();
+  const cleanName = name.trim() || 'Deck Sem Nome';
+  const existing = data.savedDecks.find((d) => d.id === deckId);
+  if (existing) {
+    existing.name = cleanName;
+    existing.cards = [...cards];
+  } else {
+    data.savedDecks.push({ id: deckId, name: cleanName, cards: [...cards] });
+  }
+  if (data.activeDeckId === deckId) {
+    data.customDeck = [...cards];
+  }
+  saveProgress(data);
+  return data;
+}
+
+export function createNewDeckSlot(
+  name: string,
+  cards: number[] = [],
+): { data: SaveData; deck: SavedDeckEntry } {
+  const data = loadProgress();
+  const newId = `deck-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const deck: SavedDeckEntry = {
+    id: newId,
+    name: name.trim() || `Deck ${data.savedDecks.length + 1}`,
+    cards: [...cards],
+  };
+  data.savedDecks.push(deck);
+  saveProgress(data);
+  return { data, deck };
+}
+
+export function deleteDeckSlot(deckId: string): SaveData {
+  const data = loadProgress();
+  if (data.savedDecks.length <= 1) {
+    return data;
+  }
+  data.savedDecks = data.savedDecks.filter((d) => d.id !== deckId);
+  if (!data.savedDecks.some((d) => d.id === data.activeDeckId)) {
+    data.activeDeckId = data.savedDecks[0].id;
+    data.customDeck = [...data.savedDecks[0].cards];
+  }
+  saveProgress(data);
+  return data;
+}
+
+export function setActiveDeckSlot(deckId: string): SaveData {
+  const data = loadProgress();
+  const target = data.savedDecks.find((d) => d.id === deckId);
+  if (!target) {
+    return data;
+  }
+  data.activeDeckId = target.id;
+  data.customDeck = [...target.cards];
+  saveProgress(data);
+  return data;
 }
 
 export function isNodeUnlocked(node: WorldNodeDef, data: SaveData): boolean {

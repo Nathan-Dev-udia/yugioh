@@ -199,3 +199,70 @@
   border-radius: 8px;
   padding: 0.55rem 0.75rem;
 }
+
+/* Minimapa ao vivo no canto inferior direito */
+.minimap-card {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 12;
+  padding: 0.28rem;
+  border-radius: 9px;
+  background: rgba(12, 22, 38, 0.92);
+  border: 2px solid #e6edf7;
+  box-shadow: 0 0 0 2px #1b2840, 0 8px 20px rgba(0, 0, 0, 0.55);
+  color: #e6edf7;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.minimap-card:hover {
+  transform: translateY(-2px);
+  border-color: #ffd166;
+}
+
+.minimap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #ffe08a;
+  padding: 0 0.15rem;
+}
+
+.minimap-key {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  padding: 0.04rem 0.28rem;
+  border-radius: 3px;
+  background: #243e63;
+  color: #e6edf7;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+#minimap-canvas {
+  display: block;
+  border-radius: 5px;
+  border: 1px solid #2b4c7e;
+}
+
+/* Transição suave ao trocar de cidade / rota */
+.map-fade {
+  position: fixed;
+  inset: 0;
+  background: #060d16;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 25;
+  transition: opacity 0.18s ease;
+}
+
+.map-fade.active {
+  opacity: 1;
+}

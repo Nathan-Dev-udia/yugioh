@@ -2255,3 +2255,331 @@ button.phase-chip:hover {
     position: fixed;
   }
 }
+
+/* ============================================================
+   Tapetes de Duelo (Playmats) equipados na Loja
+   ============================================================ */
+body.duel-body[data-playmat='arcane-sanctum'] {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(147, 51, 234, 0.34) 0%, rgba(44, 14, 72, 0.92) 55%, #090512 100%),
+    repeating-linear-gradient(0deg, rgba(192, 132, 252, 0.08) 0px, rgba(192, 132, 252, 0.08) 1px, transparent 1px, transparent 42px),
+    repeating-linear-gradient(90deg, rgba(192, 132, 252, 0.08) 0px, rgba(192, 132, 252, 0.08) 1px, transparent 1px, transparent 42px),
+    #0b0616;
+}
+body.duel-body[data-playmat='arcane-sanctum'] .mat-plane {
+  border-color: rgba(192, 132, 252, 0.72);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), inset 0 0 38px rgba(168, 85, 247, 0.3);
+}
+
+body.duel-body[data-playmat='dragon-peak'] {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(37, 99, 235, 0.3) 0%, rgba(124, 45, 18, 0.42) 58%, #090d14 100%),
+    repeating-linear-gradient(0deg, rgba(251, 146, 60, 0.08) 0px, rgba(251, 146, 60, 0.08) 1px, transparent 1px, transparent 42px),
+    repeating-linear-gradient(90deg, rgba(96, 165, 250, 0.08) 0px, rgba(96, 165, 250, 0.08) 1px, transparent 1px, transparent 42px),
+    #0a0f18;
+}
+body.duel-body[data-playmat='dragon-peak'] .mat-plane {
+  border-color: rgba(251, 146, 60, 0.68);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(59, 130, 246, 0.28);
+}
+
+body.duel-body[data-playmat='golden-temple'] {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(234, 179, 8, 0.26) 0%, rgba(23, 37, 84, 0.92) 56%, #090906 100%),
+    repeating-linear-gradient(0deg, rgba(250, 204, 21, 0.08) 0px, rgba(250, 204, 21, 0.08) 1px, transparent 1px, transparent 42px),
+    repeating-linear-gradient(90deg, rgba(250, 204, 21, 0.08) 0px, rgba(250, 204, 21, 0.08) 1px, transparent 1px, transparent 42px),
+    #0a0d16;
+}
+body.duel-body[data-playmat='golden-temple'] .mat-plane {
+  border-color: rgba(250, 204, 21, 0.78);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), inset 0 0 38px rgba(234, 179, 8, 0.28);
+}
+
+body.duel-body[data-playmat='shadow-domain'] {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(16, 185, 129, 0.28) 0%, rgba(6, 40, 32, 0.92) 56%, #040908 100%),
+    repeating-linear-gradient(0deg, rgba(52, 211, 153, 0.08) 0px, rgba(52, 211, 153, 0.08) 1px, transparent 1px, transparent 42px),
+    repeating-linear-gradient(90deg, rgba(52, 211, 153, 0.08) 0px, rgba(52, 211, 153, 0.08) 1px, transparent 1px, transparent 42px),
+    #040c09;
+}
+body.duel-body[data-playmat='shadow-domain'] .mat-plane {
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(16, 185, 129, 0.26);
+}
+
+/* ============================================================
+   Capas de Carta (Sleeves) do Jogador equipadas na Loja
+   ============================================================ */
+body.duel-body[data-sleeve='dark-magician'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='dark-magician'] .ply-row .mat-card-back {
+  background-image: linear-gradient(145deg, #4c1d95 0%, #1e0a3c 55%, #9333ea 100%);
+  border-color: #d8b4fe;
+  box-shadow: 0 2px 0 #c084fc, 0 4px 0 #7e22ce, 0 6px 0 #4c1d95, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
+body.duel-body[data-sleeve='blue-eyes'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='blue-eyes'] .ply-row .mat-card-back {
+  background-image: linear-gradient(145deg, #1d4ed8 0%, #0f172a 55%, #60a5fa 100%);
+  border-color: #dbeafe;
+  box-shadow: 0 2px 0 #93c5fd, 0 4px 0 #3b82f6, 0 6px 0 #1e40af, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
+body.duel-body[data-sleeve='red-eyes'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='red-eyes'] .ply-row .mat-card-back {
+  background-image: linear-gradient(145deg, #991b1b 0%, #160707 55%, #ef4444 100%);
+  border-color: #fca5a5;
+  box-shadow: 0 2px 0 #f87171, 0 4px 0 #b91c1c, 0 6px 0 #7f1d1d, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
+body.duel-body[data-sleeve='millennium'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='millennium'] .ply-row .mat-card-back {
+  background-image: linear-gradient(145deg, #b45309 0%, #271a05 52%, #facc15 100%);
+  border-color: #fef08a;
+  box-shadow: 0 2px 0 #fde047, 0 4px 0 #ca8a04, 0 6px 0 #854d0e, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
+/* ============================================================
+   Splash "DUELO!" estilo anime/comic (arq/yug/duelo.png)
+   ============================================================ */
+.fx-duel-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: radial-gradient(circle at center, rgba(250, 204, 21, 0.28), rgba(6, 12, 24, 0.62) 72%);
+  overflow: hidden;
+}
+
+.fx-duel-speedlines {
+  position: absolute;
+  inset: -25%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.16) 0deg 4deg,
+    transparent 4deg 14deg
+  );
+  opacity: 0.65;
+  animation: bossRaysSpin 6s linear infinite;
+}
+
+.fx-duel-vs {
+  position: relative;
+  font-size: clamp(0.85rem, 1.8vw, 1.15rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  background: rgba(10, 18, 32, 0.92);
+  border: 2px solid #facc15;
+  border-radius: 999px;
+  padding: 0.22rem 1rem;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.fx-duel-vs span {
+  color: #fde047;
+  margin: 0 0.4rem;
+}
+
+.fx-duel-word {
+  position: relative;
+  font-size: clamp(3.4rem, 10vw, 6.2rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  line-height: 0.95;
+  color: #fde047;
+  -webkit-text-stroke: 4px #090d16;
+  paint-order: stroke fill;
+  text-shadow:
+    6px 6px 0 #090d16,
+    0 0 38px rgba(250, 204, 21, 0.85);
+  transform: skewX(-8deg);
+}
+
+/* ============================================================
+   Animação 2.5D de Invocação de Monstro Chefe (arq/yug/magonegro.png)
+   ============================================================ */
+@keyframes bossRaysSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bossCircleSpin {
+  from { transform: rotate(0deg) scale(0.95); }
+  to { transform: rotate(360deg) scale(1.04); }
+}
+
+@keyframes bossParticleBurst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(22px) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(var(--dist)) scale(1.25);
+  }
+}
+
+.fx-boss-cutin {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  pointer-events: none;
+}
+
+.fx-boss-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--boss-primary) 34%, transparent) 0%, rgba(4, 6, 16, 0.84) 68%);
+}
+
+.fx-boss-core {
+  position: fixed;
+  width: 340px;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fx-boss-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin-left: -260px;
+  margin-top: -260px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--boss-primary) 42%, transparent) 0deg 8deg,
+    transparent 8deg 24deg
+  );
+  filter: blur(2px);
+  animation: bossRaysSpin 7s linear infinite;
+  z-index: 0;
+}
+
+.fx-boss-circle-wrap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 320px;
+  height: 320px;
+  margin-left: -160px;
+  margin-top: -160px;
+  animation: bossCircleSpin 9s linear infinite;
+  opacity: 0.92;
+  z-index: 1;
+}
+
+.fx-boss-circle-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fx-boss-particles {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  z-index: 2;
+}
+
+.fx-boss-particle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--boss-secondary);
+  box-shadow: 0 0 12px var(--boss-primary), 0 0 22px var(--boss-primary);
+  animation: bossParticleBurst 1.3s ease-out infinite;
+}
+
+.fx-boss-kicker {
+  position: relative;
+  z-index: 3;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  background: linear-gradient(90deg, transparent, var(--boss-primary), transparent);
+  padding: 0.18rem 1.2rem;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.fx-boss-card {
+  position: relative;
+  z-index: 3;
+  width: 164px;
+  height: 238px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 3px solid var(--boss-secondary);
+  box-shadow:
+    0 0 0 3px var(--boss-primary),
+    0 0 42px var(--boss-glow),
+    0 22px 54px rgba(0, 0, 0, 0.9);
+}
+
+.fx-boss-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fx-boss-card-glare {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    transparent 36%,
+    transparent 68%,
+    rgba(255, 255, 255, 0.2) 100%
+  );
+  pointer-events: none;
+}
+
+.fx-boss-title-band {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  background: linear-gradient(90deg, rgba(6, 10, 22, 0.2), rgba(8, 12, 26, 0.94) 18%, rgba(8, 12, 26, 0.94) 82%, rgba(6, 10, 22, 0.2));
+  border-top: 2px solid var(--boss-primary);
+  border-bottom: 2px solid var(--boss-primary);
+  padding: 0.34rem 1.15rem;
+  min-width: 280px;
+}
+
+.fx-boss-name {
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff6c2;
+  text-shadow: 0 2px 12px var(--boss-primary), 0 2px 4px #000;
+}
+
+.fx-boss-tagline {
+  font-size: 0.74rem;
+  font-style: italic;
+  color: #e2e8f0;
+  margin-top: 0.08rem;
+}
