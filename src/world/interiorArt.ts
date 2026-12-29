@@ -97,17 +97,49 @@ export function drawPlaymat(ctx: Ctx, x: number, y: number): void {
   }
 }
 
-/** Tapete de losangos em qualquer tamanho, a partir da peça de 3 × 3 tiles */
-export function drawRug(ctx: Ctx, sheets: Sheets, x: number, y: number, cols: number, rows: number): void {
+/** Tapetinho da porta, 32 × 32 */
+export function drawDoormat(ctx: Ctx): void {
+  rect(ctx, 2, 12, 28, 17, '#5a3a2c');
+  rect(ctx, 3, 13, 26, 15, '#a8784a');
+  for (let i = 0; i < 6; i++) rect(ctx, 5, 15 + i * 2, 22, 1, i % 2 ? '#8d6038' : '#c39562');
+}
+
+/** Duelo na televisão: dois monstros trocando golpes, em 47 × 26 */
+export function drawTvShow(ctx: Ctx, x: number, y: number, time: number): void {
+  rect(ctx, x, y, 47, 26, '#2c4f7a');
+  rect(ctx, x, y + 16, 47, 10, '#3f7a5c');
+  rect(ctx, x + 3, y + 2, 14, 2, '#5fcf7a');
+  rect(ctx, x + 30, y + 2, 14 - (Math.floor(time / 2) % 4) * 3, 2, '#e0584f');
+  const hit = Math.floor(time * 3) % 6;
+  const [a, b] = [hit === 1 ? 6 : 0, hit === 4 ? 6 : 0];
+  rect(ctx, x + 8 + a, y + 9, 8, 11, '#8c58cf');
+  rect(ctx, x + 10 + a, y + 6, 4, 4, '#c9a3f0');
+  rect(ctx, x + 31 - b, y + 9, 8, 11, '#d9e4f2');
+  rect(ctx, x + 33 - b, y + 6, 4, 4, '#ffffff');
+  if (hit === 1 || hit === 4) rect(ctx, x + 22, y + 10, 4, 6, '#ffe08a');
+  rect(ctx, x, y, 47, 1, 'rgba(255, 255, 255, 0.35)');
+}
+
+/** Tapete de losangos em qualquer tamanho; `from` é o canto da peça de 3 × 3 tiles na folha */
+export function drawRug(ctx: Ctx, sheets: Sheets, from: readonly [number, number], cols: number, rows: number): void {
   const part = (i: number, n: number): number => (i === 0 ? 0 : i === n - 1 ? 2 : 1);
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      ctx.drawImage(sheets.tapete, part(i, cols) * ART, part(j, rows) * ART, ART, ART, x + i * ART, y + j * ART, ART, ART);
+      ctx.drawImage(sheets.tapete, from[0] + part(i, cols) * ART, from[1] + part(j, rows) * ART, ART, ART, i * ART, j * ART, ART, ART);
     }
   }
 }
 
-export function buildInteriorGround(grid: string[], sheets: Sheets, hash: (x: number, y: number) => number): HTMLCanvasElement {
+/** Onde cada acabamento começa na folha: coluna do piso, coluna do papel e linha do lambri */
+const FINISH = {
+  loja: { floor: 32, paper: 672, panel: 0 },
+  casa: { floor: 128, paper: 480, panel: 32 },
+} as const;
+
+export function buildInteriorGround(
+  style: keyof typeof FINISH, grid: string[], sheets: Sheets, hash: (x: number, y: number) => number,
+): HTMLCanvasElement {
+  const finish = FINISH[style];
   const canvas = document.createElement('canvas');
   canvas.width = grid[0].length * ART;
   canvas.height = grid.length * ART;
@@ -120,15 +152,15 @@ export function buildInteriorGround(grid: string[], sheets: Sheets, hash: (x: nu
       const [px, py] = [x * ART, y * ART];
       if (isFloor(x, y)) {
         const line = Math.floor(hash(x, y) * 3);
-        ctx.drawImage(sheets.piso, ART, line * ART, ART, ART, px, py, ART, ART);
+        ctx.drawImage(sheets.piso, finish.floor, line * ART, ART, ART, px, py, ART, ART);
         if (at(x, y - 1) === 'w') {
           rect(ctx, px, py, ART, 5, 'rgba(28, 18, 22, 0.35)');
           rect(ctx, px, py + 5, ART, 4, 'rgba(28, 18, 22, 0.16)');
         }
       } else if (row[x] === 'w' && at(x, y - 1) !== 'w') {
         // A parede tem três tiles de altura: papel listrado em cima, lambri embaixo
-        ctx.drawImage(sheets.papel, 672 + (x % 3) * ART, 0, ART, 96, px, py, ART, 96);
-        ctx.drawImage(sheets.lambri, (x % 3) * ART, 0, ART, ART, px, py + 64, ART, ART);
+        ctx.drawImage(sheets.papel, finish.paper + (x % 3) * ART, 0, ART, 96, px, py, ART, 96);
+        ctx.drawImage(sheets.lambri, (x % 3) * ART, finish.panel, ART, ART, px, py + 64, ART, ART);
       }
     }
   });

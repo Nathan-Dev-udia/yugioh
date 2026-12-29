@@ -53,6 +53,17 @@ export interface MapSign {
   text: string;
 }
 
+/** Objeto que responde ao apertar E: cama, televisão, computador. */
+export interface MapThing {
+  x: number;
+  y: number;
+  /** Tiles de largura; sem isso, um */
+  width?: number;
+  title: string;
+  text: string;
+  action?: { label: string; href: string };
+}
+
 export interface MapExit {
   x: number;
   y: number;
@@ -104,6 +115,19 @@ export const PROP_WIDTH = {
   janela: 0,
   arandela: 0,
   letreiro: 0,
+  cama: 2,
+  'criado-mudo': 1,
+  computador: 2,
+  'estante-livros': 1,
+  televisao: 3,
+  sofa: 3,
+  'mesa-cafe': 2,
+  'tapete-sala': 0,
+  capacho: 0,
+  'janela-cortina': 0,
+  'quadro-paisagem': 0,
+  'poster-sol': 0,
+  'poster-neon': 0,
 } as const;
 
 /** Objetos do cenário LPC. Nas casas, (x, y) é o tile do canto superior esquerdo do desenho. */
@@ -124,8 +148,8 @@ export interface TownMapDef {
     props: SceneProp[];
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
-    /** Cômodo fechado: sem vento nem pássaros, e o chão é montado por `interiorArt.ts` */
-    interior?: boolean;
+    /** Cômodo fechado: sem vento nem pássaros. O valor escolhe piso e paredes em `interiorArt.ts` */
+    interior?: 'loja' | 'casa';
   };
   grid: string[];
   spawn: { x: number; y: number };
@@ -133,6 +157,7 @@ export interface TownMapDef {
   townsfolk?: MapTownsfolk[];
   shopKeeper?: MapShopKeeper;
   signs: MapSign[];
+  things?: MapThing[];
   exits: MapExit[];
   chests?: MapChest[];
 }
@@ -164,7 +189,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       'Tt...HHHH......::..T.PPPPPP...tT',
       'tT...HHHHf.T...::....PPPPPP.Y.Tt',
       'Tt...hhdhff..s.::...fppppbp...tT',
-      'tTY.r..:.....::::::..r...:.r..Tt',
+      'tTY.rs.:.....::::::..r...:.r..Tt',
       'Tt.....:::::::::::::::::::..T.tT',
       'tT..........::::::::..........Tt',
       'Tt.HHHHHH...::::::::FFFFFFFFo.tT',
@@ -199,6 +224,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     ],
     signs: [
       { x: 13, y: 6, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
+      { x: 5, y: 7, text: 'Casa de {nome}.' },
     ],
     chests: [
       { id: 'chest-porto-1', x: 28, y: 18, rewardDp: 100, label: 'Baú da Praia' },
@@ -207,7 +233,68 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 15, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
       { x: 16, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
       { x: 25, y: 6, targetNodeId: 'loja-porto', label: 'Loja da Lina' },
+      { x: 7, y: 6, targetNodeId: 'casa-jogador', label: 'Sua casa' },
     ],
+  },
+
+  'casa-jogador': {
+    nodeId: 'casa-jogador',
+    biome: 'grass',
+    displayName: 'Sua casa',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: 'casa',
+      props: [
+        { kind: 'poster-neon', x: 3, y: 0 },
+        { kind: 'poster-sol', x: 4, y: 0 },
+        { kind: 'janela-cortina', x: 6, y: 0 },
+        { kind: 'quadro-paisagem', x: 7, y: 0 },
+        { kind: 'cama', x: 1, y: 4 },
+        { kind: 'criado-mudo', x: 3, y: 3 },
+        { kind: 'computador', x: 4, y: 3 },
+        { kind: 'samambaia', x: 6, y: 3 },
+        { kind: 'televisao', x: 7, y: 3 },
+        { kind: 'estante-livros', x: 10, y: 3 },
+        { kind: 'tapete-sala', x: 7, y: 4 },
+        { kind: 'sofa', x: 7, y: 6 },
+        { kind: 'cadeira-esquerda', x: 1, y: 7 },
+        { kind: 'mesa-cafe', x: 2, y: 7 },
+        { kind: 'cadeira-direita', x: 4, y: 7 },
+        { kind: 'arvorezinha', x: 10, y: 8 },
+        { kind: 'capacho', x: 6, y: 8 },
+      ],
+    },
+    grid: [
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      '      E     ',
+    ],
+    spawn: { x: 6, y: 8 },
+    npcs: [],
+    signs: [],
+    things: [
+      {
+        x: 4,
+        y: 3,
+        width: 2,
+        title: 'Computador',
+        text: 'Seus decks e toda a sua coleção estão guardados aqui.',
+        action: { label: 'Editar deck', href: '/deck.html?from=mapa' },
+      },
+      { x: 1, y: 4, width: 2, title: 'Cama', text: 'Dá vontade de ficar mais cinco minutos… mas a Liga não espera.' },
+      { x: 3, y: 3, title: 'Criado-mudo', text: 'Um abajur e o primeiro envelope de cartas que você abriu na vida.' },
+      { x: 7, y: 3, width: 3, title: 'Televisão', text: 'Reprise do último Grande Torneio. Órion vence a final sem nem mudar de expressão.' },
+      { x: 10, y: 3, title: 'Estante', text: 'Revistas de duelo, um manual de regras bem gasto e um caderno cheio de ideias de deck.' },
+      { x: 2, y: 7, width: 2, title: 'Mesa', text: 'O café da manhã ainda está na mesa. Duelar de barriga vazia é pedir para perder.' },
+    ],
+    exits: [{ x: 6, y: 9, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' }],
   },
 
   'loja-porto': {
@@ -216,7 +303,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     displayName: 'Loja da Lina',
     displaySubtitle: 'Vila Porto das Cartas',
     scene: {
-      interior: true,
+      interior: 'loja',
       props: [
         { kind: 'letreiro', x: 6, y: 0 },
         { kind: 'janela', x: 4, y: 0 },

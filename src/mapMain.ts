@@ -9,6 +9,7 @@ import {
   loadProgress,
   markStoryFlag,
   setCurrentNode,
+  takeDuelNote,
   type SaveData,
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
@@ -149,7 +150,6 @@ function renderHud(): void {
     <button type="button" class="btn btn-sm" id="btn-map-sound" title="Ativar/Desativar sons">${muted ? '🔇' : '🔊'}</button>
     <button type="button" class="btn btn-sm" id="btn-open-journal" title="Diário da Liga [J]">Relíquias [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
-    <a class="btn btn-sm" href="/deck.html?from=mapa">Deck</a>
     <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
     <a class="btn btn-sm" href="/">← Menu</a>
   `;
@@ -204,9 +204,15 @@ dialogLayer.addEventListener('keydown', (e) => {
   if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
 });
 
+/** O que vem depois da conversa aberta, se houver */
+let afterDialog: (() => void) | null = null;
+
 function closeDialog(): void {
   dialogLayer.innerHTML = '';
   overworld.setPaused(regionOpen || journalOpen || storyPlaying);
+  const next = afterDialog;
+  afterDialog = null;
+  next?.();
 }
 
 function showDialog(opts: {
@@ -253,7 +259,7 @@ function handleInteraction(event: InteractionEvent): void {
       showDialog({
         title: `${npc.name} — ${npc.title}`,
         tag,
-        text: `“${npc.quoteIntro}”`,
+        text: `“${defeated ? npc.quoteRematch : npc.quoteIntro}”`,
         primaryLabel: defeated ? 'Revanche!' : 'Desafiar para Duelo!',
         primaryHref: `/duelo.html?npc=${encodeURIComponent(npc.id)}&from=mapa`,
       });
@@ -278,11 +284,21 @@ function handleInteraction(event: InteractionEvent): void {
       });
       break;
     }
+    case 'thing': {
+      playClick();
+      showDialog({
+        title: event.thing.title,
+        text: event.thing.text,
+        primaryLabel: event.thing.action?.label,
+        primaryHref: event.thing.action?.href,
+      });
+      break;
+    }
     case 'sign': {
       playClick();
       showDialog({
         title: 'Placa',
-        text: event.text,
+        text: event.text.replace('{nome}', save.player?.name ?? 'duelista'),
       });
       break;
     }
@@ -531,5 +547,21 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+/** Quem acabou de perder para o jogador comenta o duelo; a história espera a conversa acabar. */
+function greetAfterDuel(): void {
+  const note = takeDuelNote();
+  const npc = note ? getNpcById(note.npcId) : undefined;
+  if (!note || !npc || npc.nodeId !== overworld.getActiveZoneId()) {
+    triggerPendingStory();
+    return;
+  }
+  showDialog({
+    title: `${npc.name} — ${npc.title}`,
+    tag: [note.badge, `+${note.rewardDp} DP`].filter(Boolean).join(' • '),
+    text: `“${npc.quoteReturn}”`,
+  });
+  afterDialog = triggerPendingStory;
+}
+
 renderHud();
-triggerPendingStory();
+greetAfterDuel();

@@ -220,6 +220,34 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
   return { rewardDp, isFirstClear, earnedBadge, data };
 }
 
+const DUEL_NOTE_KEY = 'yugi_fim_duelo';
+
+export interface DuelNote {
+  npcId: string;
+  rewardDp: number;
+  badge: string | null;
+}
+
+/** Recado da página de duelo para o mapa: o duelista vencido comenta a derrota na volta. */
+export function leaveDuelNote(note: DuelNote): void {
+  try {
+    window.sessionStorage.setItem(DUEL_NOTE_KEY, JSON.stringify(note));
+  } catch {
+    // sem sessionStorage, só não há comentário
+  }
+}
+
+/** Lê e apaga o recado, para ele aparecer uma vez só. */
+export function takeDuelNote(): DuelNote | null {
+  try {
+    const note = JSON.parse(window.sessionStorage.getItem(DUEL_NOTE_KEY) ?? 'null') as DuelNote | null;
+    window.sessionStorage.removeItem(DUEL_NOTE_KEY);
+    return note;
+  } catch {
+    return null;
+  }
+}
+
 /** Salva só o perfil: DP, cartas e progresso ficam intactos. */
 export function savePlayerProfile(profile: PlayerProfile): SaveData {
   const data = loadProgress();

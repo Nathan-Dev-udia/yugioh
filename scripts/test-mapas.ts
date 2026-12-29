@@ -40,6 +40,11 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
     if (grid[s.y]?.[s.x] !== 's') problems.push(`${id}: placa fora do lugar (${s.x}, ${s.y})`);
     if (!beside(s.x, s.y)) problems.push(`${id}: placa inalcançável (${s.x}, ${s.y})`);
   }
+  for (const t of town.things ?? []) {
+    const tiles = Array.from({ length: t.width ?? 1 }, (_, i) => t.x + i);
+    if (!tiles.some((x) => beside(x, t.y))) problems.push(`${id}: objeto inalcançável (${t.title})`);
+    if (tiles.some((x) => !blocked(x, t.y))) problems.push(`${id}: objeto sem móvel embaixo (${t.title})`);
+  }
   for (const ex of town.exits) {
     if (!seen.has(`${ex.x},${ex.y}`)) problems.push(`${id}: saída inalcançável (${ex.x}, ${ex.y})`);
     const arrival = getDirectionalSpawn(ex.targetNodeId, id);

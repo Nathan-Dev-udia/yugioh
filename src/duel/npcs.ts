@@ -22,6 +22,10 @@ export interface NpcDuelistDef {
   quoteIntro: string;
   quotePlayerWin: string;
   quotePlayerLose: string;
+  /** Ao reencontrar o jogador no mapa, logo depois da primeira derrota */
+  quoteReturn: string;
+  /** Conversa com quem já venceu este duelista */
+  quoteRematch: string;
   deckCards: number[];
 }
 
@@ -38,6 +42,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Ei, também está indo desafiar os 8 Mestres de Arena? Vamos aquecer com um duelo!',
     quotePlayerWin: 'Uau, você joga muito bem! O Bosque da Lâmina fica logo ali adiante.',
     quotePlayerLose: 'Haha! Ainda preciso treinar muito, mas dessa vez levei a melhor.',
+    quoteReturn: 'Ainda estou repassando aquela última jogada na cabeça… Olha, se ganhar do Mestre Renan, volta pra me contar!',
+    quoteRematch: 'Troquei umas cartas do meu deck desde aquele duelo. Quer ver se adiantou?',
     deckCards: [
       5053103, 5053103, 91152256, 91152256, 13039848, 15025844, 41392891, 41392891,
       76184692, 76184692, 90357090, 90357090, 549481, 1784619, 1784619, 38289717,
@@ -57,6 +63,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Shhh… vai espantar os peixes! Bom, já que espantou, que tal um duelo enquanto eles não voltam?',
     quotePlayerWin: 'Você me fisgou direitinho! Leve uns DP e siga pela ponte.',
     quotePlayerLose: 'Mordeu a isca! Paciência também ganha duelo.',
+    quoteReturn: 'Perdi o duelo, mas o lago acalmou. Acho que os peixes estavam torcendo por você!',
+    quoteRematch: 'Ih, lá vem você espantar os peixes de novo. Senta aí, vai: uma partidinha?',
     deckCards: [
       23771716, 23771716, 49003308, 49003308, 85639257, 85639257, 93920745, 57839750,
       60806437, 13039848, 6631034, 90357090, 90357090, 76184692, 76184692, 15025844,
@@ -76,6 +84,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Eu treino com o Mestre Renan! Se não passar por mim, nem adianta subir até o Bosque.',
     quotePlayerWin: 'Boa! O Mestre Renan usa Guerreiros ainda mais fortes. Prepare suas armadilhas!',
     quotePlayerLose: 'Viu? A lâmina precisa ser afiada todo dia!',
+    quoteReturn: 'Não conta pro Mestre Renan que perdi tão rápido, tá? Vou treinar mais cem cortes hoje.',
+    quoteRematch: 'Já fiz meus cem cortes. Desta vez a minha lâmina está afiada!',
     deckCards: [
       91152256, 91152256, 11321183, 48305365, 48305365, 5053103, 5053103, 2460565,
       7572887, 74131780, 97017120, 90357090, 76184692, 13039848, 1784619, 1784619,
@@ -98,6 +108,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'A disciplina da espada decide cada turno! Mostre que merece a Insígnia da Lâmina!',
     quotePlayerWin: 'Excelente técnica! Leve a Insígnia da Lâmina e proteja o 1º Fragmento da Relíquia.',
     quotePlayerLose: 'Sua guarda abriu rápido demais. Reforce o deck e volte quando quiser!',
+    quoteReturn: 'Guarde bem essa insígnia. Uma lâmina só vale pela mão que a segura.',
+    quoteRematch: 'A floresta anda mais quieta desde o nosso duelo. Vamos cruzar espadas outra vez?',
     deckCards: [
       78193832, 78658564, 78658564, 11321183, 11321183, 48305365, 48305365, 91152256,
       74131780, 2460565, 76922029, 7572887, 97017120, 97017120, 5053103, 76909279,
@@ -117,6 +129,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'A Ordem quer o fragmento desta torre! Saia da frente ou entregue suas cartas raras!',
     quotePlayerWin: 'Tsc… recuando por enquanto. O Líder Supremo vai esmagar você no fim!',
     quotePlayerLose: 'As sombras sempre cobram o preço!',
+    quoteReturn: 'Não me olhe assim. Fiquei só para recolher minhas cartas.',
+    quoteRematch: 'Você de novo? A Ordem não precisa saber que eu quero revanche.',
     deckCards: [
       70781055, 70781055, 14898066, 14898066, 79182538, 49881766, 14531242, 24611934,
       83011278, 83011278, 4335645, 26202165, 78010363, 23205979, 13945283, 40640058,
@@ -139,6 +153,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Aquele Caçador quase levou o 2º Fragmento. Prove sua sabedoria mágica contra meu deck!',
     quotePlayerWin: 'Brilhante! A Insígnia Arcana é sua — e o 2º Fragmento está em boas mãos.',
     quotePlayerLose: 'Você caiu nas minhas armadilhas arcanas. Tente novamente!',
+    quoteReturn: 'Anotei cada jogada sua. Faz tempo que ninguém me ensinava algo novo.',
+    quoteRematch: 'Estudei o nosso duelo de trás para frente. Vamos testar a minha teoria?',
     deckCards: [
       46986415, 46986415, 38033123, 70781055, 71413901, 69140098, 69140098, 50930991,
       97590748, 10189126, 85639257, 31560081, 31560081, 78010363, 26202165, 40640058,
@@ -161,6 +177,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'No alto desta montanha só os dragões mais poderosos sobrevivem! Está pronto?',
     quotePlayerWin: 'Incrível… você derrubou meus dragões! Aceite a Insígnia do Dragão e o 3º Fragmento.',
     quotePlayerLose: 'O rugido dos dragões foi forte demais para você desta vez!',
+    quoteReturn: 'Meus dragões não abaixam a cabeça para qualquer um. Para você, abaixaram.',
+    quoteRematch: 'Os dragões reconheceram seus passos na trilha. Eles querem revanche, e eu também!',
     deckCards: [
       89631140, 89631140, 74677427, 17658803, 28279543, 70095155, 43096270, 43096270,
       11091375, 11091375, 31553716, 31553716, 79870141, 69247929, 95956346, 26202165,
@@ -183,6 +201,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Engrenagens, força precisa e zero armadilhas! Jinzo comanda minha cidadela!',
     quotePlayerWin: 'Cálculo perfeito! Tome a Insígnia de Aço e o 4º Fragmento.',
     quotePlayerLose: 'Seu plano travou contra a defesa de ferro!',
+    quoteReturn: 'Revisei os cálculos três vezes. O erro foi meu; o mérito, seu.',
+    quoteRematch: 'Recalibrei o deck inteiro. Probabilidade de vitória: bem melhor que da última vez.',
     deckCards: [
       77585513, 77585513, 70095155, 70095155, 51945556, 7359741, 7359741, 11384280,
       11384280, 32809211, 32809211, 13039848, 67284908, 31305911, 95956346, 26202165,
@@ -205,6 +225,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'As marés levam embora os descuidados! Vamos ver como lida com o controle das águas!',
     quotePlayerWin: 'Você surfou cada jogada! A Insígnia das Ondas e o 5º Fragmento são seus.',
     quotePlayerLose: 'A correnteza puxou suas cartas de volta para a mão!',
+    quoteReturn: 'Que onda foi aquela, hein? Fazia tempo que eu não tomava um caldo desses!',
+    quoteRematch: 'A maré virou desde aquele dia. Quer entrar na água de novo?',
     deckCards: [
       4929256, 4929256, 6631034, 6631034, 49003308, 49003308, 23771716, 23771716,
       85639257, 57839750, 57839750, 93920745, 93920745, 54652250, 31560081, 26202165,
@@ -224,6 +246,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Você atrapalhou o Vulto na Torre, mas não vai passar de mim nesta cratera!',
     quotePlayerWin: 'Maldição… você é mesmo forte! Avise os Mestres: a Ordem não vai parar!',
     quotePlayerLose: 'Entregue esses fragmentos para a Ordem!',
+    quoteReturn: 'Ria enquanto pode. O Líder Supremo já sabe o seu nome.',
+    quoteRematch: 'Passei noites pensando em como te derrubar. Vamos resolver isso agora.',
     deckCards: [
       74677427, 70781055, 70095155, 77585513, 5464695, 5464695, 60806437, 60806437,
       78658564, 79870141, 31553716, 76922029, 7572887, 4335645, 26202165, 78010363,
@@ -246,6 +270,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Aqui o fogo atravessa qualquer defesa! Prepare-se para dano direto e perfurante!',
     quotePlayerWin: 'Chamas apagadas pela sua estratégia! Pegue a Insígnia da Chama e o 6º Fragmento.',
     quotePlayerLose: 'A lava desta arena derreteu seus Pontos de Vida!',
+    quoteReturn: 'Você atravessou a minha cratera e nem chamuscou as cartas. Pouca gente pode dizer isso!',
+    quoteRematch: 'As brasas ainda estão quentes daquele duelo. Vamos acender o fogo de novo?',
     deckCards: [
       74677427, 70781055, 17658803, 5464695, 5464695, 13179332, 60806437, 60806437,
       79870141, 79870141, 76909279, 31553716, 11384280, 32809211, 26202165, 40640058,
@@ -268,6 +294,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Estas ruínas guardam o brilho dos antigos Monarcas. Enfrente a força da Luz!',
     quotePlayerWin: 'Digno das antigas lendas! Aqui está a Insígnia Solar e o 7º Fragmento.',
     quotePlayerLose: 'O brilho das ruínas ofuscou sua jogada!',
+    quoteReturn: 'Os antigos escreveriam o seu nome nestas paredes. Eu mesma vou gravar.',
+    quoteRematch: 'Seu nome já está gravado na parede. Quer me dar motivo para gravar mais uma vitória?',
     deckCards: [
       89631140, 18036057, 18036057, 51945556, 51945556, 4929256, 70095155, 7572887,
       7572887, 95956346, 95956346, 31305911, 32012842, 43096270, 78010363, 26202165,
@@ -290,6 +318,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Eu guardo o último selo antes da Ilha do Grande Torneio. Sobreviva ao Eclipse!',
     quotePlayerWin: 'Todos os 8 Fragmentos reunidos… Vá para o Grande Torneio e pare o Líder Supremo!',
     quotePlayerLose: 'A escuridão engoliu sua esperança!',
+    quoteReturn: 'Até o eclipse passa. Obrigado por me lembrar disso.',
+    quoteRematch: 'A sombra descansou bastante desde aquele duelo. Você tem coragem de acordá-la?',
     deckCards: [
       46986415, 70781055, 77585513, 4929256, 23205979, 31305911, 13945283, 4335645,
       83011278, 83011278, 76922029, 71413901, 54652250, 31560081, 26202165, 78010363,
@@ -310,6 +340,8 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     quoteIntro: 'Você reuniu os 8 Fragmentos e chegou ao Grande Torneio. Prove que merece o título de Campeão da Liga!',
     quotePlayerWin: 'Inacreditável… a luz dos 8 Fragmentos venceu! Você é o grande Campeão da Liga dos Duelos!',
     quotePlayerLose: 'A Relíquia ainda não reconheceu você. Ajuste seu deck e desafie-me novamente!',
+    quoteReturn: 'Faz muito tempo que não saio de um duelo com tanta vontade de jogar outro.',
+    quoteRematch: 'Um campeão precisa defender o título. Aceito perder de novo, se você conseguir!',
     deckCards: [
       89631140, 46986415, 70095155, 77585513, 51945556, 4929256, 18036057, 71413901,
       7572887, 74131780, 31553716, 78658564, 31305911, 23205979, 26202165, 78010363,

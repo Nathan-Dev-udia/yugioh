@@ -33,6 +33,7 @@ const PASTAS_MAPA = [
   'Objects/Furniture/Smithing',
   'Objects/Furniture/Seating',
   'Objects/Furniture/Rugs',
+  'Objects/Furniture/Beds',
   'Objects/Small Items',
   'Objects/Wall Items',
 ];

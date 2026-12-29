@@ -188,7 +188,7 @@ export class AmbientSound {
       this.nextGust = now + 2.5 + Math.random() * 4;
     }
     this.gust += (this.gustTarget - this.gust) * 0.06;
-    const indoors = town.scene?.interior === true;
+    const indoors = town.scene?.interior !== undefined;
     const windy = indoors ? 0 : town.biome === 'snow' || town.biome === 'desert' ? 1.6 : 1;
     const leafy = !indoors && LEAFY.includes(town.biome) ? (town.biome === 'forest' ? 1.5 : 1) : 0;
     glide(this.wind.gain.gain, VOLUME.vento * windy * (0.35 + this.gust));

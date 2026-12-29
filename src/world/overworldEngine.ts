@@ -22,6 +22,7 @@ import {
   type MapNpcSpawn,
   type MapShopKeeper,
   type MapSign,
+  type MapThing,
   type MapTownsfolk,
   type TownMapDef,
 } from './townMaps.ts';
@@ -33,6 +34,7 @@ export type InteractionEvent =
   | { kind: 'townsfolk'; person: MapTownsfolk }
   | { kind: 'shop'; shop: MapShopKeeper }
   | { kind: 'sign'; text: string }
+  | { kind: 'thing'; thing: MapThing }
   | { kind: 'chest'; chest: MapChest }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
   | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
@@ -328,6 +330,10 @@ export class OverworldEngine {
     return this.town.chests?.find((c) => c.x === x && c.y === y);
   }
 
+  private findThingAt(x: number, y: number): MapThing | undefined {
+    return this.town.things?.find((t) => t.y === y && x >= t.x && x < t.x + (t.width ?? 1));
+  }
+
   private isShopAt(x: number, y: number): boolean {
     return !!this.town.shopKeeper && this.town.shopKeeper.x === x && this.town.shopKeeper.y === y;
   }
@@ -384,6 +390,11 @@ export class OverworldEngine {
       this.callbacks.onInteract({ kind: 'sign', text: sign.text });
       return;
     }
+    const thing = this.findThingAt(tx, ty);
+    if (thing) {
+      this.callbacks.onInteract({ kind: 'thing', thing });
+      return;
+    }
     if (this.interactDoorAt(tx, ty)) {
       return;
     }
@@ -426,6 +437,11 @@ export class OverworldEngine {
     const sign = this.findSignAt(fx, fy);
     if (sign) {
       this.callbacks.onInteract({ kind: 'sign', text: sign.text });
+      return;
+    }
+    const thing = this.findThingAt(fx, fy);
+    if (thing) {
+      this.callbacks.onInteract({ kind: 'thing', thing });
       return;
     }
     if (this.interactDoorAt(fx, fy)) {

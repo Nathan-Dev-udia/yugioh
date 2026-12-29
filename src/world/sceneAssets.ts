@@ -44,6 +44,18 @@ export const SCENE_SHEETS = {
   'tapete-ramos': 'Objects/Furniture/Rugs/Swirling Vine Rug.png',
   arandela: 'Objects/Wall Items/Lighting, Wall.png',
   caixas: 'Objects/Small Items/Boxes.png',
+  cama: 'Objects/Furniture/Beds/Beds, Single B.png',
+  escrivaninha: 'Objects/Furniture/Desk, Office.png',
+  comoda: 'Objects/Furniture/Dresser.png',
+  sofa: 'Objects/Furniture/Seating/Sofa, Casual A.png',
+  tv: 'Objects/Furniture/TV, Widescreen.png',
+  'criado-mudo': 'Objects/Furniture/End Table.png',
+  notebook: 'Objects/Small Items/Laptop.png',
+  abajur: 'Objects/Small Items/Lighting, Table.png',
+  louca: 'Objects/Small Items/Kitchen Clutter A.png',
+  cortina: 'Objects/Wall Items/Curtains.png',
+  quadros: 'Objects/Wall Items/Paintings, Landscape.png',
+  posteres: 'Objects/Wall Items/Posters.png',
 } as const;
 
 export type SceneSheet = keyof typeof SCENE_SHEETS;

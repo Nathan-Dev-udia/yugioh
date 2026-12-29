@@ -26,6 +26,7 @@ import type { DuelPrompt, DuelPromptKind, PlayerId } from './duel/types.ts';
 import {
   isValidCustomDeck,
   loadProgress,
+  leaveDuelNote,
   recordDuelResult,
   recordNpcVictory,
 } from './game/progress.ts';
@@ -116,6 +117,7 @@ function checkAndRecordReward(): void {
     const res = recordNpcVictory(activeNpc);
     lastRewardDp = res.rewardDp;
     lastEarnedBadge = res.earnedBadge;
+    if (res.isFirstClear) leaveDuelNote({ npcId: activeNpc.id, rewardDp: res.rewardDp, badge: res.earnedBadge });
   } else {
     const res = recordDuelResult(won);
     lastRewardDp = res.rewardDp;

@@ -71,8 +71,14 @@
 ### 12. Interior da Loja da Lina (29/12/2026, parte da issue #3)
 - **Loja da Vila Porto por dentro** (mapa `loja-porto` em `townMaps.ts`): entra andando pela porta; a Lina atende por cima do balcão; a freguesia ganhou o Colecionador Nico. A música da loja toca lá dentro, com passos de madeira e sem vento nem pássaros.
 - **Modelo para os próximos interiores:** `scene.interior` liga o chão e as paredes de `src/world/interiorArt.ts`; os móveis são `props` como os da rua. Uma saída cadastrada em cima da porta (`b`, `d` ou `D`) faz a porta abrir.
-- **Sem atalhos no jogo:** saiu o botão "Loja" do mapa e do duelo. No mapa entrou "Deck", que abre só o editor (`/deck.html?from=mapa`, sem a aba Loja). O "Voltar" leva ao mapa, no mesmo lugar. O cartão "Loja" do menu inicial continua.
+- **Sem atalhos no jogo:** saiu o botão "Loja" do mapa e do duelo. O deck se edita no computador de casa (seção 13), que abre só o editor (`/deck.html?from=mapa`, sem a aba Loja), ou na aba Meus Decks da loja. O "Voltar" leva ao mapa, no mesmo lugar. O cartão "Loja" do menu inicial continua.
 - **Falta na #3:** as arenas dos Mestres e as lojas das outras cidades (nelas a vendedora ainda atende na rua).
+
+### 13. Conversa depois do duelo e casa do jogador (29/12/2026)
+- **Os 14 duelistas reagem à derrota** (item 3 de [PENDENCIAS](PENDENCIAS.md)): na volta ao mapa, quem perdeu comenta o duelo, com os DP e a insígnia ganhos (`quoteReturn`); dali em diante a conversa muda (`quoteRematch`). Só acontece na primeira vitória. Eventos de história esperam essa conversa acabar.
+- **Sua casa na Vila Porto** (mapa `casa-jogador`): a casa de tijolo abre, com uma placa com o nome do jogador na frente. O computador abre o editor de deck e substitui o botão "Deck" do mapa. Cama, televisão, estante, criado-mudo e mesa respondem ao apertar E.
+- **Para reaproveitar:** `things` em `townMaps.ts` são objetos que respondem ao E; `scene.interior` agora escolhe o acabamento (`loja` ou `casa`).
+- **Prioridade combinada:** fechar a Vila Porto antes de mexer em outra cidade. Falta a casa do vizinho.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

@@ -5,7 +5,7 @@
  * A arte tem 32 px por tile. O chão usa a grade "dupla": cada peça é desenhada
  * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
  */
-import { buildInteriorGround, drawCounterTop, drawPlaymat, drawRug, fillShelves } from './interiorArt.ts';
+import { buildInteriorGround, drawCounterTop, drawDoormat, drawPlaymat, drawRug, drawTvShow, fillShelves } from './interiorArt.ts';
 import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
 import { PROP_WIDTH, type TownMapDef } from './townMaps.ts';
 
@@ -266,14 +266,14 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
     });
   };
   /** Desenho em pixels de arte, com a origem no canto do tile */
-  const paint = (x: number, y: number, depth: number, draw: (ctx: CanvasRenderingContext2D) => void): void => {
+  const paint = (x: number, y: number, depth: number, draw: (ctx: CanvasRenderingContext2D, time: number) => void): void => {
     objects.push({
       y: depth,
-      draw: (ctx) => {
+      draw: (ctx, time) => {
         ctx.save();
         ctx.translate(x * TILE_WORLD, y * TILE_WORLD);
         ctx.scale(0.5, 0.5);
-        draw(ctx);
+        draw(ctx, time);
         ctx.restore();
       },
     });
@@ -485,7 +485,7 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
         add('caixas', [32, 0, 32, 32], x, y, 0, 0);
         break;
       case 'passadeira':
-        paint(x, y, -1, (ctx) => drawRug(ctx, sheets, 0, 0, 2, 4));
+        paint(x, y, -1, (ctx) => drawRug(ctx, sheets, [0, 0], 2, 4));
         break;
       case 'tapete-ramos':
         add('tapete-ramos', [0, 64, 160, 64], x, y, 0, 12, -1);
@@ -500,6 +500,60 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
       case 'letreiro':
         objects.push({ y: -1, draw: (ctx) => drawShopBoard(ctx, x * TILE_WORLD, y * TILE_WORLD + 9) });
         break;
+      case 'cama':
+        // Dois tiles de altura: a cabeceira encosta na parede
+        add('cama', [256, 0, 64, 96], x, y, 0, -66);
+        break;
+      case 'criado-mudo':
+        add('criado-mudo', [0, 64, 32, 32], x, y, 0, 0);
+        add('abajur', [64, 0, 32, 32], x, y, 0, -20);
+        break;
+      case 'computador':
+        add('escrivaninha', [128, 76, 64, 42], x, y, 0, -12);
+        add('notebook', [38, 0, 20, 32], x, y, 28, -20);
+        // A folha tem um pixel verde perdido na borda
+        paint(x, y, y, (ctx) => {
+          ctx.fillStyle = '#14141c';
+          ctx.fillRect(28, 4, 1, 1);
+        });
+        break;
+      case 'estante-livros':
+        add('armario', [64, 101, 32, 69], x, y, 0, -40);
+        break;
+      case 'televisao':
+        add('comoda', [32, 256, 64, 48], x, y, 16, -18);
+        add('tv', [324, 23, 53, 34], x, y, 21, -40);
+        paint(x, y, y, (ctx, time) => drawTvShow(ctx, 24, -37, time));
+        break;
+      case 'sofa':
+        add('sofa', [0, 192, 96, 32], x, y, 0, -2);
+        break;
+      case 'mesa-cafe':
+        add('mesa', [32, 139, 64, 41], x, y, 0, -8);
+        add('louca', [128, 32, 32, 32], x, y, 16, -21);
+        add('louca', [128, 0, 32, 32], x, y, -1, -10);
+        add('louca', [128, 0, 32, 32], x, y, 33, -10);
+        break;
+      case 'tapete-sala':
+        paint(x, y, -1, (ctx) => drawRug(ctx, sheets, [288, 0], 3, 2));
+        break;
+      case 'capacho':
+        paint(x, y, -1, drawDoormat);
+        break;
+      case 'janela-cortina':
+        add('janela', [32, 18, 32, 40], x, y, 0, 4, -1);
+        add('janela', [32, 98, 32, 12], x, y, 0, 44, -1);
+        add('cortina', [488, 32, 48, 64], x, y, -8, 6, -1);
+        break;
+      case 'quadro-paisagem':
+        add('quadros', [6, 100, 82, 26], x, y, 8, 14, -1);
+        break;
+      case 'poster-sol':
+        add('posteres', [0, 32, 32, 48], x, y, 6, 6, -1);
+        break;
+      case 'poster-neon':
+        add('posteres', [32, 32, 32, 32], x, y, 0, 14, -1);
+        break;
     }
   }
   return objects;
@@ -507,7 +561,7 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
 
 export async function buildTownScene(town: TownMapDef): Promise<TownScene> {
   const sheets = await loadSheets();
-  const interior = town.scene?.interior ? buildInteriorGround(town.grid, sheets, hash) : null;
+  const interior = town.scene?.interior ? buildInteriorGround(town.scene.interior, town.grid, sheets, hash) : null;
   return {
     ground: interior ? TIDE.map(() => interior) : TIDE.map((_, frame) => buildGround(town, sheets, frame)),
     objects: buildObjects(town, sheets),
