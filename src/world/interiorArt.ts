@@ -85,6 +85,91 @@ export function drawCounterTop(ctx: Ctx, x: number, y: number): void {
   rect(ctx, cx + 13, cy + 2, 6, 1, '#2c5b40');
 }
 
+/** Cafeteira, xícaras e um bolo na redoma sobre o balcão do café. */
+export function drawCafeTop(ctx: Ctx, sheets: Sheets, x: number, y: number): void {
+  ctx.drawImage(sheets.cafeteira, 0, 0, ART, ART, x + 134, y - 16, ART, ART);
+  for (const dx of [104, 118]) ctx.drawImage(sheets.cafeteira, 64, 0, ART, ART, x + dx, y - 8, ART, ART);
+  // Bolo de fubá, com uma fatia a menos
+  rect(ctx, x + 14, y + 10, 36, 4, INK);
+  rect(ctx, x + 15, y + 10, 34, 3, '#fff6e2');
+  rect(ctx, x + 19, y + 1, 26, 10, INK);
+  rect(ctx, x + 20, y + 2, 17, 8, '#e9b84a');
+  rect(ctx, x + 20, y + 2, 17, 2, '#c9832a');
+  rect(ctx, x + 37, y + 5, 7, 5, '#f7dc8a');
+  rect(ctx, x + 23, y + 6, 1, 1, '#c9832a');
+  rect(ctx, x + 30, y + 7, 1, 1, '#c9832a');
+}
+
+/** Xícara fumegando sobre uma tábua: o letreiro do café, 64 × 30 */
+export function drawCafeBoard(ctx: Ctx, time: number): void {
+  rect(ctx, 0, 0, 64, 30, '#2b1722');
+  rect(ctx, 2, 2, 60, 26, '#e9a93c');
+  rect(ctx, 4, 4, 56, 22, '#1f5a5e');
+  rect(ctx, 4, 4, 56, 2, '#2f8578');
+  // Xícara, asa e pires
+  rect(ctx, 23, 13, 16, 9, '#fff6e2');
+  rect(ctx, 25, 13, 12, 2, '#5a2f24');
+  rect(ctx, 39, 14, 4, 2, '#fff6e2');
+  rect(ctx, 41, 16, 2, 3, '#fff6e2');
+  rect(ctx, 39, 19, 4, 2, '#fff6e2');
+  rect(ctx, 20, 23, 22, 2, '#fff6e2');
+  // Vapor
+  const sway = Math.floor(time * 2) % 2;
+  for (const dx of [27, 33]) {
+    rect(ctx, dx + sway, 6, 2, 3, '#fff6e2');
+    rect(ctx, dx + 1 - sway, 9, 2, 2, '#fff6e2');
+  }
+  // Ondinhas dos lados: é o Maresia
+  for (const [dx, dy] of [[8, 14], [48, 14], [8, 19], [48, 19]]) {
+    rect(ctx, dx, dy + 1, 2, 1, '#8fd0c4');
+    rect(ctx, dx + 2, dy, 3, 1, '#8fd0c4');
+    rect(ctx, dx + 5, dy + 1, 2, 1, '#8fd0c4');
+  }
+}
+
+/** Foto da final do torneio da vila: a campeã com o troféu e o rapaz de avental, 40 × 32 */
+export function drawFinalPhoto(ctx: Ctx): void {
+  rect(ctx, 0, 0, 40, 32, INK);
+  rect(ctx, 1, 1, 38, 30, '#c9832a');
+  rect(ctx, 3, 3, 34, 26, '#e8d3a4');
+  rect(ctx, 3, 21, 34, 8, '#b8966a');
+  // Mesa entre os dois
+  rect(ctx, 14, 19, 12, 3, '#6b4a34');
+  rect(ctx, 15, 22, 2, 5, '#6b4a34');
+  rect(ctx, 23, 22, 2, 5, '#6b4a34');
+  // Ela, com o troféu no alto
+  rect(ctx, 7, 11, 6, 6, '#d9ab84');
+  rect(ctx, 6, 9, 8, 3, '#5a3a2c');
+  rect(ctx, 6, 12, 1, 4, '#5a3a2c');
+  rect(ctx, 6, 17, 8, 9, '#7d5a78');
+  rect(ctx, 13, 9, 2, 9, '#d9ab84');
+  rect(ctx, 12, 5, 5, 4, '#f0c060');
+  // Ele, de avental
+  rect(ctx, 27, 11, 6, 6, '#b98a62');
+  rect(ctx, 26, 9, 8, 3, '#3a2a24');
+  rect(ctx, 26, 17, 8, 9, '#5a6b7a');
+  rect(ctx, 28, 18, 4, 8, '#fff6e2');
+}
+
+/** Mapa da vila feito à mão, numa moldura de 44 × 34 */
+export function drawWallMap(ctx: Ctx): void {
+  rect(ctx, 0, 0, 44, 34, INK);
+  rect(ctx, 1, 1, 42, 32, '#8d6038');
+  rect(ctx, 3, 3, 38, 28, '#f0dcae');
+  rect(ctx, 3, 21, 38, 10, '#9cc3c4');
+  rect(ctx, 3, 20, 14, 2, '#d9b878');
+  rect(ctx, 17, 21, 24, 2, '#d9b878');
+  // Casas, caminho e píer
+  for (const [dx, dy, color] of [[8, 7, '#a8432f'], [26, 8, '#a8432f'], [7, 14, '#6b5a78'], [24, 16, '#2f7a78'], [31, 16, '#4a6aa0']] as const) {
+    rect(ctx, dx, dy, 6, 2, color);
+    rect(ctx, dx + 1, dy + 2, 4, 2, '#5a3a2c');
+  }
+  rect(ctx, 18, 4, 2, 17, '#c39562');
+  rect(ctx, 18, 21, 2, 6, '#5a3a2c');
+  // O que foi apagado no mar
+  rect(ctx, 28, 26, 8, 3, '#c6d8c9');
+}
+
 /** Duelo parado no meio sobre a mesa de 64 px */
 export function drawPlaymat(ctx: Ctx, x: number, y: number): void {
   rect(ctx, x + 5, y, 54, 15, '#1c5a54');
@@ -151,6 +236,8 @@ const FINISH = {
   loja: { floor: 32, paper: 672, panel: 0 },
   casa: { floor: 128, paper: 480, panel: 32 },
   vizinha: { floor: 0, paper: 768, panel: 64 },
+  cafe: { floor: 0, paper: 0, panel: 0 },
+  praia: { floor: 96, paper: 96, panel: 32 },
 } as const;
 
 export function buildInteriorGround(

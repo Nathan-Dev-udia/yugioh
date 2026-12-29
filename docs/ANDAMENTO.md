@@ -157,6 +157,20 @@
 - **Mirante do Vigia:** mapa novo a leste da praia, interditado até a 1ª insígnia (o ferro do corrimão vem do Bosque). Tem baú, brilhos e um registro antigo.
 - Falas em `src/world/reactionData.ts`. `npm run test:mapas` confere a jornada; com `-- --falas`, mostra o que cada morador diz em cada etapa.
 
+## 25. Vida nas cidades: café, casa da Teresa, horário e amizade (29/12/2026)
+
+Issue #29, começando pela Vila Porto.
+
+- **Rua da praia:** o **Café Maresia** e a **casa da Teresa** ficam entre o píer e a enseada. As duas usam o prédio da loja com outras cores (`repaint` em `townScene.ts`). O jardim da Rosa agora abre pelo lado da praça, e o Baú da Praia mudou de lugar.
+- **Decisão sobre o horário:** existe dia, tarde e noite, mas **o tempo só passa quando o jogador quer**, dormindo em casa ou no café. Nada depende do relógio de verdade. Dados em `src/world/timeData.ts`; o campo `period` fica no save.
+- **Moradores com horário:** campo `periods` em `townMaps.ts`. A mesma pessoa pode estar em outro mapa em outro horário, com o mesmo id, e pedidos, trocas e duelos vão junto. O Seu Nilo passa a noite no café, o Juca e a Ana voltam para casa, a Duda brinca na praça de tarde.
+- **Noite:** luz em degraus nos postes, portas e fogueiras, janelas acesas e grilos no lugar dos pássaros. Vale em todos os mapas ao ar livre.
+- **Boatos:** o Bento conta 13, conforme o progresso (`src/world/rumorData.ts`). Cada um aponta para algo que existe no jogo.
+- **Três pedidos novos:** o convite de trinta anos (Bento e Dona Cida), as conchas da lua (Ana, só de noite) e o último mapa (Teresa, depois do tesouro do Juca). Depois do convite, a Dona Cida passa as tardes no café.
+- **Amizade:** oito moradores, em `src/world/friendData.ts`. Não há pontos nem visita diária: cada laço é algo já feito com a pessoa. Com todos, ela conta uma história e dá um presente. Aparece no Diário só para quem já tem algum laço.
+- **Testes:** `npm run test:mapas` confere os 27 mapas, se ninguém está em dois lugares no mesmo horário, itens com horário, boatos e amizades.
+- **Falta conferir jogando:** o som dos grilos e o ritmo das conversas.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

@@ -18,6 +18,7 @@ import {
   setTournament,
   takeSparkle,
   recordCatch,
+  setPeriod,
   sellFish,
   setCurrentNode,
   setMapReturn,
@@ -47,6 +48,9 @@ import {
   type CollectionDef,
   type TradeDef,
 } from './world/tradeData.ts';
+import { friendFlag, getFriendLog, getFriendTalk } from './world/friendData.ts';
+import { BENTO_ID, getRumor, rumorFlag } from './world/rumorData.ts';
+import { getPeriod, PERIODS, type Period } from './world/timeData.ts';
 import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { getNews, getStandings } from './world/newsData.ts';
@@ -63,7 +67,7 @@ import { drawFish } from './world/fishArt.ts';
 import { BOTTLE_FLAG, FISH, getBucket, getWater, hasRod, RARITY, rollBottle, rollFish } from './world/fishData.ts';
 import { getPersonQuote, getReaction } from './world/reactionData.ts';
 import { getLoreTalk, getRecords } from './world/loreData.ts';
-import { finishFlag, getQuestLog, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
+import { finishFlag, getQuestLog, getQuestTalk, isQuestRunning, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
@@ -128,7 +132,7 @@ const overworld = new OverworldEngine(canvas, save, {
   onInteract: (event) => handleInteraction(event),
   onStep: (tile) => ambient.step(surfaceAt(tile, getTownMap(overworld.getActiveZoneId()).biome)),
   onFrame: (zoneId, px, py, timeSec) => {
-    ambient.update(getTownMap(zoneId), px, py);
+    ambient.update(getTownMap(zoneId), px, py, save.period === 'noite');
     music.play(zoneTrack(zoneId));
     minimap.render(save, zoneId, py, timeSec);
     // Perto da borda de cima, a barra não pode esconder o jogador
@@ -177,6 +181,7 @@ function renderHud(): void {
 
   const uniqueOwned = countUniqueOwned(save);
   statsBar.innerHTML = `
+    <span class="badge" title="Descanse na cama ou no café para mudar">${getPeriod(save.period).label}</span>
     <span class="badge badge-warn">Relíquias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
     <span class="badge">Cartas: ${uniqueOwned} / 136</span>
@@ -273,8 +278,58 @@ function runSpecialTalk(personId: string): boolean {
     return true;
   }
   const talk = getQuestTalk(personId, save);
-  if (talk) runQuestTalk(talk);
-  return talk !== null;
+  if (talk) {
+    runQuestTalk(talk);
+    return true;
+  }
+  const friend = getFriendTalk(personId, save);
+  if (!friend) return false;
+  const { dp, cardId, text } = friend.gift;
+  save = markStoryFlag(friendFlag(friend), { dp, cardIds: cardId ? [cardId] : [] });
+  overworld.syncSave(save);
+  renderHud();
+  playLines(friend.lines, () => {
+    playItemGet();
+    showDialog({ title: friend.name, tag: 'Amizade', text, cardId });
+  });
+  return true;
+}
+
+/** Escolhe até quando descansar; é o único jeito de o tempo passar. */
+function offerRest(title: string, text: string): void {
+  showDialog({
+    title,
+    text,
+    secondaryLabel: 'Agora não',
+    extras: PERIODS.filter((p) => p.id !== save.period).map((p) => ({ label: p.until, onClick: () => restUntil(p.id) })),
+  });
+}
+
+function restUntil(period: Period): void {
+  if (transitioning) return;
+  transitioning = true;
+  overworld.setPaused(true);
+  mapFade.classList.add('active');
+  window.setTimeout(async () => {
+    save = setPeriod(period);
+    overworld.reload(save);
+    renderHud();
+    await overworld.ready();
+    mapFade.classList.remove('active');
+    transitioning = false;
+    const { label, arrival } = getPeriod(period);
+    showDialog({ title: label, text: arrival });
+  }, 450);
+}
+
+let rumorTurn = 0;
+
+function tellRumor(): void {
+  const rumor = getRumor(save, rumorTurn++);
+  save = markStoryFlag(rumorFlag(rumor));
+  overworld.syncSave(save);
+  playClick();
+  showDialog({ title: 'Bento', tag: 'Boato', text: `“${rumor.text}”`, extras: [{ label: 'Tem outro?', onClick: tellRumor }] });
 }
 
 /** Aceitar, cumprir uma etapa ou encerrar o pedido de um morador. */
@@ -758,12 +813,13 @@ function handleInteraction(event: InteractionEvent): void {
       const trade = getTrade(event.person.id, save);
       const duel = getResidentDuel(event.person.id, save);
       const beaten = duel !== null && save.defeatedNpcs.includes(duel.id);
+      const placeQuote = event.person.placeQuote && !isQuestRunning(event.person.id, save) ? event.person.quote : null;
       const bucket = getBucket(save);
       const sells = event.person.id === 'folk-porto-4' && bucket.count > 0;
       showDialog({
         title: event.person.name,
         tag: duel && !beaten ? `${duel.stage} • +${duel.rewardDpFirst} DP` : event.person.role,
-        text: `“${duel && !beaten ? duel.quoteIntro : (getPersonQuote(event.person.id, save) ?? duel?.quoteRematch ?? event.person.quote)}”`,
+        text: `“${duel && !beaten ? duel.quoteIntro : (placeQuote ?? getPersonQuote(event.person.id, save) ?? duel?.quoteRematch ?? event.person.quote)}”`,
         extras: [
           ...(duel && beaten ? [{ label: 'Revanche!', href: duelHref(duel.id) }] : []),
           ...(trade ? [{ label: 'Trocar cartas', main: !sells && (!duel || beaten), onClick: () => void openTrade(trade) }] : []),
@@ -771,6 +827,12 @@ function handleInteraction(event: InteractionEvent): void {
             ? [
                 { label: 'Trocar repetidas', onClick: () => void openSpareTrade() },
                 { label: 'Ver coleções', main: true, onClick: () => void openCollections() },
+              ]
+            : []),
+          ...(event.person.id === BENTO_ID
+            ? [
+                { label: 'Passar o tempo', onClick: () => offerRest('Bento', '“Fica à vontade. O café vai enchendo a xícara sozinho. Até que horas?”') },
+                { label: 'Ouvir um boato', main: true, onClick: tellRumor },
               ]
             : []),
           ...(sells ? [{ label: `Vender ${bucket.count === 1 ? '1 peixe' : `${bucket.count} peixes`} (${bucket.dp} DP)`, main: true, onClick: sellBucket }] : []),
@@ -801,6 +863,10 @@ function handleInteraction(event: InteractionEvent): void {
     case 'thing': {
       playClick();
       const { flag, reward } = event.thing;
+      if (event.thing.rest) {
+        offerRest(event.thing.title, event.thing.text);
+        break;
+      }
       if (flag && !save.storyFlags.includes(flag)) {
         save = markStoryFlag(flag, reward && { dp: reward.dp, cardIds: reward.cardId ? [reward.cardId] : [] });
         overworld.syncSave(save);
@@ -1023,6 +1089,20 @@ function openJournalModal(): void {
     )
     .join('');
 
+  const friends = getFriendLog(save);
+  const friendsHtml = friends.length
+    ? `<h2 class="journal-title">Amizades</h2>
+        <div class="quest-list">${friends
+          .map(
+            (f) => `
+          <article class="quest-entry ${f.close ? 'finished' : ''}">
+            <h3>${escapeHtml(f.name)}${f.close ? ' <span>De casa</span>' : ''}</h3>
+            ${f.close ? `<p>${escapeHtml(f.memory)}</p>` : `<ul>${f.steps.map((s) => `<li class="${s.done ? 'done' : ''}">${escapeHtml(s.text)}</li>`).join('')}</ul>`}
+          </article>`,
+          )
+          .join('')}</div>`
+    : '';
+
   // Só aparece depois do primeiro achado, para não entregar o mistério
   const records = getRecords(save);
   const recordsHtml = records.length
@@ -1057,6 +1137,7 @@ function openJournalModal(): void {
         <h2 class="journal-title">Pedidos dos moradores</h2>
         <div class="quest-list">${questsHtml || '<p>Nenhum pedido por enquanto. Procure quem tem um balão verde com uma carta.</p>'}</div>
         ${fishHtml}
+        ${friendsHtml}
         <div id="journal-albums"></div>
         ${recordsHtml}
         <h2 class="journal-title">Relíquias (${save.badges.length} de 8)</h2>

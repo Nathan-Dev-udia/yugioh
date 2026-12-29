@@ -5,7 +5,7 @@
  * A arte tem 32 px por tile. O chão usa a grade "dupla": cada peça é desenhada
  * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
  */
-import { buildInteriorGround, drawCounterTop, drawDoormat, drawPlaymat, drawRug, drawTelescope, drawTvShow, fillShelves } from './interiorArt.ts';
+import { buildInteriorGround, drawCafeBoard, drawCafeTop, drawCounterTop, drawDoormat, drawFinalPhoto, drawPlaymat, drawRug, drawTelescope, drawTvShow, drawWallMap, fillShelves } from './interiorArt.ts';
 import { drawFloorMarks, drawStele, drawStoneDoorway, drawWallMarks } from './caveArt.ts';
 import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
 import { PROP_WIDTH, type TownMapDef } from './townMaps.ts';
@@ -114,9 +114,12 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
 
   const clamp = (v: number, max: number): number => Math.max(0, Math.min(max - 1, v));
   const charAt = (x: number, y: number): string => grid[clamp(y, rows)][clamp(x, cols)];
-  // Pedra não tem terreno próprio: fica sobre o do tile à esquerda
-  const terrainAt = (x: number, y: number): Terrain =>
-    TERRAIN[charAt(x, y) === 'o' ? charAt(x - 1, y) : charAt(x, y)] ?? 'G';
+  // Pedra e loja não têm terreno próprio: ficam sobre o do tile à esquerda
+  const terrainAt = (x: number, y: number): Terrain => {
+    let left = x;
+    while (left > 0 && 'oPpb'.includes(charAt(left, y))) left--;
+    return TERRAIN[charAt(left, y)] ?? 'G';
+  };
   const near = (x: number, y: number, radius: number, test: (t: Terrain) => boolean): boolean => {
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) if (test(terrainAt(x + dx, y + dy))) return true;
@@ -309,6 +312,27 @@ function drawDojoBoard(ctx: CanvasRenderingContext2D, x: number, y: number): voi
   }
 }
 
+type Rgb = [number, number, number];
+
+/** A mesma construção com outras cores: `roof` vale para os tons de telha, `wall` para o resto da parede escura. */
+function repaint(img: HTMLImageElement, roof: (c: Rgb) => Rgb, wall: (c: Rgb) => Rgb): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const c: Rgb = [px[i], px[i + 1], px[i + 2]];
+    const isRoof = c[0] > 40 && c[0] > c[1] * 1.35 && c[0] > c[2] * 1.2;
+    const isWall = !isRoof && c[2] >= c[0] && c[2] < 125;
+    if (isRoof || isWall) [px[i], px[i + 1], px[i + 2]] = (isRoof ? roof : wall)(c);
+  }
+  ctx.putImageData(data, 0, 0);
+  return canvas;
+}
+
 function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
   const { grid } = town;
   const objects: SceneObject[] = [];
@@ -403,6 +427,17 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
           draw: (ctx) => drawShopBoard(ctx, x * TILE_WORLD + 18, y * TILE_WORLD + 11),
         });
         break;
+      case 'cafe':
+      case 'casa-praia': {
+        const painted =
+          prop.kind === 'cafe'
+            ? repaint(sheets.loja, ([r, g, b]) => [b * 0.9, r * 0.62 + g * 0.2, r * 0.6 + b * 0.2], ([r, g, b]) => [r * 1.9 + 24, g * 1.45 + 18, b * 1.0])
+            : repaint(sheets.loja, ([r, g, b]) => [b * 0.9 + g * 0.3, g * 0.6 + r * 0.25, r * 0.8], ([r, g, b]) => [r * 1.5 + 62, g * 1.5 + 62, b * 1.25 + 62]);
+        objects.push({ y: y + 3, draw: (ctx) => ctx.drawImage(painted, x * TILE_WORLD + 8, y * TILE_WORLD, 80, 80) });
+        add('porta-baixa', [224, 16, 32, 48], x, y, 128, 80, y + 3);
+        if (prop.kind === 'cafe') paint(x + 18 / 16, y + 11 / 16, y + 3, drawCafeBoard);
+        break;
+      }
       case 'dojo':
         add('casa-pedra', [0, 0, 256, 224], x, y, 0, 0, y + 5);
         add('porta-baixa', [224, 112, 32, 48], x, y, 64, 128, y + 5);
@@ -521,6 +556,27 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
           add('balcao', [96 + part * ART, 139, 32, 51], x + i, y, 0, -14);
         }
         paint(x, y, y, (ctx) => drawCounterTop(ctx, 0, -12));
+        break;
+      case 'balcao-cafe':
+        for (let i = 0; i < PROP_WIDTH['balcao-cafe']; i++) {
+          const part = i === 0 ? 0 : i === PROP_WIDTH['balcao-cafe'] - 1 ? 2 : 1;
+          add('balcao', [96 + part * ART, 139, 32, 51], x + i, y, 0, -14);
+        }
+        paint(x, y, y, (ctx) => drawCafeTop(ctx, sheets, 0, -12));
+        break;
+      case 'placa-cafe':
+        paint(x, y + 0.6, -1, drawCafeBoard);
+        break;
+      case 'foto-final':
+        paint(x - 0.1, y + 0.5, -1, drawFinalPhoto);
+        break;
+      case 'mapa-parede':
+        paint(x - 0.2, y + 0.5, -1, drawWallMap);
+        break;
+      case 'mesa-costura':
+        add('escrivaninha', [128, 76, 64, 42], x, y, 0, -12);
+        add('costura', [32, 0, 32, 32], x, y, 2, -22);
+        add('costura', [128, 0, 32, 32], x, y, 32, -18);
         break;
       case 'mesa-duelo':
         add('mesa', [32, 11, 64, 41], x, y, 0, -8);

@@ -47,6 +47,8 @@ const ZONE_MUSIC: Record<string, TrackId> = {
   mirante: 'vila-porto',
   'casa-jogador': 'vila-porto',
   'casa-vizinha': 'vila-porto',
+  'casa-praia': 'vila-porto',
+  'cafe-porto': 'loja',
   'floresta-lamina': 'bosque-lamina',
 };
 

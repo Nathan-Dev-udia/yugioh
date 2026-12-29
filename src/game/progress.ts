@@ -5,6 +5,7 @@
  * ("A Liga dos Duelos e as Relíquias Perdidas").
  */
 
+import { isPeriod, type Period } from '../world/timeData.ts';
 import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
@@ -58,6 +59,8 @@ export interface SaveData {
   sparkles: { day: string; taken: string[] };
   /** Dia da última troca de repetidas com o Nico */
   spareTradeDay: string;
+  /** Horário do dia; só muda quando o jogador descansa */
+  period: Period;
   /** Copa em andamento; `null` fora de um torneio */
   tournament: TournamentRun | null;
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
@@ -113,6 +116,7 @@ export function createDefaultSave(): SaveData {
     fish: {},
     sparkles: { day: '', taken: [] },
     spareTradeDay: '',
+    period: 'dia',
     tournament: null,
     player: null,
   };
@@ -173,6 +177,7 @@ export function loadProgress(): SaveData {
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
       sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
       spareTradeDay: typeof parsed.spareTradeDay === 'string' ? parsed.spareTradeDay : '',
+      period: isPeriod(parsed.period) ? parsed.period : 'dia',
       tournament: parsed.tournament && Array.isArray(parsed.tournament.deck) ? parsed.tournament : null,
       fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
       player: normalizeProfile(parsed.player),
@@ -533,6 +538,13 @@ export function markStoryFlag(
   if (reward?.cardIds && reward.cardIds.length > 0) {
     addCardsToCollection(data, reward.cardIds);
   }
+  saveProgress(data);
+  return data;
+}
+
+export function setPeriod(period: Period): SaveData {
+  const data = loadProgress();
+  data.period = period;
   saveProgress(data);
   return data;
 }

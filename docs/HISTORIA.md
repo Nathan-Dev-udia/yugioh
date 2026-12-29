@@ -86,6 +86,10 @@ As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_D
 
 - No Mirante, alguém do povo antigo acendia fogo nas noites sem estrela, e uma luz respondia do mar. Combina com o bilhete da garrafa, e **o que era a luz continua em aberto**.
 - A Dona Cida (Aparecida) foi campeã do antigo torneio da vila e ficou trinta anos sem jogar.
+- **A família da rua da praia:** o Juca e a Ana são irmãos, filhos da Teresa, a costureira. O velho Juca era pai dela e dividia o barco com o Seu Nilo.
+- **O último mapa do velho Juca** tem uma linha que sai da praia e para em mar aberto: "Ela parou aqui e esperou. Não tive coragem de ir junto." Combina com o bilhete da garrafa e com a pedra do vigia. **Quem era "ela" continua em aberto.**
+- O Bento, do Café Maresia, perdeu para a Dona Cida a final do torneio da vila e abriu o café com o prêmio de segundo lugar.
+- O freguês que só aparece de noite viu, de um barco, um fogo no morro que ninguém acendeu. **Não se sabe quem ele é.**
 - O avô do Juca, também Juca, era pescador e desenhava mapas. O nome dele está em um livro da Torre Arcana.
 
 ## Decidido nas outras cidades

@@ -3,6 +3,7 @@
  * O andamento fica em `storyFlags`, com o prefixo `pedido/`. Para criar outro, basta incluir em `QUESTS`.
  */
 import { hasDuelDisk, type SaveData } from '../game/progress.ts';
+import type { Period } from './timeData.ts';
 
 export interface QuestLine {
   speaker: string;
@@ -30,7 +31,8 @@ interface QuestTask {
   talk?: { personId: string; lines: QuestLine[] };
   /** Vencer um duelista (vale também se já foi vencido antes) */
   defeat?: string;
-  find?: { itemName: string; spots: QuestSpot[] };
+  /** `period`: só aparece neste horário */
+  find?: { itemName: string; spots: QuestSpot[]; period?: Period; look?: QuestPickup['look'] };
 }
 
 export interface QuestDef {
@@ -38,6 +40,8 @@ export interface QuestDef {
   title: string;
   giverId: string;
   giverName: string;
+  /** Só é oferecido depois desta marca */
+  needs?: string;
   offer: string;
   accepted: string;
   /** Quem pediu, enquanto espera */
@@ -132,7 +136,7 @@ export const QUESTS: QuestDef[] = [
           itemName: 'Carta da Duda',
           spots: [
             { id: '1', zone: 'porto-inicial', x: 24, y: 12, text: 'Ela estava no meio do jardim da Rosa, entre as flores.' },
-            { id: '2', zone: 'porto-inicial', x: 30, y: 17, text: 'Tem areia até na moldura, mas dá para limpar.' },
+            { id: '2', zone: 'porto-inicial', x: 22, y: 19, text: 'Tem areia até na moldura, mas dá para limpar.' },
             { id: '3', zone: 'porto-inicial', x: 2, y: 8, text: 'O vento prendeu a carta aqui, na beira da mata.' },
             { id: '4', zone: 'rota-1', x: 3, y: 30, text: 'Por pouco ela não entrou na floresta.' },
             { id: '5', zone: 'rota-1', x: 24, y: 4, text: 'Esta voou longe! Atravessou o lago e subiu o barranco.' },
@@ -171,6 +175,109 @@ export const QUESTS: QuestDef[] = [
     ],
     reward: { dp: 150, cardId: 2460565, text: 'Você recebeu Capitão Saqueador e 150 DP.' },
     afterQuote: 'Vou esconder uma caixinha também, para o meu neto achar. Mas não conta onde, hein?',
+  },
+  {
+    id: 'convite-da-final',
+    title: 'O convite de trinta anos',
+    giverId: 'folk-cafe-1',
+    giverName: 'Bento',
+    offer: 'Está vendo a foto na parede? A final do torneio da vila: eu de um lado, a Dona Cida do outro. Escrevi um convite para ela tomar um café comigo. Nunca entreguei. Você leva?',
+    accepted: 'Se ela rir, me conta. Se ela não rir… me conta também, mas devagar. A casa dela é a de pedra, a oeste da praça.',
+    waiting: 'E então, ela riu? Pode falar. Eu aguento.',
+    tasks: [
+      {
+        id: 'convite',
+        todo: 'Leve o convite do Bento para a Dona Cida',
+        talk: {
+          personId: 'folk-vizinha-1',
+          lines: [
+            { speaker: 'Dona Cida', text: 'O papel está até amarelo! Trinta anos, e o café dele fica a dois minutos daqui. Que dupla de bobos nós somos.' },
+            { speaker: 'Dona Cida', text: 'Diga que eu vou. Mas quero bolo de fubá com erva-doce, e erva-doce boa é a da Rosa. Se ele usar a de saquinho, eu percebo.' },
+          ],
+        },
+      },
+      {
+        id: 'erva',
+        todo: 'Peça erva-doce para a Rosa, perto do jardim',
+        after: 'convite',
+        talk: {
+          personId: 'folk-porto-3',
+          lines: [
+            { speaker: 'Rosa', text: 'Para a Cida e o Bento? ATÉ QUE ENFIM! A vila inteira torce por esse café desde antes de eu chegar.' },
+            { speaker: 'Rosa', text: 'Leva este maço, colhi hoje cedo. E diga ao Bento para pôr toalha na mesa. Ele nunca lembra da toalha.' },
+          ],
+        },
+      },
+    ],
+    finish: [
+      { speaker: 'Bento', text: 'Ela vem?! Eu passei trinta anos achando que ela não aparecia porque eu chorei quando perdi.' },
+      { speaker: 'Bento', text: 'E era só porque ninguém tinha convidado. Vou assar o bolo. Passe aqui de tarde, que é a hora que ela gosta. Ah, e isto é seu!' },
+    ],
+    reward: { dp: 150, cardId: 78010363, text: 'Você recebeu Bruxa da Floresta Negra e 150 DP. A carta estava com o Bento desde a final.' },
+    afterQuote: 'Ela vem de tarde e reclama do bolo. Pede dois pedaços. Nunca estive tão feliz com uma reclamação.',
+  },
+  {
+    id: 'conchas-da-lua',
+    title: 'As conchas da lua',
+    giverId: 'folk-porto-6',
+    giverName: 'Ana',
+    offer: 'Você acredita em concha que acende? Eu vi, juro! Só que foi de noite, e a mamãe não me deixa ir à praia no escuro. Você pega três para mim?',
+    accepted: 'Procure na areia, da pedra grande até a enseada. Mas só de noite! De dia elas ficam iguaizinhas às outras. Dá para esperar escurecer no café ou na sua cama.',
+    waiting: 'Já escureceu? Elas só acendem de noite, na areia da praia. Dá para esperar no café ou na sua cama.',
+    tasks: [
+      {
+        id: 'conchas',
+        todo: 'De noite, ache as conchas que brilham na praia da vila',
+        find: {
+          itemName: 'Concha da lua',
+          period: 'noite',
+          look: 'concha',
+          spots: [
+            { id: '1', zone: 'porto-inicial', x: 8, y: 18, text: 'Ela brilha azul, bem fraquinho, e apaga quando você cobre com a mão.' },
+            { id: '2', zone: 'porto-inicial', x: 27, y: 20, text: 'Estava na beira da água. Quando a onda encosta, ela acende mais forte.' },
+            { id: '3', zone: 'porto-inicial', x: 43, y: 19, text: 'Esta pisca devagar, como se respondesse a alguma coisa lá no mar.' },
+          ],
+        },
+      },
+    ],
+    finish: [
+      { speaker: 'Ana', text: 'Elas acendem mesmo! Olha, quando eu junto as três, elas piscam na mesma hora! O Juca me deve um pedido de desculpas.' },
+      { speaker: 'Ana', text: 'Toma, esta carta combina com você. Peguei emprestada do Juca. Para sempre.' },
+    ],
+    reward: { dp: 120, cardId: 23771716, text: 'Você recebeu Peixe de 7 Cores e 120 DP.' },
+    afterQuote: 'Ponho as conchas na janela toda noite. Às vezes elas piscam sozinhas. Aí eu pisco a lanterna de volta.',
+  },
+  {
+    id: 'ultimo-mapa',
+    title: 'O último mapa',
+    giverId: 'folk-praia-1',
+    giverName: 'Teresa',
+    needs: 'pedido/mapa-do-juca/fim',
+    offer: 'Foi você que cavou com o meu Juca? Então talvez possa me ajudar. O último mapa do meu pai, ele mesmo rasgou em três. Escondeu os pedaços e nunca disse por quê.',
+    accepted: 'Só achei este bilhete: “Um onde eu moro, na tábua que range, em frente ao relógio. Um onde a água entra na pedra. Um onde o vigia fazia fogo.”',
+    waiting: '“Um onde eu moro, na tábua que range, em frente ao relógio. Um onde a água entra na pedra. Um onde o vigia fazia fogo.” O Mirante reabre com a sua primeira insígnia.',
+    tasks: [
+      {
+        id: 'pedacos',
+        todo: 'Ache os pedaços do mapa: na casa da Teresa, na gruta e no Mirante',
+        find: {
+          itemName: 'Pedaço do mapa',
+          look: 'papel',
+          spots: [
+            { id: '1', zone: 'casa-praia', x: 5, y: 4, hidden: true, text: 'A tábua levanta fácil. Embaixo, dobrado em quatro, está o canto do mapa com o desenho da vila.' },
+            { id: '2', zone: 'gruta-mare', x: 14, y: 5, text: 'Estava enrolado num pano encerado, seco como no primeiro dia. Só tem mar neste pedaço, e uma linha pontilhada.' },
+            { id: '3', zone: 'mirante', x: 19, y: 5, text: 'Preso embaixo de uma pedra, ao lado da pedra do vigia. A linha pontilhada termina aqui, em um X.' },
+          ],
+        },
+      },
+    ],
+    finish: [
+      { speaker: 'Teresa', text: 'É a nossa costa. E esta linha sai da praia, vai mar adentro e para neste X. Só que aí não tem ilha, não tem pedra, não tem nada.' },
+      { speaker: 'Teresa', text: 'Tem uma coisa escrita atrás: ‘Ela parou aqui e esperou. Não tive coragem de ir junto.’ Ela quem, pai?' },
+      { speaker: 'Teresa', text: 'Acho que não vou saber nunca. Mas agora eu sei o que ele olhava da janela. Obrigada. Fica com a carta que estava no bolso do casaco dele.' },
+    ],
+    reward: { dp: 250, cardId: 85639257, text: 'Você recebeu Aqua Madoor e 250 DP.' },
+    afterQuote: 'De noite, às vezes, eu também olho para lá. Nunca vi nada. Mas olho.',
   },
 ];
 
@@ -211,7 +318,7 @@ export function getQuestTalk(personId: string, save: SaveData): QuestTalk | null
     const task = quest.tasks.find((t) => t.talk?.personId === personId && isTaskOpen(quest, t, save));
     if (task?.talk) return { kind: 'task', quest, lines: task.talk.lines, flag: taskFlag(quest, task) };
   }
-  const fresh = QUESTS.find((q) => q.giverId === personId && !isStarted(q, save));
+  const fresh = QUESTS.find((q) => q.giverId === personId && !isStarted(q, save) && (!q.needs || has(save, q.needs)));
   return fresh ? { kind: 'offer', quest: fresh } : null;
 }
 
@@ -220,7 +327,8 @@ export const isQuestRunning = (personId: string, save: SaveData): boolean => QUE
 
 /** Fala comum que muda com o pedido: esperando ou já resolvido. */
 export function getQuestQuote(personId: string, save: SaveData): string | null {
-  const quest = QUESTS.find((q) => q.giverId === personId && isStarted(q, save));
+  const mine = QUESTS.filter((q) => q.giverId === personId && isStarted(q, save));
+  const quest = mine.find((q) => isRunning(q, save)) ?? mine[mine.length - 1];
   if (!quest) return null;
   return isFinished(quest, save) ? quest.afterQuote : quest.waiting;
 }
@@ -233,13 +341,14 @@ export interface QuestPickup {
   count?: number;
   total?: number;
   /** Desenho no chão; sem isso, uma carta */
-  look?: 'metal' | 'brilho';
+  look?: 'metal' | 'brilho' | 'concha' | 'papel';
 }
 
 /** O que está caído neste mapa, só para quem aceitou o pedido. */
 export function getPickups(zone: string, save: SaveData): QuestPickup[] {
   return QUESTS.filter((q) => isRunning(q, save)).flatMap((q) =>
     q.tasks.flatMap((t) => {
+      if (t.find?.period && t.find.period !== save.period) return [];
       const spots = t.find?.spots ?? [];
       const left = spots.filter((s) => !has(save, taskFlag(q, t, s)));
       return left
@@ -248,6 +357,7 @@ export function getPickups(zone: string, save: SaveData): QuestPickup[] {
           spot,
           flag: taskFlag(q, t, spot),
           itemName: t.find!.itemName,
+          look: t.find!.look,
           count: spots.length - left.length + 1,
           total: spots.length,
         }));

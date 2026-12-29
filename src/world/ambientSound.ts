@@ -165,7 +165,7 @@ export class AmbientSound {
   }
 
   /** Chamar a cada quadro com o mapa atual e a posição do jogador. */
-  public update(town: TownMapDef, px: number, py: number): void {
+  public update(town: TownMapDef, px: number, py: number, night = false): void {
     const { ctx } = this;
     if (town !== this.town) {
       this.town = town;
@@ -199,7 +199,8 @@ export class AmbientSound {
 
     if (now >= this.nextBird) {
       this.nextBird = now + 5 + Math.random() * 9;
-      if (leafy) this.playBird();
+      if (leafy && night) this.playCricket();
+      else if (leafy) this.playBird();
     }
   }
 
@@ -223,6 +224,28 @@ export class AmbientSound {
     glide(this.water.gain.gain, VOLUME.agua * closeness * closeness * swell, 0.3);
     glide(this.water.filter.frequency, bright, 0.3);
     glide(this.waterPan.pan, Math.max(-0.7, Math.min(0.7, side / 8)));
+  }
+
+  /** Grilo: três ou quatro trinados iguais, bem agudos e baixinhos */
+  private playCricket(): void {
+    const ctx = this.ctx!;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.random() * 1.6 - 0.8;
+    pan.connect(this.master);
+    const pitch = 4100 + Math.random() * 500;
+    const calls = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < calls * 4; i++) {
+      const at = ctx.currentTime + 0.05 + Math.floor(i / 4) * 0.42 + (i % 4) * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = pitch;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(VOLUME.passaros * 0.5, at + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.035);
+      osc.connect(gain).connect(pan);
+      osc.start(at);
+      osc.stop(at + 0.04);
+    }
   }
 
   private playBird(): void {

@@ -168,6 +168,12 @@ export const RECORDS: RecordDef[] = [
     text: '“Terceira noite sem estrela. Uma luz andou na frente do barco até a praia, e ninguém remava nela. Meu avô a chamava pelo nome. Eu esqueci o nome, e ela não veio mais.”',
   },
   {
+    flag: 'pedido/ultimo-mapa/fim',
+    region: 'Vila Porto',
+    title: 'O último mapa do velho Juca',
+    text: '“Ela parou aqui e esperou. Não tive coragem de ir junto.” A linha sai da praia e termina em mar aberto, onde nenhum outro mapa mostra coisa alguma.',
+  },
+  {
     flag: 'historia/gruta',
     region: 'Vila Porto',
     title: 'Os desenhos da gruta',

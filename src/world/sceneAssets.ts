@@ -60,6 +60,8 @@ export const SCENE_SHEETS = {
   fogao: 'Objects/Furniture/Oven, Modern.png',
   pia: 'Objects/Furniture/Sink, Countertop.png',
   relogio: 'Objects/Furniture/Clock, Grandfather.png',
+  cafeteira: 'Objects/Small Items/Coffee Maker.png',
+  costura: 'Objects/Small Items/Tools, Sewing.png',
 } as const;
 
 export type SceneSheet = keyof typeof SCENE_SHEETS;

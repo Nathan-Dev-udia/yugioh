@@ -13,8 +13,12 @@ import { getCardRarity } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { createDefaultSave, type SaveData } from '../src/game/progress.ts';
 import { CHAMPION_STAGE, getPersonQuote, REACTIONS } from '../src/world/reactionData.ts';
+import { tradeFlag, TRADES } from '../src/world/tradeData.ts';
 import { getSparkleReward, getSparkles, SPARKLE_CARDS, SPARKLES } from '../src/world/sparkleData.ts';
-import { finishFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
+import { FRIENDS, friendFlag, getFriendLog, getFriendTalk } from '../src/world/friendData.ts';
+import { BENTO_ID, countRumors, getRumor, rumorFlag, RUMORS } from '../src/world/rumorData.ts';
+import { PERIODS } from '../src/world/timeData.ts';
+import { finishFlag, getPickups, startFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
@@ -131,10 +135,10 @@ const saveAt = (stage: number): SaveData => ({
   badges: MASTERS.slice(0, stage).map((id) => ALL_NPCS.find((n) => n.id === id)!.badgeId!),
   defeatedNpcs: ['novato-leo', ...MASTERS.slice(0, stage), ...(stage === CHAMPION_STAGE ? ['aurel-santuario', 'leo-semifinal', 'campeao-orion'] : [])],
 });
-const HOME = ['porto-inicial', 'loja-porto', 'casa-vizinha'];
+const HOME = ['porto-inicial', 'loja-porto', 'casa-vizinha', 'cafe-porto', 'casa-praia'];
 const residents = Object.entries(TOWN_MAPS).flatMap(([zone, t]) => [
-  ...[...t.npcs, ...(t.townsfolk ?? [])].map((p) => ({ zone, minBadges: 0, maxBadges: Infinity, when: undefined, quote: '', ...p })),
-  ...(t.shopKeeper?.name === 'Lina' ? [{ id: LINA_ID, zone, minBadges: 0, maxBadges: Infinity, when: undefined, quote: t.shopKeeper.quote }] : []),
+  ...[...t.npcs, ...(t.townsfolk ?? [])].map((p) => ({ zone, minBadges: 0, maxBadges: Infinity, when: undefined, periods: undefined, quote: '', ...p })),
+  ...(t.shopKeeper?.name === 'Lina' ? [{ id: LINA_ID, zone, minBadges: 0, maxBadges: Infinity, when: undefined, periods: undefined, quote: t.shopKeeper.quote }] : []),
 ]);
 for (const r of REACTIONS) if (!residents.some((p) => p.id === r.personId)) problems.push(`fala: ${r.personId} não está em nenhum mapa`);
 for (let stage = 1; stage <= CHAMPION_STAGE; stage++) {
@@ -157,11 +161,82 @@ for (let stage = 1; stage <= CHAMPION_STAGE; stage++) {
 // O Juca nunca está em dois lugares
 for (let stage = 0; stage <= CHAMPION_STAGE; stage++) {
   for (const storyFlags of [[], ['pedido/mapa-do-juca/fim']]) {
-    const s = { ...saveAt(stage), storyFlags };
-    const seen = residents.filter((p) => ['folk-porto-2', 'juca-torre'].includes(p.id) && (p.when?.(s) ?? true)).length;
-    if (seen !== 1) problems.push(`etapa ${stage}: o Juca está em ${seen} lugares`);
+    for (const { id: period } of PERIODS) {
+      const s = { ...saveAt(stage), storyFlags, period };
+      const seen = residents.filter((p) => ['folk-porto-2', 'juca-torre'].includes(p.id) && (!p.periods || p.periods.includes(period)) && (p.when?.(s) ?? true)).length;
+      if (seen !== 1) problems.push(`etapa ${stage}, ${period}: o Juca está em ${seen} lugares`);
+    }
   }
 }
+
+// Horários: ninguém em dois lugares ao mesmo tempo, e quem tem pedido, troca ou duelo sempre aparece em algum horário
+const EVERYTHING = QUESTS.map(finishFlag);
+for (let stage = 0; stage <= CHAMPION_STAGE; stage++) {
+  for (const storyFlags of [[], EVERYTHING]) {
+    const times = new Map<string, number>();
+    for (const { id: period } of PERIODS) {
+      const s: SaveData = { ...saveAt(stage), storyFlags, period };
+      const ids = residents
+        .filter((p) => s.badges.length >= p.minBadges && s.badges.length <= p.maxBadges && (!p.periods || p.periods.includes(period)) && (p.when?.(s) ?? true))
+        .map((p) => p.id);
+      for (const id of new Set(ids)) {
+        times.set(id, (times.get(id) ?? 0) + 1);
+        if (ids.filter((x) => x === id).length > 1) problems.push(`etapa ${stage}, ${period}: ${id} está em dois lugares`);
+      }
+    }
+    const needed = [...QUESTS.map((q) => q.giverId), ...FRIENDS.map((f) => f.personId)].filter((id) => id !== 'folk-porto-2');
+    for (const id of needed) if (!times.has(id)) problems.push(`etapa ${stage}: ${id} não aparece em horário nenhum`);
+  }
+}
+
+// Itens com horário só aparecem nele
+for (const q of QUESTS) {
+  for (const t of q.tasks.filter((x) => x.find?.period)) {
+    for (const { id: period } of PERIODS) {
+      const s: SaveData = { ...saveAt(0), storyFlags: ['disco-duelo', startFlag(q)], period };
+      const seen = new Set(t.find!.spots.map((x) => x.zone));
+      const count = [...seen].reduce((n, zone) => n + getPickups(zone, s).length, 0);
+      if (count !== (period === t.find!.period ? t.find!.spots.length : 0)) problems.push(`pedido ${q.id}: ${count} itens de ${period}`);
+    }
+  }
+}
+
+// Boatos: todos circulam em algum momento, sem repetir enquanto houver novidade
+const heard = new Set<string>();
+for (let stage = 0; stage <= CHAMPION_STAGE; stage++) {
+  for (const extra of [[], ['historia/porta-da-gruta']]) {
+    const s = { ...saveAt(stage), storyFlags: [...extra] };
+    const now = RUMORS.filter((r) => !r.when || r.when(s)).length;
+    const told = Array.from({ length: now }, (_, i) => {
+      const r = getRumor(s, i);
+      s.storyFlags = [...s.storyFlags, rumorFlag(r)];
+      return r.id;
+    });
+    told.forEach((id) => heard.add(id));
+    if (new Set(told).size !== now) problems.push(`etapa ${stage}: boato repetido antes da hora`);
+    if (countRumors(s) !== now) problems.push(`etapa ${stage}: contagem de boatos errada`);
+    if (!getRumor(s, 99)) problems.push(`etapa ${stage}: o Bento ficou sem assunto`);
+  }
+}
+for (const r of RUMORS) if (!heard.has(r.id)) problems.push(`boato ${r.id} nunca circula`);
+if (!everyone.has(BENTO_ID)) problems.push('o Bento não está em nenhum mapa');
+
+// Amizades: do zero ninguém é amigo; com tudo feito, cada conversa acontece uma vez
+const thingFlags = Object.values(TOWN_MAPS).flatMap((t) => (t.things ?? []).flatMap((x) => (x.flag ? [x.flag] : [])));
+const done: SaveData = {
+  ...saveAt(CHAMPION_STAGE),
+  storyFlags: ['disco-duelo', ...thingFlags, ...QUESTS.flatMap((q) => [finishFlag(q), ...q.tasks.map((t) => `${startFlag(q)}/${t.id}`)]), ...TRADES.map(tradeFlag), ...RUMORS.map(rumorFlag)],
+  fish: { x: { caught: 5, held: 0, best: 1 } },
+};
+done.defeatedNpcs.push('folk-vizinha-1');
+if (getFriendLog(saveAt(0)).length > 0) problems.push('amizade: alguém já é amigo no começo');
+for (const f of FRIENDS) {
+  if (!everyone.has(f.personId)) problems.push(`amizade: ${f.personId} não está em nenhum mapa`);
+  if (getFriendTalk(f.personId, done) !== f) problems.push(`amizade: não dá para completar ${f.name}`);
+  if (getFriendTalk(f.personId, { ...done, storyFlags: [...done.storyFlags, friendFlag(f)] })) problems.push(`amizade: ${f.name} repete a conversa`);
+  if (f.gift.cardId && !catalog.cards[f.gift.cardId]) problems.push(`amizade: carta ${f.gift.cardId} não existe`);
+}
+for (const q of QUESTS) if (q.reward.cardId && !q.reward.text.includes(catalog.cards[q.reward.cardId]?.name)) problems.push(`pedido ${q.id}: o texto não cita a carta certa`);
 
 if (problems.length > 0) {
   console.error(`Problemas nos mapas:\n${problems.join('\n')}`);

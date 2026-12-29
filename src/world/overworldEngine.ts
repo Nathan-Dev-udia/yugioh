@@ -14,7 +14,9 @@ import type { LinePhase } from '../game/fishing.ts';
 import { getWater } from './fishData.ts';
 import { drawRoadblock, drawStoneSlab } from './caveArt.ts';
 import { getLoreTalk, getRelicPickups } from './loreData.ts';
+import { getFriendTalk } from './friendData.ts';
 import { getSparkles } from './sparkleData.ts';
+import { OUTDOOR_LIGHT } from './timeData.ts';
 import { wantsToTrade } from './tradeData.ts';
 import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
@@ -118,6 +120,8 @@ export class OverworldEngine {
   /** Cenário LPC da cidade atual; `null` usa os tiles procedurais */
   private scene: TownScene | null = null;
   private sceneReady: Promise<void> = Promise.resolve();
+  /** Camada de luz da tarde e da noite, em pixels do mapa */
+  private readonly shade = document.createElement('canvas');
   private walkers: Walker[] = [];
   /** Itens de pedidos caídos neste mapa */
   private pickups: QuestPickup[] = [];
@@ -183,7 +187,8 @@ export class OverworldEngine {
   private townNow(nodeId: string): TownMapDef {
     const town = getTownMap(nodeId);
     const badges = this.save.badges.length;
-    const here = (p: Pick<MapTownsfolk, 'minBadges' | 'maxBadges' | 'when'>): boolean =>
+    const here = (p: Pick<MapTownsfolk, 'minBadges' | 'maxBadges' | 'when' | 'periods'>): boolean =>
+      (!p.periods || p.periods.includes(this.save.period)) &&
       badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity) && (p.when?.(this.save) ?? true);
     return { ...town, npcs: town.npcs.filter(here), townsfolk: town.townsfolk?.filter(here) };
   }
@@ -224,7 +229,7 @@ export class OverworldEngine {
     this.wanted.clear();
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
     if (town.shopKeeper?.name === 'Lina') ids.push(LINA_ID);
-    for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save) || wantsToTrade(id, save)) this.wanted.add(id);
+    for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save) || getFriendTalk(id, save) || wantsToTrade(id, save)) this.wanted.add(id);
     if (ids.includes(CUP_HOST) && this.callsToCup()) this.wanted.add(CUP_HOST);
   }
 
@@ -399,6 +404,24 @@ export class OverworldEngine {
       rect(20, 14, 6, 2, 'rgba(15, 25, 35, 0.25)');
       rect(22, 11, 3, 3, '#ffd166');
       ctx.translate(0, 3);
+    } else if (look === 'concha') {
+      // Pulsa devagar, como se respondesse a algo
+      const on = Math.sin(this.elapsed * 2 + tileX) > -0.2;
+      if (on) {
+        rect(6, 16, 20, 12, 'rgba(120, 220, 255, 0.22)');
+        rect(9, 13, 14, 16, 'rgba(120, 220, 255, 0.25)');
+      }
+      rect(11, 18, 10, 7, '#2b2440');
+      rect(13, 16, 6, 2, '#2b2440');
+      rect(12, 19, 8, 5, on ? '#c8f4ff' : '#7fa6c4');
+      rect(13, 17, 6, 2, on ? '#ffffff' : '#9fc0d6');
+      for (const dx of [13, 16, 18]) rect(dx, 19, 1, 4, '#5f93b8');
+    } else if (look === 'papel') {
+      rect(9, 24, 16, 3, 'rgba(15, 25, 35, 0.3)');
+      rect(9, 13, 15, 12, '#2b2440');
+      rect(10, 14, 13, 10, '#f0dcae');
+      rect(10, 20, 13, 4, '#9cc3c4');
+      for (const dx of [12, 15, 18]) rect(dx, 17, 2, 1, '#9a3150');
     } else if (look === 'metal') {
       // Só uma ponta aparece; o resto está enterrado
       rect(8, 23, 16, 3, 'rgba(90, 60, 25, 0.35)');
@@ -444,6 +467,70 @@ export class OverworldEngine {
         ctx.fillRect(cx + half, cy + dy, Math.max(0, right - cx - half), 2);
       }
     }
+  }
+
+  /** Tarde e noite ao ar livre: a cor escurece a cena e as luzes abrem buracos em degraus, sem degradê. */
+  private drawDaylight(): void {
+    const { ctx, town } = this;
+    if (town.scene?.interior) {
+      if (this.save.period !== 'noite' || town.scene.interior === 'gruta') return;
+      // De noite, só o vidro das janelas muda
+      for (const p of town.scene.props) {
+        if (p.kind !== 'janela' && p.kind !== 'janela-cortina') continue;
+        ctx.fillStyle = 'rgba(16, 20, 62, 0.72)';
+        const inset = p.kind === 'janela' ? 3 : 4;
+        ctx.fillRect(p.x * TILE_SIZE + inset, p.y * TILE_SIZE + 5, TILE_SIZE - inset * 2, 14);
+      }
+      return;
+    }
+    const color = OUTDOOR_LIGHT[this.save.period];
+    if (!color) return;
+    const [w, h] = [Math.ceil(this.viewW / this.scale) + 2, Math.ceil(this.viewH / this.scale) + 2];
+    const [left, top] = [Math.floor(this.camX), Math.floor(this.camY)];
+    const shade = this.shade;
+    if (shade.width !== w || shade.height !== h) [shade.width, shade.height] = [w, h];
+    const light = shade.getContext('2d')!;
+    light.fillStyle = color;
+    light.fillRect(0, 0, w, h);
+    if (this.save.period === 'noite') {
+      const spots = this.getLights();
+      for (const [size, tone] of [[1, '#8a86b0'], [0.72, '#c9ac9c'], [0.42, '#ffe6b0']] as const) {
+        light.fillStyle = tone;
+        for (const s of spots) {
+          const r = Math.round(s.r * size);
+          const [cx, cy] = [Math.round(s.x) - left, Math.round(s.y) - top];
+          if (cx + r < 0 || cy + r < 0 || cx - r > w || cy - r > h) continue;
+          for (let dy = -r; dy < r; dy++) {
+            const half = Math.round(Math.sqrt(Math.max(0, r * r - (dy + 0.5) ** 2)));
+            light.fillRect(cx - half, cy + dy, half * 2, 1);
+          }
+        }
+      }
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(shade, left, top, w, h);
+    ctx.restore();
+    if (this.save.period !== 'noite') return;
+    // Janelas acesas nas casas da rua da praia e na loja
+    ctx.fillStyle = 'rgba(255, 196, 84, 0.62)';
+    for (const p of town.scene?.props ?? []) {
+      if (p.kind !== 'loja' && p.kind !== 'cafe' && p.kind !== 'casa-praia') continue;
+      for (const col of [0, 1]) ctx.fillRect(p.x * TILE_SIZE + 8 + 18 + col * 9, p.y * TILE_SIZE + 39, 8, 12);
+    }
+  }
+
+  /** Postes, fogueiras e portas abertas, em pixels do mapa */
+  private getLights(): { x: number; y: number; r: number }[] {
+    const { town } = this;
+    const at = (x: number, y: number, r: number): { x: number; y: number; r: number } => ({ x: (x + 0.5) * TILE_SIZE, y: (y + 0.5) * TILE_SIZE, r });
+    const flicker = Math.sin(this.elapsed * 7) > 0.3 ? 1 : 0;
+    return [
+      ...(town.scene?.props ?? []).flatMap((p) => (p.kind === 'poste' ? [at(p.x, p.y - 0.6, 46)] : p.kind === 'fogueira' ? [at(p.x, p.y, 50 + flicker)] : [])),
+      ...town.exits.filter((ex) => town.grid[ex.y]?.[ex.x] !== 'C' && isOpenDoor(town, ex.x, ex.y)).map((ex) => at(ex.x, ex.y + 0.6, 26)),
+      // Uma lanterninha, para o jogador nunca se perder no escuro
+      { x: this.px * TILE_SIZE + TILE_SIZE / 2, y: this.py * TILE_SIZE + TILE_SIZE / 2, r: 24 },
+    ];
   }
 
   /** Folhas caindo devagar por cima de tudo; a posição sai do tempo, sem guardar estado. */
@@ -493,7 +580,7 @@ export class OverworldEngine {
 
   /** Volta a um ponto salvo; recusa se ele não existe mais ou está ocupado. */
   public restorePosition(nodeId: string, x: number, y: number, facing: Facing): void {
-    const town = TOWN_MAPS[nodeId];
+    const town = TOWN_MAPS[nodeId] && this.townNow(nodeId);
     const overWalker = town?.townsfolk?.some((t) => t.wander && t.x === x && t.y === y);
     if (!town || (!isWalkable(town, x, y) && !overWalker) || town.exits.some((ex) => ex.x === x && ex.y === y)) return;
     this.loadTown(nodeId, { x, y, facing });
@@ -513,6 +600,18 @@ export class OverworldEngine {
     this.facing = spawnOverride?.facing ?? 'down';
     this.loadScene();
     this.resize();
+  }
+
+  /** Recarrega o mapa no mesmo lugar, com quem está lá agora. */
+  public reload(save: SaveData): void {
+    this.save = save;
+    const town = this.townNow(this.town.nodeId);
+    const [x, y] = [Math.round(this.px), Math.round(this.py)];
+    // Alguém pode ter chegado bem onde o jogador estava
+    const spot = [[0, 0], [0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]
+      .map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+      .find((s) => isWalkable(town, s.x, s.y) && !town.exits.some((ex) => ex.x === s.x && ex.y === s.y));
+    this.loadTown(town.nodeId, { ...(spot ?? town.spawn), facing: this.facing });
   }
 
   private placeAtSpawn(x: number, y: number): void {
@@ -1035,7 +1134,7 @@ export class OverworldEngine {
       });
     }
 
-    for (const { spot, look } of this.pickups.filter((p) => !p.spot.hidden)) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y, look) });
+    for (const { spot, look } of this.pickups.filter((p) => !p.spot.hidden && p.look !== 'concha')) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y, look) });
 
     // Jogador
     entities.push({
@@ -1102,6 +1201,9 @@ export class OverworldEngine {
     for (const e of entities) e.draw(ctx, this.elapsed);
     if (this.scene && this.town.biome === 'forest') this.drawFallingLeaves();
     if (this.town.scene?.interior === 'gruta') this.drawDarkness();
+    this.drawDaylight();
+    // Têm luz própria: ficam por cima do escuro
+    for (const { spot, look } of this.pickups) if (look === 'concha') this.drawPickup(spot.x, spot.y, look);
 
     ctx.restore();
     this.callbacks.onFrame?.(this.town.nodeId, this.px, this.py, this.elapsed);

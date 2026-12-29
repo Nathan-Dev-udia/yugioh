@@ -20,6 +20,7 @@
  */
 
 import type { SaveData } from '../game/progress.ts';
+import type { Period } from './timeData.ts';
 import { isJucaAway } from './loreData.ts';
 import type { BiomeId } from './pixelTiles.ts';
 import type { Facing } from './pixelSprites.ts';
@@ -47,7 +48,11 @@ export interface MapTownsfolk {
   minBadges?: number;
   maxBadges?: number;
   /** Só aparece quando isto vale (além das insígnias) */
-  when?: (save: Pick<SaveData, 'storyFlags' | 'badges'>) => boolean;
+  when?: (save: Pick<SaveData, 'storyFlags' | 'badges' | 'period'>) => boolean;
+  /** Só está aqui nestes horários. A mesma pessoa pode estar em outro mapa nos demais, com o mesmo id */
+  periods?: Period[];
+  /** Neste lugar, `quote` vale mais que as falas de `reactionData` e `loreData` */
+  placeQuote?: boolean;
   /** Passeia até esta distância (em tiles) do ponto de partida; sem isso, fica parado */
   wander?: number;
 }
@@ -74,6 +79,8 @@ export interface MapThing {
   title: string;
   text: string;
   action?: { label: string; href: string };
+  /** Oferece deixar o tempo passar */
+  rest?: boolean;
   /** Também oferece notícias e tutorial */
   computer?: boolean;
   /** Marca do save ao olhar pela primeira vez, e o que se ganha com isso */
@@ -103,6 +110,8 @@ export const PROP_WIDTH = {
   'casa-tijolo': 0,
   'casa-pedra': 0,
   loja: 0,
+  cafe: 0,
+  'casa-praia': 0,
   dojo: 0,
   cachoeira: 0,
   ringue: 0,
@@ -154,6 +163,11 @@ export const PROP_WIDTH = {
   'sofa-frente': 3,
   panelas: 0,
   'tapete-verde': 0,
+  'balcao-cafe': 6,
+  'placa-cafe': 0,
+  'mesa-costura': 2,
+  'mapa-parede': 0,
+  'foto-final': 0,
   luneta: 1,
   // Gruta
   desenhos: 0,
@@ -181,7 +195,7 @@ export interface TownMapDef {
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
     /** Cômodo fechado: sem vento nem pássaros. O valor escolhe piso e paredes em `interiorArt.ts` */
-    interior?: 'loja' | 'casa' | 'vizinha' | 'gruta';
+    interior?: 'loja' | 'casa' | 'vizinha' | 'cafe' | 'praia' | 'gruta';
   };
   grid: string[];
   spawn: { x: number; y: number };
@@ -193,6 +207,9 @@ export interface TownMapDef {
   exits: MapExit[];
   chests?: MapChest[];
 }
+
+/** Depois do pedido do Bento, a Dona Cida passa as tardes no café. */
+const hasCoffeeDate = (s: Pick<SaveData, 'storyFlags'>): boolean => s.storyFlags.includes('pedido/convite-da-final/fim');
 
 const MIRANTE_SEAL: MapExit['seal'] = {
   title: 'Trilha em obras',
@@ -210,6 +227,9 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         { kind: 'casa-tijolo', x: 4, y: 1 },
         { kind: 'loja', x: 21, y: 3 },
         { kind: 'casa-pedra', x: 2, y: 9 },
+        { kind: 'cafe', x: 23, y: 15 },
+        { kind: 'casa-praia', x: 30, y: 15 },
+        { kind: 'poste', x: 29, y: 17 },
         { kind: 'poste', x: 11, y: 7 },
         { kind: 'poste', x: 20, y: 7 },
         { kind: 'poste', x: 14, y: 16 },
@@ -236,15 +256,15 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       'tTY.rs.:.....::::::..r...:.r..Tt.:F::::::::::FTt',
       'Tt.....:::::::::::::::::::::::::::F::::::::::FtT',
       'tT..........::::::::..........Tt..FFFF.::.FFFFTt',
-      'Tt.HHHHHH...::::::::FFFFFFFFo.tT.....s.::.....tT',
+      'Tt.HHHHHH...::::::::FFF..FFFo.tT.....s.::.....tT',
       'tT.HHHHHH...::::::::FRf..fRF..Tt#######==#######',
       'Tt.HHHHHH....::::::.Fff..ffF..tT#######==#######',
       'tT.HHHHHHf.....::...FRf..fRF..Tt#######==###C###',
-      'Tt.hdhh...r.T..::...FFF..FFF..tT.......::...:.tT',
-      'tT.r:::::::::::::.T...........Tt.f.....::::::.Tt',
-      'Ttf............::..........ff.tT.......::...f.tT',
-      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaE',
-      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaaaaaaoaaaoaaaaaaE',
+      'Tt.hdhh...r.T..::...FFFFFFFF..tT.......::...:.tT',
+      'tT.r:::::::::::::.T....PPPPPP.PPPPPP...::::::.Tt',
+      'Ttf............::...f..PPPPPP.PPPPPP...::...f.tT',
+      'aaaaaaaaaaoaaaakkaaaaaaPPPPPPaPPPPPPaaaaaaaaaaaE',
+      'aaaoaaaaaaaaaaakkaaaaaappppbpappppbpoaaaoaaaaaaE',
       '~~~~~~aaaaaaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       '~~~~~~~~~~~~~~~BB~~~~~~~~~aaaaaaaaaaaaaaaaaaa~~~',
       '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~~~~aaaaaaaa~~~~~',
@@ -264,6 +284,19 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Moradora',
         quote: 'Dica: clique em um espaço verde ao jogar uma carta da mão para escolher onde e em que posição invocá-la!',
         spriteId: 'shop',
+        periods: ['dia', 'tarde'],
+      },
+      {
+        id: 'folk-vizinha-2',
+        x: 12,
+        y: 12,
+        facing: 'down',
+        name: 'Duda',
+        role: 'Neta da Dona Cida',
+        quote: 'De tarde a vovó me deixa brincar aqui fora. Quer apostar quem acha mais brilhinho no chão?',
+        wander: 2,
+        periods: ['tarde'],
+        placeQuote: true,
       },
       {
         id: 'folk-porto-2',
@@ -274,6 +307,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Morador',
         quote: 'Aposto uma corrida até o píer! Dica: segurando Shift você vai bem mais rápido.',
         wander: 3,
+        periods: ['dia', 'tarde'],
         when: (save) => !isJucaAway(save),
       },
       {
@@ -284,7 +318,8 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         name: 'Rosa',
         role: 'Jardineira',
         quote: 'A Lina jura que chegou pacote novo hoje. Ela jura isso todo dia… e eu compro todo dia.',
-        wander: 2,
+        wander: 1,
+        periods: ['dia', 'tarde'],
       },
       {
         id: 'folk-porto-4',
@@ -294,6 +329,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         name: 'Seu Nilo',
         role: 'Marinheiro',
         quote: 'O Tito, lá da Rota 1, diz que peixe bom é de lago. Ganhe dele num duelo e avise que o mar mandou lembranças.',
+        periods: ['dia', 'tarde'],
       },
       {
         id: 'professor-aurel',
@@ -322,6 +358,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         name: 'Ana',
         role: 'Catadora de conchas',
         quote: 'Sai um vento gelado daquela gruta, sentiu? Meu irmão jura que lá dentro tem uma porta sem maçaneta.',
+        periods: ['dia', 'tarde'],
       },
       {
         id: 'folk-porto-7',
@@ -343,7 +380,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 37, y: 10, text: 'Quadra da Vila. Aberta a qualquer hora. A escada leva à enseada.' },
     ],
     chests: [
-      { id: 'chest-porto-1', x: 28, y: 18, rewardDp: 100, label: 'Baú da Praia' },
+      { id: 'chest-porto-1', x: 22, y: 17, rewardDp: 100, label: 'Baú da Praia' },
     ],
     exits: [
       { x: 15, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
@@ -351,6 +388,8 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 25, y: 6, targetNodeId: 'loja-porto', label: 'Loja da Lina' },
       { x: 7, y: 6, targetNodeId: 'casa-jogador', label: 'Sua casa' },
       { x: 4, y: 14, targetNodeId: 'casa-vizinha', label: 'Casa da Dona Cida' },
+      { x: 27, y: 18, targetNodeId: 'cafe-porto', label: 'Café Maresia' },
+      { x: 34, y: 18, targetNodeId: 'casa-praia', label: 'Casa da Teresa' },
       { x: 44, y: 13, targetNodeId: 'gruta-mare', label: 'Gruta da Maré' },
       ...[17, 18].map((y) => ({ x: 47, y, targetNodeId: 'mirante', label: 'Trilha do Mirante', seal: MIRANTE_SEAL })),
     ],
@@ -576,6 +615,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         name: 'Dona Cida',
         role: 'Vizinha',
         quote: 'Vai mesmo para a Liga? No meu tempo eu também duelava! Abra aquele baú, guardei uns DP para esse dia.',
+        when: (save) => save.period !== 'tarde' || !hasCoffeeDate(save),
       },
       {
         id: 'folk-vizinha-2',
@@ -586,6 +626,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Neta da Dona Cida',
         quote: 'A vovó diz que monstro forte sem armadilha é só um alvo grande. Eu acho que ela inventou isso agora.',
         wander: 1,
+        periods: ['dia', 'noite'],
       },
     ],
     signs: [],
@@ -597,6 +638,212 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     ],
     chests: [{ id: 'chest-vizinha-1', x: 9, y: 7, rewardDp: 100, label: 'Baú da Dona Cida' }],
     exits: [{ x: 5, y: 9, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' }],
+  },
+
+  'cafe-porto': {
+    nodeId: 'cafe-porto',
+    biome: 'grass',
+    displayName: 'Café Maresia',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: 'cafe',
+      props: [
+        { kind: 'placa-cafe', x: 2, y: 0 },
+        { kind: 'panelas', x: 5, y: 0 },
+        { kind: 'foto-final', x: 7, y: 0 },
+        { kind: 'janela-cortina', x: 10, y: 0 },
+        { kind: 'arandela', x: 12, y: 0 },
+        { kind: 'fogao', x: 1, y: 3 },
+        { kind: 'pia', x: 2, y: 3 },
+        { kind: 'geladeira', x: 4, y: 3 },
+        { kind: 'estante-livros', x: 6, y: 3 },
+        { kind: 'caixas', x: 6, y: 4 },
+        { kind: 'balcao-cafe', x: 1, y: 5 },
+        { kind: 'sofa-frente', x: 9, y: 3 },
+        { kind: 'arvorezinha', x: 12, y: 3 },
+        { kind: 'cadeira-esquerda', x: 8, y: 6 },
+        { kind: 'mesa-cafe', x: 9, y: 6 },
+        { kind: 'cadeira-direita', x: 11, y: 6 },
+        { kind: 'cadeira-esquerda', x: 1, y: 8 },
+        { kind: 'mesa-duelo', x: 2, y: 8 },
+        { kind: 'cadeira-direita', x: 4, y: 8 },
+        { kind: 'samambaia', x: 12, y: 9 },
+        { kind: 'capacho', x: 6, y: 9 },
+      ],
+    },
+    grid: [
+      ' wwwwwwwwwwww ',
+      ' wwwwwwwwwwww ',
+      ' wwwwwwwwwwww ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      '      E       ',
+    ],
+    spawn: { x: 6, y: 9 },
+    npcs: [],
+    townsfolk: [
+      {
+        id: 'folk-cafe-1',
+        x: 3,
+        y: 4,
+        facing: 'down',
+        name: 'Bento',
+        role: 'Dono do Café Maresia',
+        quote: 'Bem-vindo ao Maresia! Aqui o café é forte e o boato é de graça. Vai querer qual?',
+      },
+      {
+        id: 'folk-cafe-2',
+        x: 2,
+        y: 7,
+        facing: 'down',
+        name: 'Zeca',
+        role: 'Duelista',
+        quote: 'Estou há três turnos com a mesma mão. A Malu finge que não percebeu. Ela percebeu.',
+        periods: ['dia', 'tarde'],
+      },
+      {
+        id: 'folk-cafe-3',
+        x: 3,
+        y: 9,
+        facing: 'up',
+        name: 'Malu',
+        role: 'Duelista',
+        quote: 'Regra número um: não cante vitória com armadilha virada na mesa do outro. O Zeca já cantou duas vezes hoje.',
+        periods: ['dia', 'tarde'],
+      },
+      {
+        id: 'folk-cafe-4',
+        x: 10,
+        y: 8,
+        facing: 'up',
+        name: 'Viajante',
+        role: 'Freguês da noite',
+        quote: 'Passei por aqui de barco, faz muitos anos. Havia um fogo aceso no alto do morro. Perguntei quem acendia, e ninguém na vila sabia de fogo nenhum.',
+        periods: ['noite'],
+      },
+      {
+        id: 'folk-porto-4',
+        x: 8,
+        y: 8,
+        facing: 'left',
+        name: 'Seu Nilo',
+        role: 'Marinheiro',
+        quote: 'De noite o píer fica gelado, então eu venho esquentar os ossos. Se trouxe peixe, eu compro aqui mesmo.',
+        periods: ['noite'],
+        placeQuote: true,
+      },
+      {
+        id: 'folk-vizinha-1',
+        x: 10,
+        y: 5,
+        facing: 'down',
+        name: 'Dona Cida',
+        role: 'Finalista',
+        quote: 'O bolo está quase bom. Vou ter que voltar amanhã, só para conferir. E depois de amanhã também.',
+        periods: ['tarde'],
+        when: hasCoffeeDate,
+        placeQuote: true,
+      },
+    ],
+    signs: [],
+    things: [
+      { x: 7, y: 2, title: 'Foto antiga', text: 'Final do torneio da vila, trinta anos atrás. Uma moça de óculos levanta o troféu. Do outro lado da mesa, um rapaz de avental aplaude com os olhos vermelhos.' },
+      { x: 9, y: 6, width: 2, title: 'Mesa da janela', text: 'O café chega sem você pedir. Quer ficar aqui e deixar o tempo passar?', rest: true },
+      { x: 9, y: 3, width: 3, title: 'Sofá', text: 'Alguém esqueceu um caderno de partidas entre as almofadas. Última linha: “Perdi para uma criança de novo. Ela pediu revanche por pena.”' },
+    ],
+    exits: [{ x: 6, y: 10, targetNodeId: 'porto-inicial', label: 'Rua da praia' }],
+  },
+
+  'casa-praia': {
+    nodeId: 'casa-praia',
+    biome: 'grass',
+    displayName: 'Casa da Teresa',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: 'praia',
+      props: [
+        { kind: 'mapa-parede', x: 6, y: 0 },
+        { kind: 'janela-cortina', x: 3, y: 0 },
+        { kind: 'panelas', x: 9, y: 0 },
+        { kind: 'estante-livros', x: 1, y: 3 },
+        { kind: 'mesa-costura', x: 2, y: 3 },
+        { kind: 'relogio', x: 5, y: 3 },
+        { kind: 'pia', x: 7, y: 3 },
+        { kind: 'fogao', x: 9, y: 3 },
+        { kind: 'geladeira', x: 10, y: 3 },
+        { kind: 'tapete-sala', x: 2, y: 6 },
+        { kind: 'sofa', x: 2, y: 8 },
+        { kind: 'cadeira-esquerda', x: 7, y: 6 },
+        { kind: 'mesa-cafe', x: 8, y: 6 },
+        { kind: 'cadeira-direita', x: 10, y: 6 },
+        { kind: 'samambaia', x: 1, y: 8 },
+        { kind: 'arvorezinha', x: 10, y: 8 },
+        { kind: 'capacho', x: 6, y: 8 },
+      ],
+    },
+    grid: [
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      '      E     ',
+    ],
+    spawn: { x: 6, y: 8 },
+    npcs: [],
+    townsfolk: [
+      {
+        id: 'folk-praia-1',
+        x: 3,
+        y: 4,
+        facing: 'down',
+        name: 'Teresa',
+        role: 'Costureira',
+        quote: 'Entre, a casa é pequena mas cabe todo mundo! Se vir o Juca ou a Ana por aí, diga que o jantar não espera.',
+      },
+      {
+        id: 'folk-porto-2',
+        x: 4,
+        y: 7,
+        facing: 'up',
+        name: 'Juca',
+        role: 'Filho da Teresa',
+        quote: 'A mamãe disse que mapa não é brinquedo. Aí eu mostrei o do meu avô e ela ficou quieta um tempão.',
+        wander: 1,
+        periods: ['noite'],
+        when: (save) => !isJucaAway(save),
+        placeQuote: true,
+      },
+      {
+        id: 'folk-porto-6',
+        x: 8,
+        y: 5,
+        facing: 'down',
+        name: 'Ana',
+        role: 'Filha da Teresa',
+        quote: 'Conta para o Juca que a porta da gruta existe? Quer dizer, foi ele que me contou. Agora ele diz que inventou!',
+        periods: ['noite'],
+        placeQuote: true,
+      },
+    ],
+    signs: [],
+    things: [
+      { x: 6, y: 2, title: 'Mapa na parede', text: 'A Vila Porto desenhada à mão, casa por casa. No canto: “Juca, pescador”. No mar, do lado do píer, alguém apagou alguma coisa com cuidado.' },
+      { x: 1, y: 3, title: 'Estante', text: 'Livros de costura, um dicionário sem capa e um barquinho de madeira. No casco está escrito “Teresa”.' },
+      { x: 2, y: 3, width: 2, title: 'Mesa de costura', text: 'Uma camiseta vermelha com o cotovelo remendado pela quarta vez. Só pode ser do Juca.' },
+      { x: 5, y: 3, title: 'Relógio', text: 'Bate mais alto que a máquina de costura. O chão range bem na frente dele.' },
+      { x: 10, y: 3, title: 'Geladeira', text: 'Lista presa com ímã: leite, linha azul, “conversar com a Ana sobre ir à praia de noite”. A última está sublinhada.' },
+    ],
+    exits: [{ x: 6, y: 9, targetNodeId: 'porto-inicial', label: 'Rua da praia' }],
   },
 
   'casa-jogador': {
@@ -651,7 +898,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         action: { label: 'Editar deck', href: '/deck.html?from=mapa' },
         computer: true,
       },
-      { x: 1, y: 4, width: 2, title: 'Cama', text: 'Dá vontade de ficar mais cinco minutos… mas a Liga não espera.' },
+      { x: 1, y: 4, width: 2, title: 'Cama', text: 'Dá vontade de ficar mais cinco minutos… A Liga pode esperar um pouquinho?', rest: true },
       { x: 3, y: 3, title: 'Criado-mudo', text: 'Um abajur e o primeiro envelope de cartas que você abriu na vida.' },
       { x: 7, y: 3, width: 3, title: 'Televisão', text: 'Reprise do último Grande Torneio. Órion vence a final sem nem mudar de expressão.' },
       { x: 10, y: 3, title: 'Estante', text: 'Revistas de duelo, um manual de regras bem gasto e um caderno cheio de ideias de deck.' },
@@ -1694,7 +1941,7 @@ export function isOpenDoor(town: TownMapDef, x: number, y: number): boolean {
 
 /** Balcão: dá para conversar com quem está do outro lado. */
 export function isCounterAt(town: TownMapDef, x: number, y: number): boolean {
-  return !!town.scene?.props.some((p) => p.kind === 'balcao' && p.y === y && x >= p.x && x < p.x + PROP_WIDTH.balcao);
+  return !!town.scene?.props.some((p) => (p.kind === 'balcao' || p.kind === 'balcao-cafe') && p.y === y && x >= p.x && x < p.x + PROP_WIDTH[p.kind]);
 }
 
 export function isWalkable(town: TownMapDef, x: number, y: number): boolean {

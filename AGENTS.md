@@ -73,6 +73,9 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/sparkleData.ts`: brilhos no chão (lugares por mapa, sorteio do dia e prêmios)
 - `src/world/caveArt.ts`: porta selada, pedra gravada e desenhos da gruta; passagens fechadas usam `seal` nas saídas de `townMaps.ts`
 - `src/world/questData.ts`: pedidos dos moradores (etapas, falas e recompensas)
+- `src/world/timeData.ts`: horário do dia (dia, tarde e noite; só passa na cama ou no café) e a cor da luz; quem aparece quando está em `periods`, em `townMaps.ts`
+- `src/world/rumorData.ts`: boatos do Café Maresia, por progresso
+- `src/world/friendData.ts`: amizade com os moradores (laços lidos do save, conversa e presente)
 - `src/duel/entrances.ts` + `summonScene.ts`: entrada e golpe de cada tipo de monstro (dados) e as cenas em canvas
 - `src/game/duelBackdrop.ts`: cenário do lugar atrás do tabuleiro e rostos do placar
 - `src/world/newsData.ts`: notícias do computador de casa, por progresso
