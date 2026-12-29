@@ -10,6 +10,7 @@ import { chooseAiAction } from './duel/ai.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
 import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
+import { preloadScenes } from './duel/summonScene.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
@@ -237,6 +238,7 @@ function startNewDuel(
       ? { name: activeNpc.name, cards: activeNpc.deckCards }
       : getDeckChoice(oDeckId);
 
+  preloadScenes([...new Set([...pDeck.cards, ...oDeck.cards])].map((id) => catalog[id]?.images.small ?? '').filter(Boolean));
   engine = new DuelEngine({
     catalog,
     playerDeck: pDeck.cards,
@@ -357,7 +359,7 @@ function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): voi
   stopBotTimer();
   const botActor = getActorNeedingBot();
   if (!botActor) return;
-  const delay = watchMode ? 180 : Math.max(turnJustChanged ? 1550 : 780, extraDelayMs);
+  const delay = watchMode ? Math.max(180, extraDelayMs) : Math.max(turnJustChanged ? 1550 : 780, extraDelayMs);
   botTimer = window.setTimeout(() => {
     botTimer = null;
     if (!engine) return;

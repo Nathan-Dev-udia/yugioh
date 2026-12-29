@@ -5,10 +5,8 @@
  */
 
 import type { CardDef } from '../cards/types.ts';
-import { getBossSummonConfig, type BossSummonConfig } from './bossSummons.ts';
 import {
   playAttack,
-  playBossSummon,
   playDamage,
   playDefeat,
   playDraw,
@@ -20,6 +18,8 @@ import {
   playToGraveyard,
   playTrap,
 } from './sound.ts';
+import { hasScene } from './entrances.ts';
+import { playAttackScene, playSummonScene } from './summonScene.ts';
 import type { DuelState, Phase, PlayerId } from './types.ts';
 
 interface RectBox {
@@ -512,174 +512,6 @@ export function playDuelStartSplash(playerName: string, opponentName: string): v
   window.setTimeout(() => splash.remove(), 2350);
 }
 
-function buildMagicCircleSvg(color: string, secondary: string): string {
-  return `
-    <svg viewBox="0 0 280 280" class="fx-boss-circle-svg" aria-hidden="true">
-      <defs>
-        <filter id="bossGlow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <g filter="url(#bossGlow)" fill="none" stroke="${color}">
-        <circle cx="140" cy="140" r="128" stroke-width="3" opacity="0.92" />
-        <circle cx="140" cy="140" r="114" stroke-width="1.5" stroke-dasharray="10 7" stroke="${secondary}" opacity="0.88" />
-        <circle cx="140" cy="140" r="88" stroke-width="2.4" opacity="0.9" />
-        <polygon points="140,18 246,202 34,202" stroke-width="2.2" opacity="0.82" />
-        <polygon points="140,262 246,78 34,78" stroke-width="2.2" stroke="${secondary}" opacity="0.78" />
-        <circle cx="140" cy="140" r="46" stroke-width="2" stroke-dasharray="6 4" opacity="0.9" />
-      </g>
-    </svg>
-  `;
-}
-
-function spawnBossSummonCutIn(
-  root: HTMLElement,
-  def: CardDef,
-  cfg: BossSummonConfig,
-  owner: PlayerId,
-  toRect: RectBox | null,
-  center: { x: number; y: number },
-  onLand?: () => void,
-): void {
-  const layer = getFxLayer();
-  layer.querySelectorAll('.fx-boss-cutin').forEach((el) => el.remove());
-
-  const particlesHtml = Array.from({ length: 16 })
-    .map((_, idx) => {
-      const angle = (idx / 16) * 360;
-      const dist = 120 + (idx % 4) * 34;
-      const delay = (idx % 6) * 0.08;
-      return `<span class="fx-boss-particle" style="--angle:${angle}deg; --dist:${dist}px; animation-delay:${delay}s;"></span>`;
-    })
-    .join('');
-
-  const wrap = document.createElement('div');
-  wrap.className = `fx-boss-cutin motif-${cfg.motif} ${owner}`;
-  wrap.style.setProperty('--boss-primary', cfg.primaryColor);
-  wrap.style.setProperty('--boss-secondary', cfg.secondaryColor);
-  wrap.style.setProperty('--boss-glow', cfg.glowColor);
-  wrap.innerHTML = `
-    <div class="fx-boss-backdrop"></div>
-    <div class="fx-boss-core" style="left:${center.x}px; top:${center.y}px;">
-      <div class="fx-boss-rays"></div>
-      <div class="fx-boss-circle-wrap">
-        ${buildMagicCircleSvg(cfg.primaryColor, cfg.secondaryColor)}
-      </div>
-      <div class="fx-boss-particles">${particlesHtml}</div>
-      <div class="fx-boss-kicker">${owner === 'player' ? 'INVOCAÇÃO LENDÁRIA!' : 'CHEFÃO DO OPONENTE!'}</div>
-      <div class="fx-boss-card">
-        ${def.images.small ? `<img src="${def.images.small}" alt="${def.name}" />` : ''}
-        <div class="fx-boss-card-glare"></div>
-      </div>
-      <div class="fx-boss-title-band">
-        <div class="fx-boss-name">${cfg.title}</div>
-        <div class="fx-boss-tagline">${cfg.tagline}</div>
-      </div>
-    </div>
-  `;
-  layer.appendChild(wrap);
-
-  const core = wrap.querySelector<HTMLElement>('.fx-boss-core');
-  const dx = toRect ? toRect.cx - center.x : 0;
-  const dy = toRect ? toRect.cy - center.y : 0;
-  let landed = false;
-  const finish = (): void => {
-    if (landed) return;
-    landed = true;
-    wrap.remove();
-    pulseElement(root.querySelector('.arena-shell'), 'fx-arena-shake', 420);
-    onLand?.();
-  };
-
-  try {
-    wrap.animate(
-      [
-        { opacity: 0 },
-        { opacity: 1, offset: 0.12 },
-        { opacity: 1, offset: 0.84 },
-        { opacity: 0 },
-      ],
-      { duration: 2250, easing: 'ease-out', fill: 'forwards' },
-    );
-    if (core) {
-      const anim = core.animate(
-        [
-          { opacity: 0, transform: 'translate(-50%, -50%) scale(0.45)' },
-          { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.16 },
-          { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.78 },
-          {
-            opacity: 0.15,
-            transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.28)`,
-          },
-        ],
-        { duration: 2250, easing: 'cubic-bezier(0.22, 0.85, 0.35, 1)', fill: 'forwards' },
-      );
-      anim.onfinish = finish;
-    }
-  } catch {
-    finish();
-  }
-  window.setTimeout(finish, 2400);
-}
-
-function spawnTributeShowcase(
-  imageSrc: string | null,
-  cardName: string,
-  level: number,
-  toRect: RectBox | null,
-  center: { x: number; y: number },
-  onLand?: () => void,
-): void {
-  const layer = getFxLayer();
-  const wrap = document.createElement('div');
-  wrap.className = 'fx-tribute-showcase';
-  wrap.style.left = `${center.x}px`;
-  wrap.style.top = `${center.y}px`;
-  const stars = '★'.repeat(Math.max(1, Math.min(12, level)));
-  wrap.innerHTML = `
-    <div class="fx-tribute-halo"></div>
-    <div class="fx-tribute-label">⚡ INVOCAÇÃO-TRIBUTO!</div>
-    <div class="fx-tribute-card">
-      ${imageSrc ? `<img src="${imageSrc}" alt="" />` : ''}
-    </div>
-    <div class="fx-tribute-name">${cardName} <small>(${stars})</small></div>
-  `;
-  layer.appendChild(wrap);
-
-  const dx = toRect ? toRect.cx - center.x : 0;
-  const dy = toRect ? toRect.cy - center.y : 0;
-
-  try {
-    const anim = wrap.animate(
-      [
-        { opacity: 0, transform: 'translate(-50%, -50%) scale(0.45)' },
-        { opacity: 1, transform: 'translate(-50%, -50%) scale(1.06)', offset: 0.16 },
-        { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.72 },
-        {
-          opacity: 0.15,
-          transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.3)`,
-        },
-      ],
-      { duration: 1900, easing: 'cubic-bezier(0.22, 0.85, 0.35, 1)', fill: 'forwards' },
-    );
-    anim.onfinish = () => {
-      wrap.remove();
-      onLand?.();
-    };
-  } catch {
-    wrap.remove();
-    onLand?.();
-  }
-  window.setTimeout(() => {
-    wrap.remove();
-    onLand?.();
-  }, 2080);
-}
-
 function spawnLpDelta(target: RectBox, delta: number): void {
   const layer = getFxLayer();
   const badge = document.createElement('div');
@@ -837,7 +669,7 @@ export function playTransitionFx(
   }
   const drawDelays: number[] = [];
   let playedSummon = false;
-  let playedBoss = false;
+  let playedScene = false;
   let playedSet = false;
   let playedSpell = false;
   let playedTrap = false;
@@ -963,24 +795,14 @@ export function playTransitionFx(
       const toRect = nextUidRects.get(m.card.uid) ?? null;
       const showFront =
         owner === 'player' || m.position !== 'SET' ? def?.images.small ?? null : null;
-      const bossCfg = m.position !== 'SET' && def ? getBossSummonConfig(def.id) : null;
-      const isTributeShowcase = (def?.level ?? 0) >= 5 && totalGySent > 0 && m.position !== 'SET';
-      if (bossCfg && def && !centralShowcaseShown) {
+      if (def && hasScene(def) && m.position !== 'SET' && !centralShowcaseShown) {
         centralShowcaseShown = true;
-        showcaseMs = 2300;
         activatedCardId = def.id;
-        playedBoss = true;
+        playedScene = true;
         const slotUid = m.card.uid;
-        spawnBossSummonCutIn(root, def, bossCfg, owner, toRect, arenaCenter, () => {
+        showcaseMs = playSummonScene(def, owner, toRect, () => {
+          pulseElement(root.querySelector('.arena-shell'), 'fx-arena-shake', 420);
           pulseElement(root.querySelector(`[data-card-uid="${slotUid}"]`), 'fx-pile-pulse', 780);
-        });
-      } else if (isTributeShowcase && def && !centralShowcaseShown) {
-        centralShowcaseShown = true;
-        showcaseMs = 2200;
-        activatedCardId = def.id;
-        const slotUid = m.card.uid;
-        spawnTributeShowcase(showFront, def.name, def.level ?? 5, toRect, arenaCenter, () => {
-          pulseElement(root.querySelector(`[data-card-uid="${slotUid}"]`), 'fx-pile-pulse', 680);
         });
       } else if (toRect) {
         spawnFlyingCard(fromRect, toRect, showFront, { duration: 420 });
@@ -1054,11 +876,13 @@ export function playTransitionFx(
       const fromRect = nextUidRects.get(m.card.uid) ?? prev.fieldCards.get(m.card.uid)?.rect;
       const opp: PlayerId = owner === 'player' ? 'opponent' : 'player';
       let targetRect: RectBox | null = null;
+      let destroyed: CardDef | null = null;
       for (const [uid, meta] of prev.fieldCards.entries()) {
         if (meta.owner === opp && meta.zone === 'monster' && meta.rect) {
           const stillOnField = nextState.players[opp].monsters.some((om) => om?.card.uid === uid);
           if (!stillOnField) {
             targetRect = meta.rect;
+            destroyed = catalog[meta.cardId] ?? null;
             break;
           }
         }
@@ -1071,13 +895,19 @@ export function playTransitionFx(
       }
       const oppDamage = Math.max(0, prev.lp[opp] - nextState.players[opp].lp);
       if (fromRect && targetRect) {
-        spawnCardLungeAttack(
-          root,
-          fromRect,
-          targetRect,
-          catalog[m.card.cardId]?.images.small ?? null,
-          oppDamage,
-        );
+        const attacker = catalog[m.card.cardId];
+        // No golpe final quem aparece é a tela de fim de duelo
+        if (attacker && hasScene(attacker) && !nextState.winner && !centralShowcaseShown) {
+          centralShowcaseShown = true;
+          playedScene = true;
+          const end = targetRect;
+          showcaseMs = 350 + playAttackScene(attacker, owner, destroyed, oppDamage, () => {
+            pulseElement(root.querySelector('.arena-shell'), 'fx-arena-shake', 420);
+            if (oppDamage > 0) spawnLpDelta(end, -oppDamage);
+          });
+        } else {
+          spawnCardLungeAttack(root, fromRect, targetRect, attacker?.images.small ?? null, oppDamage);
+        }
         if (oppDamage > 0) lungeDamageShownFor.add(opp);
         playedAttack = true;
       }
@@ -1176,14 +1006,15 @@ export function playTransitionFx(
     if (nextState.winner !== 'player') playDefeat();
     return { showcaseMs, activatedCardId };
   }
-  if (playedDamage) playDamage();
-  else if (playedAttack) playAttack();
+  // As cenas têm som próprio, no momento do golpe
+  const attackScene = playedAttack && playedScene;
+  if (playedDamage && !attackScene) playDamage();
+  else if (playedAttack && !attackScene) playAttack();
   if (playedTrap) playTrap();
   else if (playedSpell) playSpell();
-  else if (playedBoss) playBossSummon();
-  else if (playedSummon) playSummon();
+  else if (playedSummon && !playedScene) playSummon();
   else if (playedSet) playSet();
-  if (playedGy) window.setTimeout(() => playToGraveyard(), 200);
+  if (playedGy) window.setTimeout(() => playToGraveyard(), attackScene ? showcaseMs : 200);
   if (playedDraw) {
     drawDelays.forEach((d) => {
       window.setTimeout(() => playDraw(), d);

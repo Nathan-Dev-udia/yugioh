@@ -101,6 +101,11 @@
 - **Para criar outro pedido:** incluir em `QUESTS`, com etapas de conversar, vencer alguém ou achar itens. O progresso usa `storyFlags` (prefixo `pedido/`), e `npm run test:mapas` confere pessoas e lugares.
 - **Próximos passos combinados:** brilhos no chão para explorar, pesca no píer, amizade com moradores e desafio do dia.
 
+### 17. Entradas e ataques dos monstros
+- **Entradas (`src/duel/entrances.ts` + `summonScene.ts`):** monstro comum entra direto no tabuleiro; monstro de tributo (nível 5 ou mais) aparece grande no centro; os 8 emblemáticos de `bossSummons.ts` têm a cena mais longa, com raios antes, cor e frase próprias. O tipo do monstro define o movimento (12 entradas), o atributo define as cores e o id varia lado e ângulo.
+- **Ataque (tributo e emblemáticos):** a carta avança e solta corte, feixe ou rajada; o monstro destruído se parte em pedaços. No golpe final entra direto a tela de fim de duelo.
+- **Pular:** clique, Enter, Espaço ou Esc.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

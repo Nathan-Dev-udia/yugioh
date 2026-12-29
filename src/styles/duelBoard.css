@@ -1815,80 +1815,9 @@ button.phase-chip:hover {
   display: block;
 }
 
-/* Showcase épico de Invocação-Tributo no centro da tela */
-.fx-tribute-showcase {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-  pointer-events: none;
-  z-index: 95;
-}
-
 @keyframes fxHaloSpin {
   from { transform: translate(-50%, -50%) rotate(0deg); }
   to { transform: translate(-50%, -50%) rotate(360deg); }
-}
-
-.fx-tribute-halo {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(255, 209, 102, 0.65), transparent 22%, rgba(255, 130, 40, 0.55), transparent 52%, rgba(255, 232, 130, 0.68), transparent 80%);
-  filter: blur(8px);
-  animation: fxHaloSpin 3s linear infinite;
-  z-index: -1;
-}
-
-.fx-tribute-label {
-  font-family: var(--mono);
-  font-size: 0.92rem;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  color: #fff2b2;
-  background: linear-gradient(90deg, #9b4200, #d97706, #9b4200);
-  border: 2px solid #ffd166;
-  border-radius: 999px;
-  padding: 0.22rem 0.95rem;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
-}
-
-.fx-tribute-card {
-  width: 156px;
-  height: 228px;
-  border-radius: 9px;
-  overflow: hidden;
-  border: 3px solid #ffd166;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85), 0 0 36px rgba(255, 180, 60, 0.75);
-  background: #0d1b2a;
-}
-
-.fx-tribute-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.fx-tribute-name {
-  font-size: 0.95rem;
-  font-weight: 900;
-  color: #ffe89e;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
-  background: rgba(12, 22, 36, 0.85);
-  border: 1px solid rgba(255, 209, 102, 0.65);
-  border-radius: 999px;
-  padding: 0.18rem 0.75rem;
-}
-
-.fx-tribute-name small {
-  color: #ff9c2a;
 }
 
 /* Cabeçalho de origem do prompt */
@@ -2320,185 +2249,22 @@ body.duel-body[data-sleeve='millennium'] .ply-row .mat-card-back {
 }
 
 /* ============================================================
-   Animação 2.5D de Invocação de Monstro Chefe (arq/yug/magonegro.png)
+   Cena de invocação dos monstros fortes
    ============================================================ */
 @keyframes bossRaysSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
-@keyframes bossCircleSpin {
-  from { transform: rotate(0deg) scale(0.95); }
-  to { transform: rotate(360deg) scale(1.04); }
-}
-
-@keyframes bossParticleBurst {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--angle)) translateX(22px) scale(0.4);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--angle)) translateX(var(--dist)) scale(1.25);
-  }
-}
-
-.fx-boss-cutin {
+/* Cena de invocação e ataque em canvas (summonScene.ts); clique pula */
+.monster-scene {
   position: fixed;
-  inset: 0;
+  left: 0;
+  top: 0;
   z-index: 98;
-  pointer-events: none;
-}
-
-.fx-boss-backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at center, color-mix(in srgb, var(--boss-primary) 34%, transparent) 0%, rgba(4, 6, 16, 0.84) 68%);
-}
-
-.fx-boss-core {
-  position: fixed;
-  width: 340px;
-  max-width: 92vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.fx-boss-rays {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 520px;
-  height: 520px;
-  margin-left: -260px;
-  margin-top: -260px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    color-mix(in srgb, var(--boss-primary) 42%, transparent) 0deg 8deg,
-    transparent 8deg 24deg
-  );
-  filter: blur(2px);
-  animation: bossRaysSpin 7s linear infinite;
-  z-index: 0;
-}
-
-.fx-boss-circle-wrap {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 320px;
-  height: 320px;
-  margin-left: -160px;
-  margin-top: -160px;
-  animation: bossCircleSpin 9s linear infinite;
-  opacity: 0.92;
-  z-index: 1;
-}
-
-.fx-boss-circle-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.fx-boss-particles {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  z-index: 2;
-}
-
-.fx-boss-particle {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px;
-  border-radius: 50%;
-  background: var(--boss-secondary);
-  box-shadow: 0 0 12px var(--boss-primary), 0 0 22px var(--boss-primary);
-  animation: bossParticleBurst 1.3s ease-out infinite;
-}
-
-.fx-boss-kicker {
-  position: relative;
-  z-index: 3;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: #ffffff;
-  background: linear-gradient(90deg, transparent, var(--boss-primary), transparent);
-  padding: 0.18rem 1.2rem;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
-}
-
-.fx-boss-card {
-  position: relative;
-  z-index: 3;
-  width: 164px;
-  height: 238px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 3px solid var(--boss-secondary);
-  box-shadow:
-    0 0 0 3px var(--boss-primary),
-    0 0 42px var(--boss-glow),
-    0 22px 54px rgba(0, 0, 0, 0.9);
-}
-
-.fx-boss-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.fx-boss-card-glare {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    125deg,
-    rgba(255, 255, 255, 0.36) 0%,
-    transparent 36%,
-    transparent 68%,
-    rgba(255, 255, 255, 0.2) 100%
-  );
-  pointer-events: none;
-}
-
-.fx-boss-title-band {
-  position: relative;
-  z-index: 3;
-  text-align: center;
-  background: linear-gradient(90deg, rgba(6, 10, 22, 0.2), rgba(8, 12, 26, 0.94) 18%, rgba(8, 12, 26, 0.94) 82%, rgba(6, 10, 22, 0.2));
-  border-top: 2px solid var(--boss-primary);
-  border-bottom: 2px solid var(--boss-primary);
-  padding: 0.34rem 1.15rem;
-  min-width: 280px;
-}
-
-.fx-boss-name {
-  font-size: 1.08rem;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  color: #fff6c2;
-  text-shadow: 0 2px 12px var(--boss-primary), 0 2px 4px #000;
-}
-
-.fx-boss-tagline {
-  font-size: 0.74rem;
-  font-style: italic;
-  color: #e2e8f0;
-  margin-top: 0.08rem;
+  cursor: pointer;
+  touch-action: none;
+  image-rendering: pixelated;
 }
 
 /* ============================================================

@@ -269,16 +269,25 @@ export function playDefeat(): void {
   });
 }
 
-export function playBossSummon(): void {
-  // Acorde grave dramático + ascensão brilhante + impacto final
-  tone(110, 146.8, 0.55, 'sawtooth', 0.06, 0);
-  tone(164.8, 220, 0.5, 'triangle', 0.065, 0.04);
-  noiseBurst(0.28, 760, 0.055, 0.06);
-  const rise = [293.7, 369.9, 440, 587.3, 880];
-  rise.forEach((freq, idx) => {
-    tone(freq, freq * 1.015, idx === rise.length - 1 ? 0.62 : 0.2, 'triangle', 0.068, 0.14 + idx * 0.095);
-  });
-  tone(130.8, 98, 0.48, 'sawtooth', 0.05, 0.58);
+/** Cena de invocação: a carta vira e a luz começa a subir. */
+export function playSceneFlip(): void {
+  noiseBurst(0.09, 2400, 0.05);
+  tone(330, 494, 0.12, 'square', 0.03);
+  tone(110, 440, 0.6, 'triangle', 0.06, 0.05);
+}
+
+/** Cena de invocação: o monstro aparece. */
+export function playSceneReveal(): void {
+  noiseBurst(0.35, 420, 0.1);
+  tone(130, 49, 0.5, 'sawtooth', 0.07);
+  [293.7, 440, 587.3].forEach((f, i) => tone(f, f, 0.5 - i * 0.08, 'triangle', 0.055, 0.05 + i * 0.07));
+}
+
+/** Golpe do monstro que tem sprite. */
+export function playMonsterStrike(): void {
+  tone(880, 160, 0.32, 'sawtooth', 0.055);
+  noiseBurst(0.42, 900, 0.09, 0.03);
+  tone(98, 45, 0.45, 'square', 0.05, 0.08);
 }
 
 export function playDuelStart(): void {
