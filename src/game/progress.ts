@@ -9,6 +9,7 @@ import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
+import { advanceRun, CUP_DP, getCup, titleFlag, type TournamentRun } from '../duel/tournament.ts';
 import type { Facing } from '../world/pixelSprites.ts';
 import type { WorldNodeDef } from '../world/worldData.ts';
 
@@ -55,6 +56,8 @@ export interface SaveData {
   fish: Record<string, FishCount>;
   /** Brilhos já pegos hoje; em outro dia a lista recomeça */
   sparkles: { day: string; taken: string[] };
+  /** Copa em andamento; `null` fora de um torneio */
+  tournament: TournamentRun | null;
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
   player: PlayerProfile | null;
 }
@@ -107,6 +110,7 @@ export function createDefaultSave(): SaveData {
     storyFlags: [],
     fish: {},
     sparkles: { day: '', taken: [] },
+    tournament: null,
     player: null,
   };
 }
@@ -165,6 +169,7 @@ export function loadProgress(): SaveData {
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
       sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
+      tournament: parsed.tournament && Array.isArray(parsed.tournament.deck) ? parsed.tournament : null,
       fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
       player: normalizeProfile(parsed.player),
     };
@@ -256,6 +261,45 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
 }
 
 const MAP_RETURN_KEY = 'yugi_mapa_posicao';
+
+/** Inscreve na copa (ou encerra a atual, com `null`). */
+export function setTournament(run: TournamentRun | null): SaveData {
+  const data = loadProgress();
+  data.tournament = run;
+  saveProgress(data);
+  return data;
+}
+
+/** O mapa já mostrou a chave atualizada. */
+export function markTournamentSeen(): SaveData {
+  const data = loadProgress();
+  if (data.tournament) data.tournament.news = false;
+  saveProgress(data);
+  return data;
+}
+
+/** Fim de uma partida de torneio: avança a chave, paga os DP e entrega o prêmio do primeiro título. */
+export function recordTournamentDuel(won: boolean, winnerLp: number): { rewardDp: number; prize: string | null; run: TournamentRun | null } {
+  const data = loadProgress();
+  if (data.tournament?.status !== 'aberto') return { rewardDp: 0, prize: null, run: data.tournament };
+  const run = advanceRun(data.tournament, won, winnerLp);
+  data.tournament = run;
+  if (won) data.wins += 1;
+  else data.losses += 1;
+  const rewardDp = !won ? CUP_DP.out : run.status === 'campeao' ? CUP_DP.title : CUP_DP.semifinal;
+  data.dp += rewardDp;
+  let prize: string | null = null;
+  const flag = titleFlag(run.cupId);
+  if (run.status === 'campeao' && !data.storyFlags.includes(flag)) {
+    data.storyFlags.push(flag);
+    const { kind, id, name } = getCup(run.cupId).prize;
+    prize = name;
+    if (kind === 'card') addCardsToCollection(data, [Number(id)]);
+    else (kind === 'sleeve' ? data.ownedSleeves : data.ownedPlaymats).push(id);
+  }
+  saveProgress(data);
+  return { rewardDp, prize, run };
+}
 
 /** Pega um brilho do chão; devolve o save sem mudar nada se ele já foi pego. */
 export function takeSparkle(day: string, id: string, reward: { dp: number; cardId?: number }): SaveData {

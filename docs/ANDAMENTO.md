@@ -135,6 +135,14 @@
 - **Brilhos no chão:** mudam a cada dia na vila, na Rota 1, no Bosque e na gruta. Dão DP ou uma carta comum.
 - `npm run test:mapas` confere brilhos, passagens fechadas e tesouros.
 
+### 22. Copas na Quadra da Vila (29/12/2026, issue #27)
+- **Chave de 4 duelistas** com o Seu Otto, na quadra. Só se inscreve quem já venceu o Léo. Participam Duda, Nara, Tito e Léo (três sorteados por copa); os duelos entre eles são jogados de verdade pela IA.
+- **Três copas:** Iniciantes (monstros até Nível 4; prêmio: capa Onda do Píer), Peito Aberto (sem Armadilhas; tapete Quadra da Vila) e Pequenos Valentes (monstros até 1500 de ATK; Cilindro Mágico). Abre uma de cada vez; depois das três vencidas, elas se revezam por dia.
+- **Deck fora da regra:** o Otto diz quais cartas não valem e oferece trocar só para a copa, sem mexer no deck salvo.
+- **Sair no meio:** a chave fica guardada e a partida atual recomeça com as mesmas cartas. Perder ou desistir elimina, e a inscrição é livre de novo.
+- **DP:** 100 na semifinal, 300 no título e 50 na derrota. Capa e tapete de prêmio aparecem na loja, mas não estão à venda.
+- Dados e regras em `src/duel/tournament.ts`, painel em `src/game/bracket.ts`. `npm run test:torneio` confere decks e chaves.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

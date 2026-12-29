@@ -2184,6 +2184,22 @@ body.duel-body[data-sleeve='millennium'] .ply-row .mat-card-back {
   box-shadow: 0 2px 0 #fde047, 0 4px 0 #ca8a04, 0 6px 0 #854d0e, 0 9px 14px rgba(0, 0, 0, 0.72);
 }
 
+body.duel-body[data-sleeve='onda-do-pier'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='onda-do-pier'] .ply-row .mat-card-back {
+  background-image: repeating-linear-gradient(0deg, #17476b 0 8px, #2a849b 8px 16px, #a9dcdf 16px 18px);
+  border-color: #e6f8fa;
+  box-shadow: 0 2px 0 #8fe0e8, 0 4px 0 #2a849b, 0 6px 0 #17476b, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
+body.duel-body[data-playmat='quadra-da-vila'] {
+  background: #4d6b34;
+}
+body.duel-body[data-playmat='quadra-da-vila'] .mat-plane {
+  background: #8a5d36;
+  border-color: #fff6e2;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), inset 0 0 0 6px #8a5d36, inset 0 0 0 9px rgba(255, 246, 226, 0.7);
+}
+
 /* ============================================================
    Splash "DUELO!" estilo anime/comic (arq/yug/duelo.png)
    ============================================================ */

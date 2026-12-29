@@ -12,6 +12,8 @@ export interface CardSleeveDef {
   previewGradient: string;
   badgeIcon: string;
   usesDefaultBack?: boolean;
+  /** Não se compra: diz onde se ganha */
+  prizeOf?: string;
 }
 
 export interface PlaymatDef {
@@ -22,6 +24,8 @@ export interface PlaymatDef {
   accentColor: string;
   previewGradient: string;
   badgeIcon: string;
+  /** Não se compra: diz onde se ganha */
+  prizeOf?: string;
 }
 
 export const CARD_SLEEVES: CardSleeveDef[] = [
@@ -70,6 +74,16 @@ export const CARD_SLEEVES: CardSleeveDef[] = [
     accentColor: '#fcd34d',
     previewGradient: 'linear-gradient(145deg, #92400e 0%, #271a05 52%, #f59e0b 100%)',
     badgeIcon: '☼',
+  },
+  {
+    id: 'onda-do-pier',
+    name: 'Onda do Píer',
+    description: 'As listras do mar da Vila Porto. Só quem já venceu na quadra usa uma destas.',
+    priceDp: 0,
+    accentColor: '#8fe0e8',
+    previewGradient: 'repeating-linear-gradient(0deg, #17476b 0 10px, #2a849b 10px 20px, #a9dcdf 20px 23px)',
+    badgeIcon: '≈',
+    prizeOf: 'Copa dos Iniciantes',
   },
 ];
 
@@ -123,6 +137,16 @@ export const PLAYMATS: PlaymatDef[] = [
     previewGradient:
       'radial-gradient(ellipse at 50% 45%, rgba(5, 150, 105, 0.62), rgba(6, 32, 26, 0.96) 66%, #040a08 100%)',
     badgeIcon: '◆',
+  },
+  {
+    id: 'quadra-da-vila',
+    name: 'Quadra da Vila',
+    description: 'Terra batida e giz, igual à quadra onde tudo começou.',
+    priceDp: 0,
+    accentColor: '#e8d3a6',
+    previewGradient: 'linear-gradient(0deg, #8a5d36 0 48%, #fff6e2 48% 52%, #8a5d36 52% 100%)',
+    badgeIcon: '◎',
+    prizeOf: 'Copa Peito Aberto',
   },
 ];
 

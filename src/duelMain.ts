@@ -12,6 +12,7 @@ import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts'
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { preloadScenes } from './duel/summonScene.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
+import { buildEntrantDeck, getCup, getEntrant, getRivalId, toCupNpc, type TournamentRun } from './duel/tournament.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
 import { drawFace, startDuelBackdrop } from './game/duelBackdrop.ts';
@@ -33,6 +34,7 @@ import {
   leaveDuelNote,
   recordDuelResult,
   recordNpcVictory,
+  recordTournamentDuel,
 } from './game/progress.ts';
 
 type Selection =
@@ -69,6 +71,9 @@ let rewardRecorded = false;
 let lastRewardDp: number | null = null;
 let lastEarnedBadge: string | null = null;
 let activeNpc: NpcDuelistDef | null = null;
+/** Partida de torneio: deck, adversário e sorteio vêm da chave guardada no save */
+let cupRun: TournamentRun | null = null;
+let lastPrize: string | null = null;
 let cameFromMap = false;
 let endTimer: number | null = null;
 /** Rostos no placar; sem eles, ficam as iniciais */
@@ -119,7 +124,12 @@ function checkAndRecordReward(): void {
   if (!engine || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
   const won = engine.state.winner === 'player';
-  if (activeNpc && won) {
+  if (cupRun) {
+    const res = recordTournamentDuel(won, engine.state.players[engine.state.winner].lp);
+    lastRewardDp = res.rewardDp;
+    lastPrize = res.prize;
+    lastEarnedBadge = null;
+  } else if (activeNpc && won) {
     const res = recordNpcVictory(activeNpc);
     lastRewardDp = res.rewardDp;
     lastEarnedBadge = res.earnedBadge;
@@ -130,6 +140,9 @@ function checkAndRecordReward(): void {
     lastEarnedBadge = null;
   }
 }
+
+/** Quem marca o lugar da quadra no mapa: os duelos de torneio acontecem ali */
+const COURT_NPC = 'novato-leo';
 
 /** Tempo para ver o golpe final no tabuleiro antes de trocar de cena */
 const END_SCENE_DELAY_MS = 1300;
@@ -147,10 +160,12 @@ function scheduleEndScene(): void {
     const save = loadProgress();
     const won = s.winner === 'player';
     showDuelEnd({
-      title: watchMode ? 'Fim de duelo' : won ? 'Vitória!' : 'Derrota',
+      title: watchMode ? 'Fim de duelo' : won ? (cupRun?.round === 1 ? 'A copa é sua!' : 'Vitória!') : 'Derrota',
       won: won || watchMode,
       reason: watchMode ? `${s.players[s.winner!].name} venceu. ${s.winReason ?? ''}` : (s.winReason ?? ''),
       npc: activeNpc,
+      place: cupRun ? COURT_NPC : undefined,
+      prize: lastPrize,
       nodeId: save.currentNodeId,
       appearance: save.player?.appearance ?? null,
       turn: s.turn,
@@ -160,10 +175,12 @@ function scheduleEndScene(): void {
       badge: lastEarnedBadge,
       exit: tutorialMode
         ? { label: 'Outros tutoriais', href: `/duelo.html?tutorial=select${cameFromMap ? '&from=mapa' : ''}` }
+        : cupRun
+          ? { label: 'Ver a chave', href: '/mapa.html' }
         : cameFromMap || activeNpc
           ? { label: 'Voltar ao mapa', href: '/mapa.html' }
           : { label: 'Voltar ao menu', href: '/' },
-      againLabel: watchMode ? 'Assistir outro' : won ? 'Duelar de novo' : 'Tentar de novo',
+      againLabel: cupRun ? null : watchMode ? 'Assistir outro' : won ? 'Duelar de novo' : 'Tentar de novo',
       onAgain: () => {
         playClick();
         startNewDuel(playerDeckId, opponentDeckId, watchMode);
@@ -231,6 +248,8 @@ function startNewDuel(
   const tutMod = tutorialMode ? getTutorialModule(tutorialKind) : null;
   const pDeck = tutMod
     ? { name: 'Aprendiz', cards: tutMod.playerDeck }
+    : cupRun
+      ? { name: 'Deck da copa', cards: cupRun.deck }
     : getDeckChoice(pDeckId);
   const oDeck = tutMod
     ? { name: tutMod.instructorName, cards: tutMod.oppDeck }
@@ -1581,6 +1600,8 @@ function render(): void {
           ${
             tutorialMode
               ? `<span class="badge badge-warn">Tutorial: ${escapeHtml(getTutorialModule(tutorialKind).title)}</span>`
+              : cupRun
+                ? `<span class="badge badge-warn">${escapeHtml(getCup(cupRun.cupId).name)}: ${cupRun.round === 0 ? 'semifinal' : 'final'}</span>`
               : `<select class="select" id="select-player-deck" aria-label="Seu deck">
                   ${hasValidCustom ? `<option value="${CUSTOM_DECK_VALUE}" ${playerDeckId === CUSTOM_DECK_VALUE ? 'selected' : ''}>★ Meu Deck (${save.customDeck.length})</option>` : ''}
                   ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
@@ -1589,13 +1610,15 @@ function render(): void {
           ${
             tutorialMode
               ? `<button type="button" class="btn btn-sm" id="btn-tut-picker-top">Tutoriais</button>`
+              : cupRun
+                ? ''
               : activeNpc
                 ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
                 : `<select class="select" id="select-opp-deck" aria-label="Deck da IA">
                     ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
                   </select>`
           }
-          <button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>
+          ${cupRun ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}
           ${tutorialMode || activeNpc ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
@@ -2025,7 +2048,7 @@ async function prepareArena(): Promise<void> {
   const look = activeNpc ? NPC_APPEARANCES[activeNpc.id] : undefined;
   const warn = (err: unknown): void => console.warn(err);
   await Promise.all([
-    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, activeNpc?.id).catch(warn),
+    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, cupRun ? COURT_NPC : activeNpc?.id).catch(warn),
     save.player ? drawFace(save.player.appearance).then((url) => void (faces.player = url)).catch(warn) : null,
     look ? drawFace(look).then((url) => void (faces.opponent = url)).catch(warn) : null,
   ]);
@@ -2068,13 +2091,22 @@ async function bootstrap(): Promise<void> {
       tutorialMode = false;
       tutorialSelectOpen = false;
       activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
+      if (params.has('torneio')) {
+        if (save.tournament?.status !== 'aberto') {
+          window.location.replace('/mapa.html');
+          return;
+        }
+        cupRun = save.tournament;
+        const rival = getEntrant(getRivalId(cupRun));
+        activeNpc = toCupNpc(rival, buildEntrantDeck(rival, getCup(cupRun.cupId), catalog));
+      }
     }
 
     startNewDuel(
       initialDeck,
       'dragao',
       false,
-      tutorialMode ? 777 : activeNpc ? undefined : 42,
+      tutorialMode ? 777 : cupRun ? cupRun.seeds[cupRun.round] : activeNpc ? undefined : 42,
       true,
     );
     // O "DUELO!" espera a cortina, senão passaria no escuro

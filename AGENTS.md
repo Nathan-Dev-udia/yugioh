@@ -78,6 +78,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/newsData.ts`: notícias do computador de casa, por progresso
 - `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
 - `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
+- `src/duel/tournament.ts` + `src/game/bracket.ts`: copas da quadra (regras, participantes, chave e prêmios) e o painel da chave; conferir com `npm run test:torneio`
 - `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no menu)
 - `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
 - `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, Mapa da Região `[M]` e 16 NPCs da campanha

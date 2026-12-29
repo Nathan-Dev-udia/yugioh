@@ -19,6 +19,10 @@ export interface DuelEndInfo {
   won: boolean;
   reason: string;
   npc: NpcDuelistDef | null;
+  /** Duelo marcado em outro lugar: usa o ponto do mapa deste duelista */
+  place?: string;
+  /** Ganho além dos DP, como a capa de um torneio */
+  prize?: string | null;
   /** Mapa usado quando não há NPC */
   nodeId: string;
   appearance: Appearance | null;
@@ -29,7 +33,8 @@ export interface DuelEndInfo {
   totalDp: number;
   badge: string | null;
   exit: { label: string; href: string };
-  againLabel: string;
+  /** `null` quando não dá para repetir */
+  againLabel: string | null;
   onAgain: () => void;
 }
 
@@ -76,7 +81,7 @@ function facingTo(from: Spot, to: Spot): Facing {
 function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
   const ctx = canvas.getContext('2d')!;
   const town = getTownMap(info.npc?.nodeId ?? info.nodeId);
-  const foe = info.npc ? (town.npcs.find((n) => n.id === info.npc!.id) ?? null) : null;
+  const foe = info.npc ? (town.npcs.find((n) => n.id === (info.place ?? info.npc!.id)) ?? null) : null;
   const player = foe ? placePlayer(town, foe) : town.spawn;
 
   const cols = town.grid[0].length;
@@ -231,6 +236,7 @@ export function showDuelEnd(info: DuelEndInfo): void {
     score.append(line);
     return dd;
   };
+  if (info.prize) row('Prêmio', info.prize, 'badge-row');
   if (info.badge) row('Insígnia nova', info.badge, 'badge-row');
   if (info.rewardDp !== null) row('DP ganhos', `+${formatDp(info.rewardDp)}`, 'gain');
   const total = info.rewardDp !== null ? row('Seu total de DP', formatDp(info.totalDp)) : null;
@@ -241,13 +247,14 @@ export function showDuelEnd(info: DuelEndInfo): void {
   const actions = element('div', 'duel-end-actions');
   const exit = element('a', 'duel-end-btn', info.exit.label);
   exit.href = info.exit.href;
-  const again = element('button', 'duel-end-btn', info.againLabel);
+  const again = element('button', 'duel-end-btn', info.againLabel ?? '');
   again.type = 'button';
   again.addEventListener('click', info.onAgain);
   // A ação mais provável vem primeiro: seguir viagem na vitória, tentar outra vez na derrota
-  const [main, other] = info.won ? [exit, again] : [again, exit];
+  const [main, other] = info.won || info.againLabel === null ? [exit, again] : [again, exit];
   other.classList.add('ghost');
-  actions.append(main, other);
+  actions.append(main);
+  if (info.againLabel !== null) actions.append(other);
 
   const foot = element('div', 'duel-end-foot');
   foot.append(box, actions);

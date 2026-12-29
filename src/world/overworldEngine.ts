@@ -5,6 +5,7 @@
  */
 
 import { getNpcById, isDuelLocked } from '../duel/npcs.ts';
+import { CUPS, CUP_HOST, titleFlag } from '../duel/tournament.ts';
 import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
@@ -219,6 +220,14 @@ export class OverworldEngine {
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
     if (town.shopKeeper?.name === 'Lina') ids.push(LINA_ID);
     for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save)) this.wanted.add(id);
+    if (ids.includes(CUP_HOST) && this.callsToCup()) this.wanted.add(CUP_HOST);
+  }
+
+  /** Chama para a quadra enquanto falta o primeiro título ou há uma copa aberta. */
+  private callsToCup(): boolean {
+    const { save } = this;
+    const fresh = save.defeatedNpcs.includes('novato-leo') && !save.storyFlags.includes(titleFlag(CUPS[0].id));
+    return save.tournament !== null || fresh;
   }
 
   private spawnWalkers(): void {

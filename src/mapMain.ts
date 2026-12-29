@@ -1,6 +1,8 @@
 import './styles/base.css';
 import './styles/worldmap.css';
 import { getNpcById, isDuelLocked } from './duel/npcs.ts';
+import type { CardCatalog, CardDef } from './cards/types.ts';
+import { adaptDeck, createRun, CUP_HOST, getBannedCards, getOpenCup, titleFlag, type CupDef } from './duel/tournament.ts';
 import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
 import { drawDuelDiskItem } from './character/duelDisk.ts';
 import {
@@ -12,6 +14,8 @@ import {
   isNodeUnlocked,
   loadProgress,
   markStoryFlag,
+  markTournamentSeen,
+  setTournament,
   takeSparkle,
   recordCatch,
   sellFish,
@@ -21,7 +25,8 @@ import {
   type SaveData,
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
-import { openCurtain } from './game/curtain.ts';
+import { showBracket } from './game/bracket.ts';
+import { leaveTo, openCurtain } from './game/curtain.ts';
 import { startFishing } from './game/fishing.ts';
 import { openOptions } from './game/options.ts';
 import { MusicPlayer } from './game/music.ts';
@@ -148,6 +153,7 @@ function renderHud(): void {
     <h1>${escapeHtml(displayName)}</h1>
     <p>${escapeHtml(displaySub)}</p>
     <div class="objective-strip"><strong>Objetivo:</strong> ${escapeHtml(obj.title)}</div>
+    ${save.tournament?.status === 'aberto' ? `<div class="objective-strip quest"><strong>Copa:</strong> ${save.tournament.round === 0 ? 'jogue a semifinal' : 'jogue a final'}, com o Seu Otto</div>` : ''}
     ${step ? `<div class="objective-strip quest"><strong>Pedido:</strong> ${escapeHtml(step)}${open.length > 1 ? ` (+${open.length - 1})` : ''}</div>` : ''}
   `;
   minimapLabel.textContent = displayName;
@@ -296,6 +302,135 @@ function runQuestTalk(talk: QuestTalk): void {
     showDialog({ title: quest.title, tag: 'Pedido concluído', text, cardId });
     // Quem pediu ainda pode ter algo a contar
     if (getLoreTalk(quest.giverId, save)) afterDialog = () => runSpecialTalk(quest.giverId);
+  });
+}
+
+let catalog: Promise<Record<number, CardDef>> | null = null;
+
+function loadCatalog(): Promise<Record<number, CardDef>> {
+  catalog ??= fetch('/data/cards-fase1.json')
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status} ao carregar as cartas`);
+      return res.json() as Promise<CardCatalog>;
+    })
+    .then((data) => data.cards)
+    .catch((err: unknown) => {
+      catalog = null;
+      throw err;
+    });
+  return catalog;
+}
+
+/** Seu Otto: abre a chave em andamento ou oferece a inscrição. */
+async function talkAboutCup(): Promise<void> {
+  playClick();
+  if (save.tournament) {
+    openBracket();
+    return;
+  }
+  overworld.setPaused(true);
+  const cup = getOpenCup(save.storyFlags);
+  const first = !save.storyFlags.includes(titleFlag(cup.id));
+  showDialog({
+    title: 'Seu Otto',
+    tag: cup.name,
+    text: `“${cup.rule} São quatro na chave, e quem perde sai.${first ? ` O prêmio é especial: ${cup.prize.name}!` : ''} Quer se inscrever?”`,
+    secondaryLabel: 'Agora não',
+    extras: [{ label: 'Fazer inscrição', main: true, onClick: () => void enterCup(cup) }],
+  });
+}
+
+const listNames = (ids: number[], cards: Record<number, CardDef>): string => {
+  const names = [...new Set(ids)].map((id) => cards[id]?.name ?? `carta ${id}`);
+  return names.length > 6 ? `${names.slice(0, 5).join(', ')} e mais ${names.length - 5}` : names.join(', ');
+};
+
+/** Confere o deck antes de inscrever e explica o que não vale. */
+async function enterCup(cup: CupDef): Promise<void> {
+  overworld.setPaused(true);
+  let cards: Record<number, CardDef>;
+  try {
+    cards = await loadCatalog();
+  } catch (err) {
+    console.warn(err);
+    showDialog({ title: 'Seu Otto', text: '“Perdi o caderno de inscrições… Tente de novo daqui a pouco.”' });
+    return;
+  }
+  const start = (deck: number[]): void => {
+    save = setTournament(createRun(cup, deck, cards));
+    overworld.syncSave(save);
+    renderHud();
+    openBracket();
+  };
+  const banned = getBannedCards(save.customDeck, cup, cards);
+  if (banned.length === 0 && save.customDeck.length >= 30) {
+    start(save.customDeck);
+    return;
+  }
+  const swap = adaptDeck(save.customDeck, cup, cards, save.collection);
+  const problem = banned.length ? `Não vale nesta copa: ${listNames(banned, cards)}.` : 'Seu deck precisa ter pelo menos 30 cartas.';
+  const edit = { label: 'Editar deck', href: '/deck.html' };
+  if (!swap) {
+    showDialog({
+      title: 'Seu Otto',
+      tag: 'Deck fora da regra',
+      text: `“${problem} E você ainda não tem cartas válidas para completar 30. Abra uns pacotes na Lina e volte!”`,
+      extras: [edit],
+    });
+    return;
+  }
+  showDialog({
+    title: 'Seu Otto',
+    tag: 'Deck fora da regra',
+    text: `“${problem} Quer que eu troque só para a copa? O seu deck de verdade fica como está.”`,
+    secondaryLabel: 'Agora não',
+    extras: [
+      edit,
+      {
+        label: 'Trocar só para a copa',
+        main: true,
+        onClick: () =>
+          showDialog({
+            title: 'Deck da copa',
+            tag: `${swap.cards.length} cartas`,
+            text: `Entram: ${listNames(swap.in, cards) || 'nenhuma'}.`,
+            secondaryLabel: 'Cancelar',
+            extras: [{ label: 'Entrar na copa', main: true, onClick: () => start(swap.cards) }],
+          }),
+      },
+    ],
+  });
+}
+
+function openBracket(): void {
+  const run = save.tournament;
+  if (!run) return;
+  regionOpen = false;
+  journalOpen = false;
+  newsOpen = true;
+  overworld.setPaused(true);
+  const end = (): void => {
+    save = setTournament(null);
+    overworld.syncSave(save);
+    renderHud();
+    closeRegionModal();
+  };
+  void showBracket({
+    host: modalLayer,
+    save,
+    run,
+    onPlay: () => leaveTo('/duelo.html?torneio=1&from=mapa'),
+    onLater: closeRegionModal,
+    onQuit: () => {
+      closeRegionModal();
+      showDialog({
+        title: 'Seu Otto',
+        text: '“Vai mesmo sair da copa? Aí a sua vaga acaba, mas pode se inscrever de novo quando quiser.”',
+        secondaryLabel: 'Continuar na copa',
+        extras: [{ label: 'Sair da copa', onClick: end }],
+      });
+    },
+    onFinish: end,
   });
 }
 
@@ -502,6 +637,10 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     }
     case 'townsfolk': {
+      if (event.person.id === CUP_HOST && save.defeatedNpcs.includes('novato-leo')) {
+        void talkAboutCup();
+        return;
+      }
       if (runSpecialTalk(event.person.id)) return;
       playClick();
       const bucket = getBucket(save);
@@ -926,6 +1065,12 @@ window.addEventListener('keydown', (e) => {
 
 /** Quem acabou de perder para o jogador comenta o duelo; a história espera a conversa acabar. */
 function greetAfterDuel(): void {
+  if (save.tournament?.news) {
+    save = markTournamentSeen();
+    if (save.tournament?.status === 'campeao') playVictory();
+    openBracket();
+    return;
+  }
   const note = takeDuelNote();
   const npc = note ? getNpcById(note.npcId) : undefined;
   if (!note || !npc || npc.nodeId !== overworld.getActiveZoneId()) {

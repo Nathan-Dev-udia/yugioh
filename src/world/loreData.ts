@@ -100,6 +100,8 @@ export function getLoreTalk(personId: string, save: SaveData): LoreTalk | null {
 /** Fala comum que muda com o que já aconteceu; a primeira que valer. */
 const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: string }[] = [
   { personId: AUREL, when: (s) => has(s, 'historia/camara'), text: 'Uma câmara embaixo da vila? E eu aqui, olhando para o mar! Não mexa em nada. Quer dizer… você já mexeu, não foi?' },
+  { personId: 'folk-vizinha-2', when: (s) => has(s, 'torneio/iniciantes'), text: 'Você ganhou a copa! Ano que vem eu treino com você e ganho de você. Combinado?' },
+  { personId: 'folk-porto-3', when: (s) => has(s, 'torneio/iniciantes'), text: 'Eu vi a final da copa em pé no banco! Quase derrubei a barraca de flores.' },
   { personId: 'folk-porto-6', when: (s) => has(s, 'historia/porta-da-gruta'), text: 'A porta abriu?! Eu ouvi o barulho daqui! Vou ter que pedir desculpas para o meu irmão.' },
   { personId: 'folk-porto-1', when: (s) => s.defeatedNpcs.includes('novato-leo'), text: 'Viu um brilhinho no chão? Pode pegar! Todo dia aparece alguma coisa nova pelos cantos.' },
   { personId: AUREL, when: (s) => has(s, PIECE_SHOWN), text: 'Já virei a noite comparando o seu desenho com os meus livros. Nada! Não é maravilhoso?' },
@@ -107,6 +109,7 @@ const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: strin
   { personId: 'folk-porto-4', when: (s) => has(s, ROD_FLAG), text: 'E aí, o mar está de bom humor hoje? Se o balde pesar, traz para cá que eu compro.' },
   { personId: 'folk-torre-1', when: (s) => s.defeatedNpcs.includes('cacador-vulto'), text: 'Os documentos voltaram para a estante, em ordem alfabética! Se quiser ler, é só lavar as mãos antes.' },
   { personId: 'folk-santuario-1', when: (s) => s.defeatedNpcs.includes('aurel-santuario'), text: 'Agora a gente sabe para que servem as oito marcas. E vai escrever bem grande, para ninguém esquecer de novo.' },
+  { personId: 'novato-leo', when: (s) => has(s, 'torneio/iniciantes') && s.badges.length === 0, text: 'Campeão da quadra e ainda vem me procurar? Tá querendo humilhar! Bora, mais uma.' },
   { personId: 'novato-leo', when: (s) => s.badges.includes('lamina'), text: 'Você ganhou do Mestre Renan?! E veio me contar mesmo! Tá, agora eu preciso alcançar você. Mais um duelo, vai!' },
 ];
 

@@ -300,7 +300,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         facing: 'left',
         name: 'Seu Otto',
         role: 'Zelador da quadra',
-        quote: 'Esta quadra é mais velha que o píer. Aqui se joga de dia, de noite e na chuva. Só não vale pisar na linha!',
+        quote: 'Esta quadra é mais velha que o píer. Tem copa aberta, mas só inscrevo quem já ganhou um duelo aqui. Comece pelo Léo!',
       },
       {
         id: 'folk-porto-6',

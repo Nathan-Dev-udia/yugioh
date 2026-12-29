@@ -710,3 +710,161 @@
 .fish-card.unknown {
   background: var(--paper-dark);
 }
+
+/* Chave do torneio */
+.cup-panel {
+  width: min(820px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: #fff6e2;
+  color: #2b2440;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.cup-panel header {
+  padding: 0.8rem 1.2rem;
+  background: #9a3150;
+  color: #fff6e2;
+  border-bottom: 4px solid #2b2440;
+}
+
+.cup-panel h2 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: 400;
+}
+
+.cup-panel p {
+  margin: 0.3rem 0 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.cup-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 3.4rem;
+  align-items: center;
+  padding: 1.1rem 1.2rem;
+}
+
+.cup-match {
+  position: relative;
+}
+
+.cup-match h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.15rem;
+  font-weight: 400;
+  color: #6b5a4a;
+}
+
+.cup-match.final {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+
+/* Riscos de giz que ligam as semifinais à final */
+.cup-match.semi-a::after,
+.cup-match.semi-b::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 4px);
+  width: 1.5rem;
+  height: 50%;
+  border: solid #2b2440;
+}
+
+.cup-match.semi-a::after {
+  top: 60%;
+  border-width: 4px 4px 0 0;
+}
+
+.cup-match.semi-b::after {
+  bottom: 38%;
+  border-width: 0 4px 4px 0;
+}
+
+.cup-slot {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 52px;
+  padding: 0 0.7rem 0 0;
+  background: #f0dfb9;
+  border: 4px solid #2b2440;
+  font-size: 1.3rem;
+}
+
+.cup-slot + .cup-slot {
+  border-top: 0;
+}
+
+.cup-slot img,
+.cup-unknown {
+  width: 44px;
+  height: 44px;
+  background: #8fb2c9;
+  image-rendering: pixelated;
+}
+
+.cup-unknown {
+  display: grid;
+  place-items: center;
+  background: #cdbb93;
+}
+
+.cup-slot strong {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cup-slot.you img {
+  background: #e9a93c;
+}
+
+.cup-slot.won {
+  background: #bfe39a;
+}
+
+.cup-slot.lost {
+  color: #7d6f5c;
+}
+
+.cup-slot.lost img {
+  filter: grayscale(1);
+}
+
+.cup-panel footer {
+  padding: 0.7rem 1.2rem 1rem;
+  border-top: 4px solid #2b2440;
+}
+
+.cup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .cup-board {
+    grid-template-columns: 1fr;
+  }
+
+  .cup-match.final {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .cup-match.semi-a::after,
+  .cup-match.semi-b::after {
+    display: none;
+  }
+}

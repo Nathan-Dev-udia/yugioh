@@ -285,6 +285,7 @@ function handleAccessoryAction(kind: 'sleeve' | 'playmat', id: string): void {
     return;
   }
 
+  if (item.prizeOf) return;
   const res = buyAccessory(kind, id, item.priceDp);
   save = res.data;
   if (!res.ok && res.reason === 'dp') {
@@ -600,7 +601,7 @@ function renderSleeveCard(sleeve: CardSleeveDef): string {
     ? '<span class="tf-acc-badge equipped">Equipado</span>'
     : isOwned
       ? '<span class="tf-acc-badge owned">Possuído</span>'
-      : `<span class="tf-acc-badge price">${sleeve.priceDp} DP</span>`;
+      : `<span class="tf-acc-badge price">${sleeve.prizeOf ? 'Prêmio' : `${sleeve.priceDp} DP`}</span>`;
 
   return `
     <button
@@ -629,7 +630,7 @@ function renderPlaymatCard(mat: PlaymatDef): string {
     ? '<span class="tf-acc-badge equipped">Equipado</span>'
     : isOwned
       ? '<span class="tf-acc-badge owned">Possuído</span>'
-      : `<span class="tf-acc-badge price">${mat.priceDp} DP</span>`;
+      : `<span class="tf-acc-badge price">${mat.prizeOf ? 'Prêmio' : `${mat.priceDp} DP`}</span>`;
 
   return `
     <button
@@ -685,7 +686,7 @@ function renderShopFooter(): string {
   const ownedList = isSleeve ? save.ownedSleeves : save.ownedPlaymats;
   const isOwned = ownedList.includes(item.id);
   const isEquipped = (isSleeve ? save.equippedSleeve : save.equippedPlaymat) === item.id;
-  const canAfford = save.dp >= item.priceDp;
+  const canAfford = !item.prizeOf && save.dp >= item.priceDp;
 
   const btnLabel = isEquipped
     ? 'Equipado ✓'
@@ -693,7 +694,9 @@ function renderShopFooter(): string {
       ? 'Equipar'
       : canAfford
         ? `Comprar (${item.priceDp} DP)`
-        : 'DP insuficiente';
+        : item.prizeOf
+          ? 'Só em torneio'
+          : 'DP insuficiente';
 
   const btnClass = isEquipped ? 'tf-buy-btn is-equipped' : isOwned ? 'tf-buy-btn is-equip' : 'tf-buy-btn';
 
@@ -707,7 +710,7 @@ function renderShopFooter(): string {
         <p>${escapeHtml(item.description)}</p>
       </div>
       <div class="tf-footer-action">
-        <div class="tf-footer-price">${isOwned ? 'SUA' : `${item.priceDp} <span>DP</span>`}</div>
+        <div class="tf-footer-price">${isOwned ? 'SUA' : item.prizeOf ? 'PRÊMIO' : `${item.priceDp} <span>DP</span>`}</div>
         <button
           type="button"
           class="${btnClass}"
@@ -1052,7 +1055,9 @@ function bindEvents(): void {
         ? `"${item.name}" já está equipado no seu duelo!`
         : owned
           ? `Você já tem "${item.name}". Quer equipar agora?`
-          : `"${item.name}" — ${item.description} Sai por ${item.priceDp} DP.`;
+          : item.prizeOf
+            ? `"${item.name}" não está à venda. É o prêmio da ${item.prizeOf}, na quadra da vila!`
+            : `"${item.name}" — ${item.description} Sai por ${item.priceDp} DP.`;
       render();
     });
   });
