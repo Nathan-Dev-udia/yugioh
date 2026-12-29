@@ -20,11 +20,12 @@
 O jogo **nunca** consulta APIs externas durante o duelo ou navegação. Todo o catálogo é sincronizado por `scripts/sync-cards.mjs` em lotes de **45 IDs**:
 
 1. Lê `data/pool-fase1.json` (lista curada com `{ id, effectId, effectParams? }`, sem IDs duplicados).
-2. Se existir `data/ptbr-overrides.json`, aplica sobrescritas manuais PT-BR caso alguma carta futura não tenha tradução oficial.
+2. Aplica `data/ptbr-overrides.json`: textos corrigidos à mão, para cartas sem tradução oficial ou com erro nela. O padrão é o motor seguir o texto exibido; não usar o arquivo para esconder um efeito incompleto.
 3. Consulta em lotes de 45 IDs na YGOPRODeck API v7 (`?language=pt&id=...` e `?id=...` para `originalName`).
 4. **Validação 100% PT-BR:** se qualquer carta do pool não tiver tradução PT-BR, o script encerra com erro listando as faltantes.
 5. Grava `public/data/cards-fase1.json` no formato `CardCatalog` (`version: 'fase1-v2'`) com `images.small = '/cards/<id>.jpg'`.
 6. Baixa as miniaturas (`card_images[0].image_url_small`) para `public/cards/<id>.jpg` (ignorado no git), pulando arquivos já em cache.
+7. Com `-- --offline`, pula a internet e só reaplica efeitos (`pool-fase1.json`) e textos corrigidos ao catálogo atual.
 
 ---
 

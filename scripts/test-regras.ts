@@ -45,6 +45,17 @@ const MUDANCA = 4031928;
 const MARSHMALLON = 31305911;
 const FOGO = 46918794;
 const JINZO7 = 32809211;
+const ANEL = 83555666;
+const BRUXA = 78010363;
+const KURIBOH = 40640058;
+const CANHAO = 11384280;
+const ZALOOG = 76922029;
+const TORNADO = 60082869;
+const NUZZLER = 99597615;
+const CHIFRE = 64047146;
+const TUFAO = 5318639;
+const WABOKU = 12607053;
+const PARSHATH = 18036057;
 
 let uid = 0;
 
@@ -470,6 +481,183 @@ const testes: [string, (c: Cenario) => void][] = [
     c.ataca(0);
     c.responde('DIRECT');
     assert.equal(c.lado('opponent').lp, 7500);
+  }],
+  ['Anel: só no turno do oponente e contra monstro com ATK até os LP dele', (c) => {
+    c.baixada('player', 0, ANEL);
+    c.monstro('opponent', 0, ELFOS);
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateSetST, []);
+    c.monstro('player', 0, DRAGAO_BRANCO);
+    const elfos = c.monstro('player', 1, ELFOS);
+    c.lado('player').lp = 2000;
+    const anel = c.baixada('opponent', 0, ANEL);
+    c.lado('opponent').monsters = [null, null, null, null, null];
+    c.ataca(1);
+    c.responde(anel);
+    assert.deepEqual(c.engine.state.pendingPrompt?.options.map((o) => o.id), [elfos]);
+    c.responde(elfos);
+    assert.deepEqual([c.lado('player').lp, c.lado('opponent').lp], [100, 6100]);
+  }],
+  ['Anel: o dano é o ATK original e quem ativou sofre primeiro', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', IMPULSO) });
+    c.responde(elfos);
+    c.lado('player').lp = 2600;
+    c.lado('opponent').lp = 1900;
+    const anel = c.baixada('opponent', 0, ANEL);
+    c.ataca(0);
+    c.responde(anel);
+    c.responde(elfos);
+    assert.equal(c.engine.state.winner, 'player');
+    assert.equal(c.lado('player').lp, 2600);
+  }],
+  ['Anel: não aparece quando o recrutado é invocado no próprio turno de quem o baixou', (c) => {
+    c.baixada('player', 0, ANEL);
+    c.monstro('player', 0, ELFOS);
+    const tomate = c.monstro('opponent', 0, TOMATE);
+    c.lado('opponent').deck.push({ uid: 'recruta', cardId: SANGAN, owner: 'opponent' });
+    c.ataca(0);
+    c.responde(tomate);
+    c.responde('recruta');
+    assert.equal(c.prompt(), null);
+  }],
+  ['Sangan: uma vez por turno, e a carta buscada fica travada até o fim dele', (c) => {
+    const um = c.monstro('player', 0, SANGAN);
+    const dois = c.monstro('player', 1, SANGAN);
+    c.monstro('player', 2, CANHAO);
+    c.lado('player').deck.push({ uid: 'canhao', cardId: CANHAO, owner: 'player' }, { uid: 'kuri', cardId: KURIBOH, owner: 'player' });
+    c.faz({ type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: 2 });
+    c.responde(um);
+    assert.equal(c.prompt(), 'SEARCH_DECK_TO_HAND');
+    c.responde('canhao');
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateMonsterEffect, []);
+    c.faz({ type: 'END_TURN' });
+    c.faz({ type: 'END_TURN' });
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateMonsterEffect, [2]);
+    c.faz({ type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: 2 });
+    c.responde(dois);
+    assert.equal(c.prompt(), 'SEARCH_DECK_TO_HAND');
+  }],
+  ['Dois Sangans no mesmo turno: só um busca; a Bruxa conta à parte', (c) => {
+    c.monstro('player', 0, SANGAN);
+    c.monstro('player', 1, SANGAN);
+    c.monstro('player', 2, BRUXA);
+    c.lado('player').deck.push({ uid: 'k1', cardId: KURIBOH, owner: 'player' }, { uid: 'k2', cardId: KURIBOH, owner: 'player' });
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', 53129443) });
+    c.responde('k1');
+    assert.equal(c.engine.state.pendingPrompt?.title.startsWith('Bruxa'), true);
+    c.responde('k2');
+    assert.equal(c.prompt(), null);
+  }],
+  ['Kuriboh buscado no turno não pode ser descartado; na mão desde antes, pode', (c) => {
+    c.monstro('player', 0, ELFOS);
+    c.mao('opponent', KURIBOH);
+    c.lado('opponent').lockedThisTurn.push(KURIBOH);
+    c.ataca(0);
+    assert.equal(c.lado('opponent').lp, 6100);
+    const outro = new Cenario();
+    outro.monstro('player', 0, ELFOS);
+    outro.mao('opponent', KURIBOH);
+    outro.ataca(0);
+    assert.equal(outro.prompt(), 'ATTACK_RESPONSE');
+  }],
+  ['Kuriboh vale só para a batalha em que foi usado', (c) => {
+    c.monstro('player', 0, GUARDIAO);
+    c.monstro('player', 1, DRAGAO_BRANCO);
+    const muro = c.monstro('opponent', 0, GUARDIAO, 'DEF');
+    const kuri = c.mao('opponent', KURIBOH);
+    c.ataca(0);
+    c.responde(muro);
+    c.responde(kuri);
+    c.faz({ type: 'DECLARE_ATTACK', slotIndex: 1 });
+    assert.equal(c.lado('opponent').lp, 5000);
+  }],
+  ['Dom Zaloog: escolhe entre a mão e o topo do Deck', (c) => {
+    c.monstro('player', 0, ZALOOG);
+    c.mao('opponent', ELFOS);
+    const topo = c.lado('opponent').deck.slice(-2).map((d) => d.uid);
+    c.ataca(0);
+    assert.equal(c.prompt(), 'ZALOOG_CHOICE');
+    c.responde('MILL');
+    assert.deepEqual(c.lado('opponent').graveyard.map((d) => d.uid).sort(), topo.sort());
+    assert.equal(c.lado('opponent').hand.length, 1);
+  }],
+  ['Dano de batalha causado na defesa também ativa o efeito', (c) => {
+    c.monstro('player', 0, GUARDIAO);
+    const parshath = c.monstro('opponent', 0, PARSHATH);
+    c.ataca(0);
+    c.responde(parshath);
+    assert.equal(c.lado('player').lp, 7500);
+    assert.equal(c.lado('opponent').hand.length, 1);
+  }],
+  ['Tornado de Pó: só cartas do oponente e depois Baixa uma da mão', (c) => {
+    const trap = c.baixada('player', 0, TORNADO);
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateSetST, []);
+    c.baixada('player', 1, CILINDRO);
+    const alvo = c.baixada('opponent', 0, CILINDRO);
+    const daMao = c.mao('player', WABOKU);
+    assert.ok(trap);
+    c.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 0 });
+    assert.deepEqual(c.engine.state.pendingPrompt?.options.map((o) => o.id), [alvo]);
+    c.responde(alvo);
+    assert.equal(c.prompt(), 'SET_FROM_HAND');
+    c.responde(daMao);
+    assert.equal(c.lado('player').spellsTraps[0]?.card.uid, daMao);
+    assert.equal(c.lado('player').spellsTraps[0]?.setTurn, 5);
+  }],
+  ['Tornado de Pó no meio do ataque: a batalha continua depois de Baixar', (c) => {
+    c.monstro('player', 0, ELFOS);
+    c.baixada('player', 0, CILINDRO);
+    const trap = c.baixada('opponent', 0, TORNADO);
+    const daMao = c.mao('opponent', WABOKU);
+    c.ataca(0);
+    c.responde(trap);
+    c.responde(c.lado('player').spellsTraps[0]!.card.uid);
+    c.responde(daMao);
+    assert.equal(c.lado('opponent').lp, 6100);
+  }],
+  ['Chifre do Unicórnio volta sozinho para o topo do Deck', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    const chifre = c.mao('player', CHIFRE);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: chifre });
+    c.responde(elfos);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(chifre);
+    assert.equal(c.lado('player').deck.at(-1)?.uid, chifre);
+  }],
+  ['Nuzzler volta por 500 LP; Machado, por um Tributo', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    const outro = c.monstro('player', 1, GUARDIAO);
+    const nuzzler = c.mao('player', NUZZLER);
+    const machado = c.mao('player', MACHADO);
+    for (const uid of [nuzzler, machado]) {
+      c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: uid });
+      c.responde(elfos);
+    }
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', 19613556) });
+    c.responde('PAY');
+    assert.equal(c.lado('player').lp, 7500);
+    c.responde(outro);
+    assert.deepEqual(c.lado('player').deck.slice(-2).map((d) => d.uid), [nuzzler, machado]);
+    assert.deepEqual(c.campo('player'), [ELFOS]);
+  }],
+  ['Chamado dos Assombrados fica em campo se o monstro sai sem ser destruído', (c) => {
+    for (const [magia, sobra] of [[EVACUACAO, true], [53129443, false]] as const) {
+      const jogo = new Cenario();
+      const revivido = jogo.cemiterio('player', ELFOS);
+      jogo.baixada('player', 0, CHAMADO);
+      jogo.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 0 });
+      jogo.responde(revivido);
+      if (sobra) {
+        jogo.baixada('player', 1, magia);
+        jogo.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 1 });
+        jogo.responde(revivido);
+      } else {
+        jogo.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: jogo.mao('player', magia) });
+      }
+      assert.deepEqual(jogo.campo('player'), []);
+      assert.equal(jogo.lado('player').spellsTraps[0] !== null, sobra);
+    }
+    assert.equal(c.prompt(), null);
   }],
 ];
 

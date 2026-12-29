@@ -301,7 +301,7 @@
       "id": 11384280,
       "name": "Soldado Canhão",
       "originalName": "Cannon Soldier",
-      "desc": "Ofereça 1 monstro no seu Campo como Tributo para infligir 500 pontos de dano aos Life Points do seu adversário.",
+      "desc": "Ofereça 1 monstro no seu Campo como Tributo para infligir 500 pontos de dano aos Pontos de Vida do seu adversário.",
       "lang": "pt",
       "type": "Effect Monster",
       "frameType": "effect",
@@ -579,7 +579,7 @@
       "id": 19523799,
       "name": "Ookazi",
       "originalName": "Ookazi",
-      "desc": "Inflija 800 pontos de dano aos Life Points do seu adversário.",
+      "desc": "Inflija 800 pontos de dano aos Pontos de Vida do seu adversário.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -811,7 +811,7 @@
       "id": 31553716,
       "name": "Dragão Lança",
       "originalName": "Spear Dragon",
-      "desc": "Durante uma batalha entre esta carta atacando e um monstro na Posição de Defesa cuja DEF é menor que o ATK desta carta, inflija a diferença como Dano de Batalha ao seu oponente. Se esta carta ataca, ela é alterada para a Posição de Defesa no fim da Damage Step.\n",
+      "desc": "Durante uma batalha entre esta carta atacando e um monstro na Posição de Defesa cuja DEF é menor que o ATK desta carta, inflija a diferença como Dano de Batalha ao seu oponente. Se esta carta ataca, ela é alterada para a Posição de Defesa no fim da Etapa de Dano.",
       "lang": "pt",
       "type": "Effect Monster",
       "frameType": "effect",
@@ -883,7 +883,7 @@
       "id": 32809211,
       "name": "Jinzo Nº 7",
       "originalName": "Jinzo #7",
-      "desc": "Este monstro pode atacar diretamente os Life Points do seu adversário.",
+      "desc": "Este monstro pode atacar diretamente os Pontos de Vida do seu adversário.",
       "lang": "pt",
       "type": "Effect Monster",
       "frameType": "effect",
@@ -975,7 +975,7 @@
       "id": 40619825,
       "name": "Machado do Desespero",
       "originalName": "Axe of Despair",
-      "desc": "(Este card deve ser sempre considerado como um card \"Arquidemônio\".)\nO monstro equipado ganha 1000 de ATK. Quando este card for enviado do campo para o Cemitério: você pode oferecer 1 monstro como Tributo; coloque este card no topo do seu Deck.",
+      "desc": "O monstro equipado ganha 1000 de ATK. Quando este card for enviado do campo para o Cemitério: você pode oferecer 1 monstro como Tributo; coloque este card no topo do seu Deck.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -986,7 +986,8 @@
       "effectId": "equip_atk_boost",
       "archetype": "Archfiend",
       "effectParams": {
-        "atk": 1000
+        "atk": 1000,
+        "returnToDeck": "tribute"
       }
     },
     "40640058": {
@@ -1062,7 +1063,7 @@
       "id": 44209392,
       "name": "Muralhas do Castelo",
       "originalName": "Castle Walls",
-      "desc": "Aumente o DEF de 1 monstro à sua escolha em 500 pontos durante o turno em que este card é Activado.",
+      "desc": "Aumente a DEF de 1 monstro à sua escolha em 500 pontos durante o turno em que este card é ativado.",
       "lang": "pt",
       "type": "Trap Card",
       "frameType": "trap",
@@ -1079,7 +1080,7 @@
       "id": 46918794,
       "name": "Fogo Medonho",
       "originalName": "Tremendous Fire",
-      "desc": "Inflija 1000 pontos de dano aos Life Points do seu adversário e 500 pontos de dano aos seus Life Points.",
+      "desc": "Inflija 1000 pontos de dano aos Pontos de Vida do seu adversário e 500 pontos de dano aos seus Pontos de Vida.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -1458,7 +1459,8 @@
       "effectId": "equip_stat_boost",
       "effectParams": {
         "atk": 700,
-        "def": 700
+        "def": 700,
+        "returnToDeck": "free"
       }
     },
     "65169794": {
@@ -1551,7 +1553,7 @@
       "id": 70046172,
       "name": "Impulso Precipitado",
       "originalName": "Rush Recklessly",
-      "desc": "Escolha 1 monstro como a face para cima no campo; ele ganha 700 de ATK até o final deste turno.",
+      "desc": "Escolha 1 monstro com a face para cima no campo; ele ganha 700 de ATK até o final deste turno.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -1720,7 +1722,7 @@
       "id": 76103675,
       "name": "Faíscas",
       "originalName": "Sparks",
-      "desc": "Inflija 200 pontos de dano aos Life Points do seu adversário.",
+      "desc": "Inflija 200 pontos de dano aos Pontos de Vida do seu adversário.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -1974,7 +1976,7 @@
       "id": 82999629,
       "name": "Umiiruka",
       "originalName": "Umiiruka",
-      "desc": "Todos os monstros WATER ganham 500 de ATK e perdem 400 de DEF.\n",
+      "desc": "Todos os monstros de ÁGUA ganham 500 de ATK e perdem 400 de DEF.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -2075,7 +2077,7 @@
       "id": 84257639,
       "name": "Dian Keto, Mestre da Cura",
       "originalName": "Dian Keto the Cure Master",
-      "desc": "Aumente os seus Life Points em 1000 pontos.",
+      "desc": "Aumente os seus Pontos de Vida em 1000 pontos.",
       "lang": "pt",
       "type": "Spell Card",
       "frameType": "spell",
@@ -2385,7 +2387,8 @@
       },
       "effectId": "equip_atk_boost",
       "effectParams": {
-        "atk": 700
+        "atk": 700,
+        "returnToDeck": "lp"
       }
     }
   }

@@ -44,7 +44,9 @@ interface PendingTrigger {
     | 'GY_BATTLE_RECRUIT'
     | 'ON_SUMMON_CAPTAIN'
     | 'ON_TRIBUTE_ZABORG'
-    | 'ON_TRIBUTE_MOBIUS';
+    | 'ON_TRIBUTE_MOBIUS'
+    | 'ZALOOG_DAMAGE'
+    | 'EQUIP_LEFT';
   owner: PlayerId;
   cardId: number;
   cardUid: string;
@@ -73,6 +75,9 @@ interface PendingBattleEnd {
 }
 
 export const HAND_LIMIT = 6;
+const RING_ID = 83555666;
+/** LP pagos para a Nuzzler Maléfica voltar ao Deck */
+const NUZZLER_COST = 500;
 
 function createMulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -420,6 +425,25 @@ export class DuelEngine implements CardLookup {
     );
   }
 
+  /** A carta foi buscada neste turno por um efeito que proíbe usá-la até o fim dele. */
+  private isLocked(player: PlayerId, cardId: number): boolean {
+    return this.state.players[player].lockedThisTurn.includes(cardId);
+  }
+
+  /** Alvos do Anel da Destruição: só no turno do oponente, monstros dele com ATK até os LP dele. */
+  private getRingTargets(caster: PlayerId): PromptOption[] {
+    const opp = getOpponent(caster);
+    if (this.state.activePlayer !== opp || this.state.players[caster].usedThisTurn.includes(RING_ID)) return [];
+    const { lp } = this.state.players[opp];
+    return this.getAllMonsters()
+      .filter((m) => m.owner === opp && m.slot.position !== 'SET' && this.getEffectiveAtk(m.slot) <= lp)
+      .map((m) => this.makeMonsterOption(m.owner, m.slotIndex, caster));
+  }
+
+  private countSpellsTraps(player: PlayerId): number {
+    return this.getAllSpellsTraps().filter((st) => st.owner === player).length;
+  }
+
   private getMonsterController(uid: string): PlayerId | null {
     const found = this.findMonsterByUid(uid);
     return found ? found.owner : null;
@@ -521,7 +545,7 @@ export class DuelEngine implements CardLookup {
             }
           }
 
-          if (m.position !== 'SET' && m.effectUsedTurn < this.state.turn) {
+          if (m.position !== 'SET' && m.effectUsedTurn < this.state.turn && !this.isLocked(player, mDef.id)) {
             if (
               mDef.effectId === 'breaker_magical_warrior' &&
               m.counters > 0 &&
@@ -561,6 +585,13 @@ export class DuelEngine implements CardLookup {
   }
 
   public dispatch(action: DuelAction): { ok: boolean; error?: string } {
+    const res = this.perform(action);
+    // Rede de segurança: nenhum efeito obrigatório fica esperando a próxima ação
+    if (res.ok) this.drainPendingTriggers();
+    return res;
+  }
+
+  private perform(action: DuelAction): { ok: boolean; error?: string } {
     if (this.state.winner) {
       return { ok: false, error: 'O duelo já terminou.' };
     }
@@ -717,6 +748,8 @@ export class DuelEngine implements CardLookup {
       graveyard: [],
       banished: [],
       normalSummonUsed: false,
+      usedThisTurn: [],
+      lockedThisTurn: [],
       wabokuActive: false,
       kuribohActive: false,
     };
@@ -938,13 +971,15 @@ export class DuelEngine implements CardLookup {
     this.pendingBattle = null;
   }
 
-  private clearLinkedTrapForMonster(slot: MonsterSlot): void {
+  /** O Chamado dos Assombrados só é destruído junto se o monstro foi destruído; senão fica em campo, sem efeito. */
+  private clearLinkedTrapForMonster(slot: MonsterSlot, destroyed: boolean): void {
     if (!slot.linkedTrapUid) return;
     const linkUid = slot.linkedTrapUid;
     slot.linkedTrapUid = undefined;
     const found = this.findSpellTrapByUid(linkUid);
     if (found) {
       found.slot.linkedMonsterUid = undefined;
+      if (!destroyed && !isEquipSpell(this.getCard(found.slot.card.cardId))) return;
       this.sendSTToGraveyard(found.owner, found.slotIndex, 'monstro vinculado saiu do campo');
     }
   }
@@ -953,15 +988,16 @@ export class DuelEngine implements CardLookup {
     owner: PlayerId,
     slotIndex: number,
     reason: string,
-    destroyedByBattle = false,
+    how: 'effect' | 'battle' | 'tribute' = 'effect',
   ): CardInstance | null {
+    const destroyedByBattle = how === 'battle';
     const slot = this.state.players[owner].monsters[slotIndex];
     if (!slot) return null;
     this.state.players[owner].monsters[slotIndex] = null;
     const def = this.getCard(slot.card.cardId);
 
     this.detachAndDestroyEquipsForMonster(slot.card.uid);
-    this.clearLinkedTrapForMonster(slot);
+    this.clearLinkedTrapForMonster(slot, how !== 'tribute');
 
     this.state.players[slot.card.owner].graveyard.push(slot.card);
     this.addLog(`${def.name} foi enviado ao Cemitério (${reason}).`, 'info');
@@ -1001,14 +1037,14 @@ export class DuelEngine implements CardLookup {
     return slot.card;
   }
 
-  private banishMonster(owner: PlayerId, slotIndex: number, reason: string): CardInstance | null {
+  private banishMonster(owner: PlayerId, slotIndex: number, reason: string, destroyed = false): CardInstance | null {
     const slot = this.state.players[owner].monsters[slotIndex];
     if (!slot) return null;
     this.state.players[owner].monsters[slotIndex] = null;
     const def = this.getCard(slot.card.cardId);
 
     this.detachAndDestroyEquipsForMonster(slot.card.uid);
-    this.clearLinkedTrapForMonster(slot);
+    this.clearLinkedTrapForMonster(slot, destroyed);
 
     this.state.players[slot.card.owner].banished.push(slot.card);
     this.addLog(`${def.name} foi BANIDO (${reason}).`, 'info');
@@ -1034,7 +1070,7 @@ export class DuelEngine implements CardLookup {
     const def = this.getCard(slot.card.cardId);
 
     this.detachAndDestroyEquipsForMonster(slot.card.uid);
-    this.clearLinkedTrapForMonster(slot);
+    this.clearLinkedTrapForMonster(slot, false);
 
     this.state.players[slot.card.owner].hand.push(slot.card);
     this.addLog(`${def.name} voltou para a mão de ${this.state.players[slot.card.owner].name} (${reason}).`, 'info');
@@ -1071,6 +1107,10 @@ export class DuelEngine implements CardLookup {
         target.slot.linkedTrapUid = undefined;
         this.sendMonsterToGraveyard(target.owner, target.slotIndex, def.name);
       }
+    }
+
+    if (def.effectParams?.returnToDeck) {
+      this.pendingTriggers.push({ type: 'EQUIP_LEFT', owner, cardId: def.id, cardUid: slot.card.uid });
     }
 
     if (def.effectId === 'equip_black_pendant') {
@@ -1148,7 +1188,7 @@ export class DuelEngine implements CardLookup {
     for (const tUid of tributeUids) {
       const found = this.findMonsterByUid(tUid);
       if (found && found.owner === player) {
-        this.sendMonsterToGraveyard(player, found.slotIndex, 'tributo');
+        this.sendMonsterToGraveyard(player, found.slotIndex, 'tributo', 'tribute');
       }
     }
 
@@ -1159,7 +1199,7 @@ export class DuelEngine implements CardLookup {
     if (slotIndex === -1) return;
 
     const def = this.getCard(card.cardId);
-    const initialCounters = position === 'ATK' && def.effectId === 'breaker_magical_warrior' ? 1 : 0;
+    const initialCounters = position === 'ATK' && def.effectId === 'breaker_magical_warrior' && !this.isLocked(player, def.id) ? 1 : 0;
     const slot = createEmptyMonsterSlot(card, position, this.state.turn, initialCounters);
     ps.monsters[slotIndex] = slot;
     ps.normalSummonUsed = true;
@@ -1238,7 +1278,7 @@ export class DuelEngine implements CardLookup {
 
     if (def.effectId === 'tribute_self_destroy_monster') {
       this.addLog(`${this.state.players[player].name} tributou ${def.name} para ativar seu efeito!`, 'spell');
-      this.sendMonsterToGraveyard(player, slotIndex, 'efeito próprio');
+      this.sendMonsterToGraveyard(player, slotIndex, 'efeito próprio', 'tribute');
       this.openDestroyMonsterPrompt(player, 'exiled_force', `${def.name}: escolha 1 monstro para destruir`);
       return { ok: true };
     }
@@ -1334,7 +1374,7 @@ export class DuelEngine implements CardLookup {
       } else if (
         stDef.effectId === 'bounce_monster' ||
         stDef.effectId === 'book_of_moon' ||
-        stDef.effectId === 'ring_of_destruction'
+        (stDef.effectId === 'ring_of_destruction' && this.getRingTargets(responder).length > 0)
       ) {
         options.push({
           id: st.card.uid,
@@ -1389,9 +1429,8 @@ export class DuelEngine implements CardLookup {
       case 'call_of_the_haunted':
         return this.findEmptyMonsterSlot(player) !== -1 && this.hasMonsterInGy(player);
       case 'destroy_spell_trap':
-        return this.getAllSpellsTraps().length > 1;
-      case 'ring_of_destruction':
-        return this.getAllMonsters().some((m) => m.slot.position !== 'SET');
+        // Tornado de Pó: só cartas do oponente
+        return this.countSpellsTraps(opp) > 0;
       case 'bounce_monster':
         return this.getAllMonsters().length > 0;
       case 'temp_atk_boost':
@@ -1853,7 +1892,7 @@ export class DuelEngine implements CardLookup {
             };
           }),
           canCancel: false,
-          context: { type: 'SEARCH_DECK_TO_HAND', caster, sourceLabel: def.name },
+          context: { type: 'SEARCH_DECK_TO_HAND', caster, sourceLabel: def.name, lockCard: false },
         });
         break;
       }
@@ -1873,7 +1912,7 @@ export class DuelEngine implements CardLookup {
         break;
       }
       case 'destroy_spell_trap': {
-        this.openDestroySTPrompt(caster, spellUid, def.name, 1, resumeBattle);
+        this.openDestroySTPrompt(caster, spellUid, def.name, 1, resumeBattle, isTrapCard(def));
         break;
       }
       case 'destroy_all_spell_traps': {
@@ -1970,13 +2009,14 @@ export class DuelEngine implements CardLookup {
         break;
       }
       case 'ring_of_destruction': {
-        const options = this.buildFaceUpMonsterOptions(caster);
+        const options = this.getRingTargets(caster);
         if (options.length === 0) break;
+        ps.usedThisTurn.push(def.id);
         this.setPrompt({
           kind: 'SELECT_MONSTER_TARGET',
           player: caster,
-          title: `${def.name}: destrua 1 monstro e cause seu ATK de dano aos dois`,
-          description: 'Ambos os jogadores sofrem dano igual ao ATK do monstro.',
+          title: `${def.name}: destrua 1 monstro do oponente`,
+          description: 'Você sofre dano igual ao ATK original dele e, depois, o oponente sofre o mesmo.',
           minSelect: 1,
           maxSelect: 1,
           options,
@@ -2113,8 +2153,11 @@ export class DuelEngine implements CardLookup {
     titlePrefix: string,
     maxCount: number,
     resumeBattle: boolean,
+    /** Tornado de Pó: só cartas do oponente e, depois, pode Baixar 1 da mão */
+    dustTornado = false,
   ): void {
-    const options = this.getAllSpellsTraps(excludeUid).map((st) => {
+    const targets = this.getAllSpellsTraps(excludeUid).filter((st) => !dustTornado || st.owner !== caster);
+    const options = targets.map((st) => {
       const stDef = this.getCard(st.slot.card.cardId);
       const isHidden = !st.slot.faceUp && st.owner !== caster;
       const zoneLabel = st.isFieldSpell ? 'Campo' : `S${st.slotIndex + 1}`;
@@ -2143,13 +2186,74 @@ export class DuelEngine implements CardLookup {
       kind: 'SELECT_ST_TARGET',
       player: caster,
       title: `${titlePrefix}: destrua ${actualMax > 1 ? `até ${actualMax} Magias/Armadilhas` : '1 Magia/Armadilha'}`,
-      description: 'Inclui Zonas de Magia/Armadilha e Magias de Campo.',
+      description: dustTornado
+        ? 'Só cartas do oponente. Depois você pode Baixar 1 Magia/Armadilha da mão.'
+        : 'Inclui Zonas de Magia/Armadilha e Magias de Campo.',
       minSelect: actualMax > 1 ? 0 : 1,
       maxSelect: actualMax,
       options,
       canCancel: actualMax > 1,
-      context: { type: 'DESTROY_ST_TARGET', caster, excludeUid, label: titlePrefix, maxCount: actualMax, resumeBattle },
+      context: { type: 'DESTROY_ST_TARGET', caster, excludeUid, label: titlePrefix, maxCount: actualMax, resumeBattle, thenSet: dustTornado },
     });
+  }
+
+  /** Devolve `false` se não há o que ou onde Baixar. */
+  private openSetFromHandPrompt(caster: PlayerId, label: string, resumeBattle: boolean): boolean {
+    const hasZone = this.findEmptySTSlot(caster) !== -1;
+    const cards = this.state.players[caster].hand.filter((c) => {
+      const def = this.getCard(c.cardId);
+      return !isMonsterCard(def) && (hasZone || isFieldSpell(def));
+    });
+    if (cards.length === 0) return false;
+    this.setPrompt({
+      kind: 'SELECT_EFFECT',
+      player: caster,
+      title: `${label}: Baixar 1 Magia/Armadilha da mão?`,
+      description: 'Opcional.',
+      minSelect: 1,
+      maxSelect: 1,
+      options: [
+        ...cards.map((c): PromptOption => {
+          const def = this.getCard(c.cardId);
+          return { id: c.uid, label: def.name, detail: isSpellCard(def) ? 'Magia' : 'Armadilha', cardId: def.id, uid: c.uid, owner: caster };
+        }),
+        { id: 'PASS', label: 'Não Baixar', isPass: true },
+      ],
+      canCancel: false,
+      context: { type: 'SET_FROM_HAND', caster, resumeBattle },
+    });
+    return true;
+  }
+
+  private returnEquipToDeck(owner: PlayerId, uid: string): void {
+    const ps = this.state.players[owner];
+    const idx = ps.graveyard.findIndex((c) => c.uid === uid);
+    if (idx === -1) return;
+    const [card] = ps.graveyard.splice(idx, 1);
+    ps.deck.push(card);
+    this.addLog(`${this.getCard(card.cardId).name} voltou para o topo do Deck de ${ps.name}.`, 'spell');
+  }
+
+  private discardRandom(target: PlayerId, source: string): void {
+    const ps = this.state.players[target];
+    if (ps.hand.length === 0) return;
+    const [card] = ps.hand.splice(Math.floor(this.rng() * ps.hand.length), 1);
+    ps.graveyard.push(card);
+    this.addLog(`${source} descartou ${this.getCard(card.cardId).name} da mão de ${ps.name}!`, 'battle');
+  }
+
+  /** Efeitos de "quando este card causar dano de batalha ao oponente", atacando ou defendendo. */
+  private applyDamageEffects(source: CardInstance, controller: PlayerId, wasDirectAttack: boolean): void {
+    const def = this.getCard(source.cardId);
+    if (this.isLocked(controller, def.id)) return;
+    if (def.effectId === 'piercing_draw_1' || def.effectId === 'battle_damage_draw_1') {
+      this.addLog(`${def.name} permitiu comprar 1 carta!`, 'spell');
+      this.drawCard(controller);
+    } else if (def.effectId === 'battle_damage_discard_1') {
+      this.pendingTriggers.push({ type: 'ZALOOG_DAMAGE', owner: controller, cardId: def.id, cardUid: source.uid });
+    } else if (def.effectId === 'spirit_reaper' && wasDirectAttack) {
+      this.discardRandom(getOpponent(controller), def.name);
+    }
   }
 
   private buildGyMonsterOptions(onlyOwner?: PlayerId): PromptOption[] {
@@ -2255,6 +2359,8 @@ export class DuelEngine implements CardLookup {
     const attacker = this.state.players[attackerOwner].monsters[attackerSlot];
     if (!attacker) return;
     attacker.hasAttacked = true;
+    // O Kuriboh vale só para a batalha em que foi descartado
+    for (const id of ['player', 'opponent'] as const) this.state.players[id].kuribohActive = false;
 
     const opp = getOpponent(attackerOwner);
     const defender = defenderSlot !== null ? this.state.players[opp].monsters[defenderSlot] : null;
@@ -2332,7 +2438,7 @@ export class DuelEngine implements CardLookup {
         stDef.effectId === 'sakuretsu_armor' ||
         stDef.effectId === 'waboku' ||
         stDef.effectId === 'negate_attack' ||
-        stDef.effectId === 'ring_of_destruction' ||
+        (stDef.effectId === 'ring_of_destruction' && this.getRingTargets(responder).length > 0) ||
         stDef.effectId === 'bounce_monster';
 
       if (isAttackTrap) {
@@ -2392,7 +2498,9 @@ export class DuelEngine implements CardLookup {
           zoneIndex: i,
           source: 'field_st',
         });
-      } else if (stDef.effectId === 'destroy_spell_trap' && this.getAllSpellsTraps(st.card.uid).length > 0) {
+      } else if (stDef.effectId === 'destroy_spell_trap' &&
+        (isTrapCard(stDef) ? this.countSpellsTraps(getOpponent(responder)) : this.getAllSpellsTraps(st.card.uid).length) > 0
+      ) {
         options.push({
           id: st.card.uid,
           label: `Ativar ${stDef.name} (S${i + 1})`,
@@ -2408,7 +2516,7 @@ export class DuelEngine implements CardLookup {
 
     for (const c of rs.hand) {
       const cDef = this.getCard(c.cardId);
-      if (cDef.effectId === 'hand_negate_battle_damage') {
+      if (cDef.effectId === 'hand_negate_battle_damage' && !this.isLocked(responder, cDef.id)) {
         options.push({
           id: c.uid,
           label: `Descartar ${cDef.name} da mão`,
@@ -2476,6 +2584,8 @@ export class DuelEngine implements CardLookup {
     let damageDealtToDefender = 0;
     let wasDirectAttack = false;
     let marshmallonHit = false;
+    let damageDealtToAttacker = 0;
+    let defenderCard: CardInstance | null = null;
     const end: PendingBattleEnd = {
       attackerUid: battle.attackerUid,
       destroyed: [],
@@ -2507,6 +2617,7 @@ export class DuelEngine implements CardLookup {
       const defSlot = defFound.slot;
       const defDef = this.getCard(defSlot.card.cardId);
       const wasSet = defSlot.position === 'SET';
+      defenderCard = defSlot.card;
 
       if (wasSet) {
         defSlot.position = 'DEF';
@@ -2541,6 +2652,7 @@ export class DuelEngine implements CardLookup {
           );
         } else if (atkVal < defVal) {
           const dmg = this.applyBattleDamage(atkFound.owner, defVal - atkVal);
+          damageDealtToAttacker = dmg;
           if (!atkIndestructible) {
             end.destroyed.push({ uid: atkSlot.card.uid, reason: `batalha contra ${defDef.name}` });
           }
@@ -2583,6 +2695,7 @@ export class DuelEngine implements CardLookup {
           }
         } else if (atkVal < defVal) {
           const dmg = this.applyBattleDamage(atkFound.owner, defVal - atkVal);
+          damageDealtToAttacker = dmg;
           this.addLog(
             `${defDef.name} (DEF ${defVal}) bloqueou ${atkDef.name} (ATK ${atkVal})! Dano em ${this.state.players[atkFound.owner].name}: ${dmg} (LP: ${this.state.players[atkFound.owner].lp}).`,
             'damage',
@@ -2612,18 +2725,9 @@ export class DuelEngine implements CardLookup {
     }
 
     if (damageDealtToDefender > 0 && !this.state.winner) {
-      if (atkDef.effectId === 'piercing_draw_1' || atkDef.effectId === 'battle_damage_draw_1') {
-        this.addLog(`${atkDef.name} permitiu comprar 1 carta!`, 'spell');
-        this.drawCard(battle.attackerOwner);
-      } else if (atkDef.effectId === 'battle_damage_discard_1' || (wasDirectAttack && atkDef.effectId === 'spirit_reaper')) {
-        const oppHand = this.state.players[opp].hand;
-        if (oppHand.length > 0) {
-          const idx = Math.floor(this.rng() * oppHand.length);
-          const [disc] = oppHand.splice(idx, 1);
-          this.state.players[opp].graveyard.push(disc);
-          this.addLog(`${atkDef.name} descartou ${this.getCard(disc.cardId).name} da mão de ${this.state.players[opp].name}!`, 'battle');
-        }
-      }
+      this.applyDamageEffects(atkSlot.card, battle.attackerOwner, wasDirectAttack);
+    } else if (damageDealtToAttacker > 0 && defenderCard && !this.state.winner) {
+      this.applyDamageEffects(defenderCard, opp, false);
     }
 
     if (this.state.winner) return;
@@ -2639,7 +2743,7 @@ export class DuelEngine implements CardLookup {
     while (end.ladies.length > 0) {
       const { selfUid, oppUid } = end.ladies.shift()!;
       const lady = this.findMonsterByUid(selfUid);
-      if (!lady || !this.findMonsterByUid(oppUid)) continue;
+      if (!lady || !this.findMonsterByUid(oppUid) || this.isLocked(lady.owner, lady.slot.card.cardId)) continue;
       const def = this.getCard(lady.slot.card.cardId);
       this.setPrompt({
         kind: 'RESPONSE_WINDOW',
@@ -2661,7 +2765,7 @@ export class DuelEngine implements CardLookup {
     this.pendingBattleEnd = null;
     for (const d of end.destroyed) {
       const found = this.findMonsterByUid(d.uid);
-      if (found) this.sendMonsterToGraveyard(found.owner, found.slotIndex, d.reason, true);
+      if (found) this.sendMonsterToGraveyard(found.owner, found.slotIndex, d.reason, 'battle');
     }
 
     const atkAfter = this.findMonsterByUid(end.attackerUid);
@@ -2697,6 +2801,11 @@ export class DuelEngine implements CardLookup {
     while (this.pendingTriggers.length > 0 && !this.state.pendingPrompt && !this.state.winner) {
       const trig = this.pendingTriggers.shift()!;
       const def = this.getCard(trig.cardId);
+      const owner = this.state.players[trig.owner];
+      if (this.isLocked(trig.owner, trig.cardId)) {
+        this.addLog(`${def.name} foi buscado neste turno e não pode usar seu efeito.`, 'info');
+        continue;
+      }
 
       if (trig.type === 'FLIP') {
         if (def.effectId === 'flip_destroy_monster') {
@@ -2753,13 +2862,14 @@ export class DuelEngine implements CardLookup {
           const cDef = this.getCard(c.cardId);
           return isMonsterCard(cDef) && (isAtk ? (cDef.atk ?? 9999) <= 1500 : (cDef.def ?? 9999) <= 1500);
         });
-        if (deckMatches.length === 0) continue;
+        if (deckMatches.length === 0 || owner.usedThisTurn.includes(def.id)) continue;
+        owner.usedThisTurn.push(def.id);
         this.addLog(`Efeito de ${def.name} ativado no Cemitério!`, 'spell');
         this.setPrompt({
           kind: 'SELECT_DECK_CARD',
           player: trig.owner,
           title: `${def.name}: busque 1 monstro com ${isAtk ? 'ATK' : 'DEF'} ≤ 1500`,
-          description: 'O monstro escolhido vai para a sua mão e o Deck será embaralhado.',
+          description: 'O monstro escolhido vai para a sua mão, mas não pode usar efeitos neste turno.',
           minSelect: 1,
           maxSelect: 1,
           options: deckMatches.map((c) => {
@@ -2774,7 +2884,7 @@ export class DuelEngine implements CardLookup {
             };
           }),
           canCancel: false,
-          context: { type: 'SEARCH_DECK_TO_HAND', caster: trig.owner, sourceLabel: def.name },
+          context: { type: 'SEARCH_DECK_TO_HAND', caster: trig.owner, sourceLabel: def.name, lockCard: true },
         });
       } else if (trig.type === 'GY_BATTLE_DESTROY') {
         this.openDestroyMonsterPrompt(trig.owner, 'newdoria', `${def.name}: escolha 1 monstro para destruir`);
@@ -2839,12 +2949,58 @@ export class DuelEngine implements CardLookup {
         });
       } else if (trig.type === 'ON_TRIBUTE_ZABORG') {
         this.openDestroyMonsterPrompt(trig.owner, 'zaborg', `${def.name}: escolha 1 monstro para destruir`);
+      } else if (trig.type === 'ZALOOG_DAMAGE') {
+        const rival = this.state.players[getOpponent(trig.owner)];
+        const options: PromptOption[] = [];
+        if (rival.hand.length > 0) options.push({ id: 'DISCARD', label: 'Descartar da mão', detail: '1 carta aleatória da mão do oponente' });
+        if (rival.deck.length >= 2) options.push({ id: 'MILL', label: 'Enviar do Deck', detail: '2 cartas do topo do Deck dele ao Cemitério' });
+        if (options.length === 0) continue;
+        this.setPrompt({
+          kind: 'SELECT_EFFECT',
+          player: trig.owner,
+          title: `${def.name}: escolha 1 efeito`,
+          description: 'Opcional.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: [...options, { id: 'PASS', label: 'Não usar', isPass: true }],
+          canCancel: false,
+          context: { type: 'ZALOOG_CHOICE', caster: trig.owner },
+        });
+      } else if (trig.type === 'EQUIP_LEFT') {
+        this.resolveEquipLeft(trig, def);
       } else if (trig.type === 'ON_TRIBUTE_MOBIUS') {
         this.openDestroySTPrompt(trig.owner, '', def.name, 2, false);
       }
     }
     // Uma invocação no meio do ataque pode ter aberto uma janela: a batalha continua quando tudo resolver
     this.resumePendingBattleIfAny();
+  }
+
+  /** Chifre do Unicórnio volta sozinho; Nuzzler Maléfica custa LP; Machado do Desespero, um Tributo. */
+  private resolveEquipLeft(trig: PendingTrigger, def: CardDef): void {
+    const ps = this.state.players[trig.owner];
+    if (!ps.graveyard.some((c) => c.uid === trig.cardUid)) return;
+    const mode = def.effectParams?.returnToDeck;
+    if (mode === 'free') {
+      this.returnEquipToDeck(trig.owner, trig.cardUid);
+      return;
+    }
+    const byLp = mode === 'lp';
+    if (byLp ? ps.lp <= NUZZLER_COST : this.countMonsters(trig.owner) === 0) return;
+    const payments: PromptOption[] = byLp
+      ? [{ id: 'PAY', label: `Pagar ${NUZZLER_COST} LP`, detail: `Seus LP: ${ps.lp}` }]
+      : this.getAllMonsters().filter((m) => m.owner === trig.owner).map((m) => this.makeMonsterOption(m.owner, m.slotIndex, trig.owner));
+    this.setPrompt({
+      kind: 'SELECT_EFFECT',
+      player: trig.owner,
+      title: `${def.name}: devolver ao topo do Deck?`,
+      description: byLp ? 'Opcional.' : 'Opcional: escolha o monstro que será oferecido como Tributo.',
+      minSelect: 1,
+      maxSelect: 1,
+      options: [...payments, { id: 'PASS', label: 'Deixar no Cemitério', isPass: true }],
+      canCancel: false,
+      context: { type: 'EQUIP_RETURN', caster: trig.owner, equipUid: trig.cardUid, cost: byLp ? 'lp' : 'tribute' },
+    });
   }
 
   private handlePromptCancel(): { ok: boolean; error?: string } {
@@ -2908,7 +3064,7 @@ export class DuelEngine implements CardLookup {
       case 'CANNON_SOLDIER_TRIBUTE': {
         const target = this.findMonsterByUid(unique[0]);
         if (target && target.owner === ctx.caster) {
-          this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Soldado Canhão');
+          this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Soldado Canhão', 'tribute');
           const opp = getOpponent(ctx.caster);
           this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - ctx.amount);
           this.addLog(`Soldado Canhão causou ${ctx.amount} de dano em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
@@ -2977,12 +3133,16 @@ export class DuelEngine implements CardLookup {
       case 'RING_OF_DESTRUCTION_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
         if (target) {
-          const dmg = this.getEffectiveAtk(target.slot);
+          const dmg = this.getCard(target.slot.card.cardId).atk ?? 0;
           this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Anel da Destruição');
-          this.state.players.player.lp = Math.max(0, this.state.players.player.lp - dmg);
-          this.state.players.opponent.lp = Math.max(0, this.state.players.opponent.lp - dmg);
-          this.addLog(`Anel da Destruição causou ${dmg} de dano em AMBOS os jogadores!`, 'damage');
-          this.checkLpWinner();
+          // Um de cada vez: quem ativou sofre primeiro e pode perder antes de o oponente sofrer
+          for (const id of [ctx.caster, getOpponent(ctx.caster)]) {
+            if (this.state.winner) break;
+            const hurt = this.state.players[id];
+            hurt.lp = Math.max(0, hurt.lp - dmg);
+            this.addLog(`Anel da Destruição causou ${dmg} de dano em ${hurt.name}! LP: ${hurt.lp}`, 'damage');
+            this.checkLpWinner();
+          }
         }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
@@ -3033,7 +3193,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'ENEMY_CONTROLLER_TRIBUTE': {
         const tribute = this.findMonsterByUid(unique[0]);
-        if (tribute) this.sendMonsterToGraveyard(tribute.owner, tribute.slotIndex, 'tributo');
+        if (tribute) this.sendMonsterToGraveyard(tribute.owner, tribute.slotIndex, 'tributo', 'tribute');
         // Um equipamento do tributo pode ter encerrado o duelo
         if (!this.state.winner) this.openEnemyControllerTarget(ctx.caster, 'ENEMY_CONTROLLER_TAKE', ctx.resumeBattle);
         return { ok: true };
@@ -3115,7 +3275,43 @@ export class DuelEngine implements CardLookup {
             this.sendSTToGraveyard(target.owner, target.slotIndex, ctx.label);
           }
         }
+        if (ctx.thenSet && !this.state.winner && this.openSetFromHandPrompt(ctx.caster, ctx.label, ctx.resumeBattle)) {
+          return { ok: true };
+        }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'SET_FROM_HAND': {
+        if (unique[0] !== 'PASS') this.setSpellTrapFromHand(ctx.caster, unique[0]);
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'ZALOOG_CHOICE': {
+        const rival = this.state.players[getOpponent(ctx.caster)];
+        if (unique[0] === 'DISCARD') {
+          this.discardRandom(rival.id, 'Dom Zaloog');
+        } else if (unique[0] === 'MILL') {
+          const sent = rival.deck.splice(-2).reverse();
+          rival.graveyard.push(...sent);
+          this.addLog(`Dom Zaloog enviou do topo do Deck de ${rival.name} para o Cemitério: ${sent.map((c) => this.getCard(c.cardId).name).join(' e ')}.`, 'battle');
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'EQUIP_RETURN': {
+        if (unique[0] !== 'PASS') {
+          const ps = this.state.players[ctx.caster];
+          if (ctx.cost === 'lp') {
+            ps.lp -= NUZZLER_COST;
+            this.addLog(`${ps.name} pagou ${NUZZLER_COST} LP. LP: ${ps.lp}`, 'damage');
+          } else {
+            const tribute = this.findMonsterByUid(unique[0]);
+            if (tribute) this.sendMonsterToGraveyard(tribute.owner, tribute.slotIndex, 'tributo', 'tribute');
+          }
+          this.returnEquipToDeck(ctx.caster, ctx.equipUid);
+        }
         this.drainPendingTriggers();
         return { ok: true };
       }
@@ -3176,6 +3372,7 @@ export class DuelEngine implements CardLookup {
           const [card] = deck.splice(idx, 1);
           this.state.players[ctx.caster].hand.push(card);
           this.shuffle(deck);
+          if (ctx.lockCard) this.state.players[ctx.caster].lockedThisTurn.push(card.cardId);
           const def = this.getCard(card.cardId);
           const label = ctx.caster === 'player' ? def.name : '1 monstro do Deck';
           this.addLog(`${this.state.players[ctx.caster].name} buscou ${label} (${ctx.sourceLabel}) e embaralhou o Deck.`, 'spell');
@@ -3262,7 +3459,7 @@ export class DuelEngine implements CardLookup {
             this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
             this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
             const summoned = this.findMonsterByUid(ctx.summonedUid);
-            if (summoned) this.banishMonster(summoned.owner, summoned.slotIndex, stDef.name);
+            if (summoned) this.banishMonster(summoned.owner, summoned.slotIndex, stDef.name, true);
           } else if (stDef.effectId === 'torrential_tribute') {
             this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
             this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
@@ -3459,7 +3656,7 @@ export class DuelEngine implements CardLookup {
             this.addLog(`${this.getCard(m.card.cardId).name} retornou para o controle de ${this.state.players[destOwner].name}.`, 'info');
           } else {
             this.detachAndDestroyEquipsForMonster(m.card.uid);
-            this.clearLinkedTrapForMonster(m);
+            this.clearLinkedTrapForMonster(m, true);
             this.state.players[m.card.owner].graveyard.push(m.card);
             this.addLog(`${this.getCard(m.card.cardId).name} foi ao Cemitério (sem zona livre para retorno).`, 'info');
           }
@@ -3470,6 +3667,8 @@ export class DuelEngine implements CardLookup {
     for (const owner of ['player', 'opponent'] as const) {
       this.state.players[owner].wabokuActive = false;
       this.state.players[owner].kuribohActive = false;
+      this.state.players[owner].usedThisTurn = [];
+      this.state.players[owner].lockedThisTurn = [];
       for (const m of this.state.players[owner].monsters) {
         if (m) {
           m.hasAttacked = false;

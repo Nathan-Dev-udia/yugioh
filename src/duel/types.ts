@@ -69,6 +69,10 @@ export interface PlayerState {
   graveyard: CardInstance[];
   banished: CardInstance[];
   normalSummonUsed: boolean;
+  /** Cartas com limite de uma vez por turno que já foram usadas (por `cardId`) */
+  usedThisTurn: number[];
+  /** Cartas buscadas por Sangan ou Bruxa: não ativam nada até o fim do turno (por `cardId`) */
+  lockedThisTurn: number[];
   /** Efeito de Waboku ativo até o fim do turno atual */
   wabokuActive: boolean;
   /** Efeito de Kuriboh pendente para o próximo dano de batalha */
@@ -206,6 +210,24 @@ export type PromptContext =
       label: string;
       maxCount: number;
       resumeBattle: boolean;
+      /** Tornado de Pó: depois de destruir, pode Baixar 1 Magia/Armadilha da mão */
+      thenSet: boolean;
+    }
+  | {
+      type: 'SET_FROM_HAND';
+      caster: PlayerId;
+      resumeBattle: boolean;
+    }
+  | {
+      type: 'ZALOOG_CHOICE';
+      caster: PlayerId;
+    }
+  | {
+      /** Equipamento que pode voltar ao topo do Deck pagando LP ou oferecendo um Tributo */
+      type: 'EQUIP_RETURN';
+      caster: PlayerId;
+      equipUid: string;
+      cost: 'lp' | 'tribute';
     }
   | {
       type: 'REBORN_SELECT_GY';
@@ -230,6 +252,8 @@ export type PromptContext =
   | {
       type: 'SEARCH_DECK_TO_HAND';
       caster: PlayerId;
+      /** Sangan e Bruxa: a carta buscada não pode ser usada neste turno */
+      lockCard: boolean;
       sourceLabel: string;
     }
   | {

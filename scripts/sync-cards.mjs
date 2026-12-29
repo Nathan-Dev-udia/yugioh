@@ -9,6 +9,7 @@
  * Uso:
  *   node scripts/sync-cards.mjs
  *   node scripts/sync-cards.mjs --no-images
+ *   node scripts/sync-cards.mjs --offline   (sem internet: só reaplica efeitos e textos corrigidos ao catálogo atual)
  */
 
 import fs from 'node:fs/promises';
@@ -88,6 +89,21 @@ async function downloadImage(url, destPath) {
   await fs.writeFile(destPath, buffer);
 }
 
+/** Reaplica `effectId`, `effectParams` e os textos corrigidos ao catálogo que já existe. */
+async function applyOffline(pool, overrides) {
+  const catalog = JSON.parse(await fs.readFile(OUTPUT_CATALOG_PATH, 'utf8'));
+  const missing = pool.filter((entry) => !catalog.cards[entry.id]);
+  if (missing.length > 0) throw new Error(`Cartas novas precisam da internet: ${missing.map((e) => e.id).join(', ')}`);
+  for (const { id, effectId, effectParams } of pool) {
+    const card = catalog.cards[id];
+    Object.assign(card, overrides[String(id)], { effectId });
+    if (effectParams) card.effectParams = effectParams;
+    else delete card.effectParams;
+  }
+  await fs.writeFile(OUTPUT_CATALOG_PATH, JSON.stringify(catalog, null, 2), 'utf8');
+  console.log('Catálogo atualizado sem internet.');
+}
+
 async function main() {
   const poolRaw = await fs.readFile(POOL_PATH, 'utf8');
   const pool = JSON.parse(poolRaw);
@@ -104,6 +120,11 @@ async function main() {
       throw new Error(`ID duplicado em data/pool-fase1.json: ${entry.id}`);
     }
     seen.add(entry.id);
+  }
+
+  if (process.argv.includes('--offline')) {
+    await applyOffline(pool, overrides);
+    return;
   }
 
   const ids = pool.map((entry) => entry.id);

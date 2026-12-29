@@ -180,11 +180,10 @@ Issue #30. Um duelo já em andamento, um turno para vencer, sem sorte envolvida.
 - **Regras da tela:** o texto conta tudo o que o adversário tem, inclusive a carta baixada. Encerrar o turno é não resolver, sem perder nada nem contar derrota. Há Recomeçar e três dicas; a última é a solução.
 - **Criar outro desafio:** acrescentar um item em `src/duel/puzzles.ts`. A página abre em `/duelo.html?desafio=<id>&from=mapa`.
 - **Teste:** `npm run test:desafios` procura uma solução que funcione contra qualquer resposta do adversário (`src/duel/puzzleSolver.ts`) e confere se o texto avisa de tudo e se nenhuma carta sobra sem ser despiste declarado. Com `-- --solucoes`, mostra o passo a passo.
-- **Cartas com efeito diferente do texto** são recusadas pelo teste (lista `UNRELIABLE` em `scripts/test-desafios.ts`). As seis da #8 já saíram; resta o Anel da Destruição.
 
 ## 27. Efeitos corrigidos e empate (29/12/2026)
 
-Issue #8. Cada caso tem teste em `scripts/test-regras.ts` (agora 33).
+Issue #8. Cada caso tem teste em `scripts/test-regras.ts` (33 ao fim desta etapa).
 
 - **Capitão Saqueador:** protege de ataques os outros Guerreiros com a face para cima do mesmo lado. Dois Capitães se protegem e travam os ataques. A regra fica em `getAttackTargets`, usada pelo motor e pela IA.
 - **Força de Ataque dos Goblins:** vai para Defesa no fim da Fase de Batalha (antes era logo após o ataque) e fica travada até passar o próximo turno de quem atacou.
@@ -194,7 +193,21 @@ Issue #8. Cada caso tem teste em `scripts/test-regras.ts` (agora 33).
 - **Controlador de Inimigos:** os dois efeitos, com escolha na hora. A IA só usa o de mudar a posição.
 - **Empate:** `winner` pode ser `'draw'`. Vale 200 DP, entra em `draws` no save e tem cena própria. Na copa, a rodada é jogada de novo com outras cartas. Num desafio, não conta como resolvido.
 - **Ordem do dano:** o dano de batalha é conferido antes do efeito do Marshmallon e das compras por dano, então quem já venceu não perde nem empata por eles.
-- **Ainda diferente do texto:** o Anel da Destruição deveria valer só no turno do oponente, contra monstro dele com ATK até os LP dele, e causar o dano primeiro em quem ativou.
+
+## 28. Texto e efeito iguais (29/12/2026)
+
+Issue #11. As 93 cartas de efeito foram comparadas, uma a uma, com o motor.
+
+- **Decisão:** vale o texto exibido, e o motor segue o texto. O texto só muda em `data/ptbr-overrides.json` quando a tradução tem erro ou palavra em inglês (11 cartas). `npm run sync:cards -- --offline` reaplica textos e efeitos sem internet.
+- **Anel da Destruição:** só no turno do oponente, contra monstro dele com ATK até os LP dele, uma vez por turno. O dano é o ATK original, primeiro em quem ativou, então ele não empata mais.
+- **Sangan e Bruxa:** uma busca por turno cada, e a carta buscada não usa efeitos até o fim do turno (`lockedThisTurn`).
+- **Dom Zaloog:** escolhe entre descartar da mão ou enviar 2 cartas do Deck.
+- **Tornado de Pó:** só cartas do oponente e, depois, pode Baixar 1 da mão.
+- **Equipamentos que voltam ao topo do Deck:** Chifre do Unicórnio sozinho, Nuzzler por 500 LP, Machado por um Tributo (`returnToDeck` no pool).
+- **Dano causado na defesa** também ativa Parshath, Feiticeiro Mascarado e Dom Zaloog.
+- **Kuriboh** vale só para a batalha em que foi descartado.
+- **Chamado dos Assombrados** fica em campo, sem efeito, se o monstro sai sem ser destruído.
+- **Diferenças que ficaram:** o Tributo Torrencial ainda não responde a invocações do próprio dono (depende da #9), e Dragão Cibernético e Capitão Saqueador sempre invocam em Ataque, sem deixar escolher Defesa.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

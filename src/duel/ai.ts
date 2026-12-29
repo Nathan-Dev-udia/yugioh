@@ -112,8 +112,23 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
       return { type: 'PROMPT_SUBMIT', optionIds: sorted.slice(0, count).map((o) => o.id) };
     }
 
-    // Parar o ataque já resolve; oferecer um monstro para isso seria pior
+    case 'ZALOOG_CHOICE':
+      return { type: 'PROMPT_SUBMIT', optionIds: [prompt.options[0].id] };
+
+    case 'SET_FROM_HAND': {
+      const card = prompt.options.find((o) => {
+        const def = o.cardId ? engine.getCard(o.cardId) : null;
+        return def && (def.frameType === 'trap' || def.race === 'Quick-Play');
+      });
+      return { type: 'PROMPT_SUBMIT', optionIds: [card?.id ?? 'PASS'] };
+    }
+
+    // Comprar o equipamento de novo vale 500 LP com folga, mas não um monstro
+    case 'EQUIP_RETURN':
+      return { type: 'PROMPT_SUBMIT', optionIds: [ctx.cost === 'lp' && engine.state.players[player].lp > 2000 ? 'PAY' : 'PASS'] };
+
     case 'ENEMY_CONTROLLER_MODE':
+      // Parar o ataque já resolve; oferecer um monstro para isso seria pior
       return { type: 'PROMPT_SUBMIT', optionIds: ['POSITION'] };
 
     case 'BOOK_OF_MOON_TARGET':
