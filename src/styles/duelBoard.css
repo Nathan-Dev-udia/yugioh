@@ -2335,3 +2335,61 @@ body.duel-body[data-playmat='quadra-da-vila'] .mat-plane {
   overflow: hidden;
   background: #6fa35a;
 }
+
+/* Desafio: coluna própria, com a cara de papel do resto do jogo.
+   Por cima do tabuleiro, como no tutorial, o painel tapava os alvos. */
+.arena-main.with-puzzle {
+  grid-template-columns: 268px minmax(0, 1fr) 280px;
+}
+
+@media (max-width: 1180px) {
+  .arena-main.with-puzzle {
+    grid-template-columns: 210px minmax(0, 1fr) 220px;
+  }
+}
+
+@media (max-width: 760px) {
+  .arena-main.with-puzzle {
+    grid-template-columns: 1fr;
+  }
+
+  .with-puzzle .puzzle-coach {
+    order: -1;
+  }
+}
+
+.puzzle-coach {
+  position: static;
+  align-self: start;
+  width: auto;
+  max-height: calc(100% - 6px);
+  margin: 3px;
+  overflow-y: auto;
+  background: #fff6e2;
+  border: 4px solid #2b2440;
+  border-radius: 0;
+  box-shadow: 0 0 0 3px #e9a93c;
+}
+
+.puzzle-coach .tutorial-coach-head {
+  justify-content: space-between;
+  font-size: 1rem;
+  color: #9a3150;
+}
+
+.puzzle-coach .tutorial-coach-head span {
+  color: #5b4c40;
+}
+
+.puzzle-coach .tutorial-coach-body,
+.puzzle-coach .tutorial-coach-tip {
+  font-size: 0.9rem;
+  color: #2b2440;
+}
+
+.puzzle-coach .tutorial-coach-tip {
+  margin-top: 0.3rem;
+  background: #f0dfb9;
+  border-left: 4px solid #e9a93c;
+  border-radius: 0;
+}

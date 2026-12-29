@@ -165,11 +165,22 @@ Issue #29, começando pela Vila Porto.
 - **Decisão sobre o horário:** existe dia, tarde e noite, mas **o tempo só passa quando o jogador quer**, dormindo em casa ou no café. Nada depende do relógio de verdade. Dados em `src/world/timeData.ts`; o campo `period` fica no save.
 - **Moradores com horário:** campo `periods` em `townMaps.ts`. A mesma pessoa pode estar em outro mapa em outro horário, com o mesmo id, e pedidos, trocas e duelos vão junto. O Seu Nilo passa a noite no café, o Juca e a Ana voltam para casa, a Duda brinca na praça de tarde.
 - **Noite:** luz em degraus nos postes, portas e fogueiras, janelas acesas e grilos no lugar dos pássaros. Vale em todos os mapas ao ar livre.
-- **Boatos:** o Bento conta 13, conforme o progresso (`src/world/rumorData.ts`). Cada um aponta para algo que existe no jogo.
+- **Boatos:** o Bento conta 14, conforme o progresso (`src/world/rumorData.ts`). Cada um aponta para algo que existe no jogo.
 - **Três pedidos novos:** o convite de trinta anos (Bento e Dona Cida), as conchas da lua (Ana, só de noite) e o último mapa (Teresa, depois do tesouro do Juca). Depois do convite, a Dona Cida passa as tardes no café.
 - **Amizade:** oito moradores, em `src/world/friendData.ts`. Não há pontos nem visita diária: cada laço é algo já feito com a pessoa. Com todos, ela conta uma história e dá um presente. Aparece no Diário só para quem já tem algum laço.
 - **Testes:** `npm run test:mapas` confere os 27 mapas, se ninguém está em dois lugares no mesmo horário, itens com horário, boatos e amizades.
 - **Falta conferir jogando:** o som dos grilos e o ritmo das conversas.
+
+## 26. Desafios de quebra-cabeça (29/12/2026)
+
+Issue #30. Um duelo já em andamento, um turno para vencer, sem sorte envolvida.
+
+- **Onde:** na Mesa de desafios do Café Maresia, ou falando com Zeca, Malu ou o Viajante (cada desafio é de uma dessas pessoas). O Bento comenta a mesa num boato.
+- **Os três primeiros:** A porta trancada (fácil, 100 DP), A carta virada (médio, 200 DP) e Oito mil de uma vez (difícil, 400 DP e um Soldado Canhão). O prêmio sai só na primeira vez; dá para jogar de novo à vontade.
+- **Regras da tela:** o texto conta tudo o que o adversário tem, inclusive a carta baixada. Encerrar o turno é não resolver, sem perder nada nem contar derrota. Há Recomeçar e três dicas; a última é a solução.
+- **Criar outro desafio:** acrescentar um item em `src/duel/puzzles.ts`. A página abre em `/duelo.html?desafio=<id>&from=mapa`.
+- **Teste:** `npm run test:desafios` procura uma solução que funcione contra qualquer resposta do adversário (`src/duel/puzzleSolver.ts`) e confere se o texto avisa de tudo e se nenhuma carta sobra sem ser despiste declarado. Com `-- --solucoes`, mostra o passo a passo.
+- **Ligação com a #8:** cartas com efeito incompleto são recusadas pelo teste. Ao corrigir cada uma na #8, tirar da lista `UNRELIABLE` em `scripts/test-desafios.ts`.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

@@ -79,6 +79,8 @@ export interface MapThing {
   title: string;
   text: string;
   action?: { label: string; href: string };
+  /** Abre a mesa de desafios */
+  puzzles?: boolean;
   /** Oferece deixar o tempo passar */
   rest?: boolean;
   /** Também oferece notícias e tutorial */
@@ -753,6 +755,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     signs: [],
     things: [
       { x: 7, y: 2, title: 'Foto antiga', text: 'Final do torneio da vila, trinta anos atrás. Uma moça de óculos levanta o troféu. Do outro lado da mesa, um rapaz de avental aplaude com os olhos vermelhos.' },
+      { x: 2, y: 8, width: 2, title: 'Mesa de desafios', text: 'As cartas estão arrumadas no meio de um duelo.', puzzles: true },
       { x: 9, y: 6, width: 2, title: 'Mesa da janela', text: 'O café chega sem você pedir. Quer ficar aqui e deixar o tempo passar?', rest: true },
       { x: 9, y: 3, width: 3, title: 'Sofá', text: 'Alguém esqueceu um caderno de partidas entre as almofadas. Última linha: “Perdi para uma criança de novo. Ela pediu revanche por pena.”' },
     ],

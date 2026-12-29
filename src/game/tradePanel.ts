@@ -1,10 +1,11 @@
 /**
- * Painéis de troca de cartas e das coleções do Nico: só apresentação.
+ * Painéis de troca de cartas, das coleções do Nico e dos desafios do café: só apresentação.
  * As regras ficam em `src/world/tradeData.ts`.
  */
 import { getCardSleeveById } from '../cards/accessories.ts';
 import { getCardRarity, RARITY_LABEL_PT } from '../cards/packs.ts';
 import type { CardDef } from '../cards/types.ts';
+import { puzzleFlag, type PuzzleDef } from '../duel/puzzles.ts';
 import type { CollectionDef, CollectionStatus } from '../world/tradeData.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -131,6 +132,35 @@ export function showCollections({ host, list, cards, onClaim, onClose }: Collect
         row.append(claim);
       }
     }
+    body.append(row);
+  }
+  const actions = el('div', 'cup-actions');
+  const close = button('Fechar', false, onClose);
+  actions.append(close);
+  foot.append(actions);
+  (first ?? close).focus({ preventScroll: true });
+}
+
+/** Mesa do café: os desafios, do mais fácil ao mais difícil. */
+export function showPuzzles({ host, list, flags, cards, onPlay, onClose }: {
+  host: HTMLElement;
+  list: PuzzleDef[];
+  flags: string[];
+  cards: Record<number, CardDef>;
+  onPlay: (puzzle: PuzzleDef) => void;
+  onClose: () => void;
+}): void {
+  const { body, foot } = openPanel(host, 'Mesa de desafios', 'A mesa já está montada e é a sua vez. Você tem um turno para vencer.', 'album-panel puzzle-panel');
+  let first: HTMLButtonElement | null = null;
+  for (const p of list) {
+    const solved = flags.includes(puzzleFlag(p));
+    const row = el('article', `album-row${solved ? ' claimed' : ''}`);
+    const text = el('div');
+    text.append(el('strong', '', p.title), el('small', '', `${p.level} • ${p.author.name}`));
+    const prize = [`${p.reward.dp} DP`, p.reward.cardId ? cards[p.reward.cardId]?.name : ''].filter(Boolean).join(' + ');
+    const play = button(solved ? 'Jogar de novo' : 'Jogar', !solved, () => onPlay(p));
+    if (!solved) first ??= play;
+    row.append(text, el('span', 'album-count', solved ? 'Resolvido' : ''), el('small', 'album-reward', solved ? 'Prêmio recebido' : `Prêmio: ${prize}`), play);
     body.append(row);
   }
   const actions = el('div', 'cup-actions');

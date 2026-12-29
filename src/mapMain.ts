@@ -3,6 +3,7 @@ import './styles/worldmap.css';
 import { getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { adaptDeck, createRun, CUP_HOST, getBannedCards, getOpenCup, titleFlag, type CupDef } from './duel/tournament.ts';
+import { PUZZLES } from './duel/puzzles.ts';
 import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
 import { drawDuelDiskItem } from './character/duelDisk.ts';
 import {
@@ -27,7 +28,7 @@ import {
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
 import { showBracket } from './game/bracket.ts';
-import { collectionRow, describeReward, showCollections, showTrade } from './game/tradePanel.ts';
+import { collectionRow, describeReward, showCollections, showPuzzles, showTrade } from './game/tradePanel.ts';
 import { leaveTo, openCurtain } from './game/curtain.ts';
 import { startFishing } from './game/fishing.ts';
 import { openOptions } from './game/options.ts';
@@ -320,6 +321,23 @@ function restUntil(period: Period): void {
     const { label, arrival } = getPeriod(period);
     showDialog({ title: label, text: arrival });
   }, 450);
+}
+
+/** Quem fica na mesa de desafios do café */
+const PUZZLE_HOSTS = PUZZLES.map((p) => p.author.id);
+
+async function openPuzzles(): Promise<void> {
+  const cards = await cardsOrExcuse('Mesa de desafios', 'Alguém derrubou café nas cartas. Tente daqui a pouco.');
+  if (!cards) return;
+  holdForPanel();
+  showPuzzles({
+    host: modalLayer,
+    list: PUZZLES,
+    flags: save.storyFlags,
+    cards,
+    onPlay: (p) => leaveTo(`/duelo.html?desafio=${encodeURIComponent(p.id)}&from=mapa`),
+    onClose: closeRegionModal,
+  });
 }
 
 let rumorTurn = 0;
@@ -829,6 +847,7 @@ function handleInteraction(event: InteractionEvent): void {
                 { label: 'Ver coleções', main: true, onClick: () => void openCollections() },
               ]
             : []),
+          ...(PUZZLE_HOSTS.includes(event.person.id) ? [{ label: 'Ver desafios', main: true, onClick: () => void openPuzzles() }] : []),
           ...(event.person.id === BENTO_ID
             ? [
                 { label: 'Passar o tempo', onClick: () => offerRest('Bento', '“Fica à vontade. O café vai enchendo a xícara sozinho. Até que horas?”') },
@@ -863,6 +882,10 @@ function handleInteraction(event: InteractionEvent): void {
     case 'thing': {
       playClick();
       const { flag, reward } = event.thing;
+      if (event.thing.puzzles) {
+        void openPuzzles();
+        break;
+      }
       if (event.thing.rest) {
         offerRest(event.thing.title, event.thing.text);
         break;

@@ -24,6 +24,7 @@ export const RUMORS: RumorDef[] = [
   { id: 'biblioteca', when: (s) => s.badges.length >= 1, text: 'Quem vai à Torre Arcana diz que a biblioteca de lá guarda até lista de barco. Vai ver a nossa vila está em alguma estante.' },
   { id: 'mirante', when: (s) => s.badges.length >= 1 && lacks('historia/mirante')(s), text: 'O Mirante reabriu. Tem uma pedra lá em cima, lisa de tanta gente sentar. Meu avô não deixava ninguém apagar as letras dela.' },
   { id: 'camara', when: has('historia/porta-da-gruta'), text: 'Uma noite dessas, vi uma lanterna entrar na gruta. Achei que era a Ana. No outro dia, ela disse que dormiu cedo.' },
+  { id: 'desafios', text: 'A mesa do canto tem uns duelos já montados. O último foi aquele freguês da noite que arrumou. Ninguém terminou até hoje.' },
   { id: 'viajante', text: 'Tem um freguês que só vem de noite. Paga certinho, não diz o nome e senta sempre olhando para o mar.' },
   { id: 'conchas', when: lacks('pedido/conchas-da-lua/fim'), text: 'De noite, tem concha que brilha na nossa praia. De dia, você passa por cima e nem vê. Pergunte para a Ana.' },
   { id: 'garrafa', when: lacks('historia/garrafa'), text: 'O Nilo jura que já pescou uma garrafa com carta dentro. Eu ria, até o dia em que ele me mostrou a rolha.' },

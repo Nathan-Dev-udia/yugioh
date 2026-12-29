@@ -1039,3 +1039,16 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Mesa de desafios: nome à esquerda, botão à direita */
+.puzzle-panel .album-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.puzzle-panel .album-row .album-reward {
+  grid-column: 1;
+}
+
+.puzzle-panel .album-row .btn {
+  grid-column: 2;
+}

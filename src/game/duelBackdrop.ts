@@ -28,7 +28,7 @@ export function drawGround(ctx: CanvasRenderingContext2D, town: TownMapDef, scen
 /** Monta o fundo do lugar; resolve com ele já desenhado. */
 export async function startDuelBackdrop(nodeId: string, npcId?: string): Promise<void> {
   const town = getTownMap(nodeId);
-  const spot = town.npcs.find((n) => n.id === npcId) ?? town.spawn;
+  const spot = [...town.npcs, ...(town.townsfolk ?? [])].find((n) => n.id === npcId) ?? town.spawn;
   const scene = town.scene ? await buildTownScene(town) : null;
   const canvas = document.createElement('canvas');
   canvas.className = 'duel-backdrop';

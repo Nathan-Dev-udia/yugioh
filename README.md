@@ -45,6 +45,7 @@ npm run test:duel    # 40 partidas completas Bot vs Bot + validação dos pacote
 npm run test:mapas   # confere se tudo em cada mapa é alcançável
 npm run test:torneio # confere os decks e as chaves das copas
 npm run test:trocas  # confere trocas de cartas e coleções
+npm run test:desafios # confere se cada desafio de um turno tem solução
 npm run build        # tsc --noEmit + vite build
 ```
 

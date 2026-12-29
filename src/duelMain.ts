@@ -10,6 +10,7 @@ import { chooseAiAction } from './duel/ai.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
 import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
+import { createPuzzleEngine, getPuzzle, PUZZLES, puzzleFlag, type PuzzleDef } from './duel/puzzles.ts';
 import { preloadScenes } from './duel/summonScene.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { buildEntrantDeck, getCup, getEntrant, getRivalId, toCupNpc, type TournamentRun } from './duel/tournament.ts';
@@ -32,6 +33,7 @@ import {
   isValidCustomDeck,
   loadProgress,
   leaveDuelNote,
+  markStoryFlag,
   recordDuelResult,
   recordNpcVictory,
   recordTournamentDuel,
@@ -74,6 +76,10 @@ let activeNpc: NpcDuelistDef | null = null;
 /** Partida de torneio: deck, adversário e sorteio vêm da chave guardada no save */
 let cupRun: TournamentRun | null = null;
 let lastPrize: string | null = null;
+/** Desafio de um turno: mesa pronta, sem baralho e sem próximo turno */
+let puzzle: PuzzleDef | null = null;
+/** Quantas dicas já foram abertas; continuam abertas ao recomeçar */
+let hintsShown = 0;
 let cameFromMap = false;
 let endTimer: number | null = null;
 /** Rostos no placar; sem eles, ficam as iniciais */
@@ -124,6 +130,15 @@ function checkAndRecordReward(): void {
   if (!engine || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
   const won = engine.state.winner === 'player';
+  if (puzzle) {
+    // Só a primeira solução vale prêmio, e desafio não entra na conta de vitórias
+    const { dp, cardId } = puzzle.reward;
+    const isNew = won && !loadProgress().storyFlags.includes(puzzleFlag(puzzle));
+    if (isNew) markStoryFlag(puzzleFlag(puzzle), { dp, cardIds: cardId ? [cardId] : [] });
+    lastRewardDp = isNew ? dp : null;
+    lastPrize = isNew && cardId ? catalog[cardId].name : null;
+    return;
+  }
   if (cupRun) {
     const res = recordTournamentDuel(won, engine.state.players[engine.state.winner].lp);
     lastRewardDp = res.rewardDp;
@@ -144,6 +159,26 @@ function checkAndRecordReward(): void {
 /** Quem marca o lugar da quadra no mapa: os duelos de torneio acontecem ali */
 const COURT_NPC = 'novato-leo';
 
+/** O mapa do café: é lá que a mesa dos desafios fica */
+const PUZZLE_ZONE = 'cafe-porto';
+
+function startPuzzle(next: PuzzleDef): void {
+  if (puzzle !== next) {
+    puzzle = next;
+    hintsShown = 0;
+    faces.opponent = undefined;
+    window.history.replaceState(null, '', `/duelo.html?desafio=${next.id}${cameFromMap ? '&from=mapa' : ''}`);
+    void drawFace(NPC_APPEARANCES[next.author.id])
+      .then((url) => {
+        if (puzzle !== next) return;
+        faces.opponent = url;
+        render();
+      })
+      .catch((err: unknown) => console.warn(err));
+  }
+  startNewDuel(playerDeckId, opponentDeckId, false, 1);
+}
+
 /** Tempo para ver o golpe final no tabuleiro antes de trocar de cena */
 const END_SCENE_DELAY_MS = 1300;
 
@@ -159,6 +194,33 @@ function scheduleEndScene(): void {
   endTimer = window.setTimeout(() => {
     const save = loadProgress();
     const won = s.winner === 'player';
+    if (puzzle) {
+      const solved = puzzle;
+      const { author } = solved;
+      const flags = save.storyFlags;
+      const next = PUZZLES.find((p) => !flags.includes(puzzleFlag(p)));
+      showDuelEnd({
+        title: won ? 'Desafio resolvido!' : 'Ainda não foi desta vez',
+        won,
+        reason: s.winReason ?? '',
+        npc: { id: author.id, name: author.name, nodeId: PUZZLE_ZONE, quotePlayerWin: author.onWin, quotePlayerLose: author.onLose },
+        prize: lastPrize,
+        nodeId: PUZZLE_ZONE,
+        appearance: save.player?.appearance ?? null,
+        turn: null,
+        lp: s.players.player.lp,
+        rewardDp: lastRewardDp,
+        totalDp: save.dp,
+        badge: null,
+        exit: cameFromMap ? { label: 'Voltar ao café', href: '/mapa.html' } : { label: 'Voltar ao menu', href: '/' },
+        againLabel: !won ? 'Recomeçar' : next ? `Próximo: ${next.title}` : 'Jogar de novo',
+        onAgain: () => {
+          playClick();
+          startPuzzle(won && next ? next : solved);
+        },
+      });
+      return;
+    }
     showDuelEnd({
       title: watchMode ? 'Fim de duelo' : won ? (cupRun?.round === 1 ? 'A copa é sua!' : 'Vitória!') : 'Derrota',
       won: won || watchMode,
@@ -240,6 +302,17 @@ function startNewDuel(
   rewardRecorded = false;
   lastRewardDp = null;
   lastEarnedBadge = null;
+
+  if (puzzle) {
+    lastPrize = null;
+    engine = createPuzzleEngine(puzzle, catalog, loadProgress().player?.name ?? 'Você');
+    const { player, opponent } = engine.state.players;
+    const cards = [...player.hand, ...[...player.monsters, ...opponent.monsters].flatMap((m) => (m ? [m.card] : []))];
+    preloadScenes(cards.map((c) => catalog[c.cardId].images.small ?? '').filter(Boolean));
+    inspectedCardId = player.hand[0]?.cardId ?? null;
+    render();
+    return;
+  }
 
   if (tutorialMode) {
     resetTutorialFlags();
@@ -415,6 +488,13 @@ function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): voi
 function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): void {
   if (!engine) return;
   uiError = null;
+  if (puzzle && action.type === 'END_TURN') {
+    // Não existe próximo turno: encerrar é desistir desta tentativa
+    engine.state.winner = 'opponent';
+    engine.state.winReason = `O turno acabou e ${puzzle.author.name} ainda tem ${engine.state.players.opponent.lp} LP.`;
+    render();
+    return;
+  }
   const prevTurn = engine.state.turn;
   const prevActive = engine.state.activePlayer;
   const snap = captureBoardSnapshot(app!, engine.state);
@@ -1503,6 +1583,22 @@ function renderTutorialCoach(step: TutorialStepInfo | null): string {
   `;
 }
 
+function renderPuzzleCoach(): string {
+  if (!puzzle || engine?.state.winner) return '';
+  const left = puzzle.hints.length - hintsShown;
+  return `
+    <aside class="tutorial-coach puzzle-coach">
+      <div class="tutorial-coach-head"><strong>${escapeHtml(puzzle.title)}</strong><span>${puzzle.level}</span></div>
+      <p class="tutorial-coach-body">${escapeHtml(puzzle.goal)}</p>
+      <div aria-live="polite">${puzzle.hints.slice(0, hintsShown).map((h) => `<p class="tutorial-coach-tip">${escapeHtml(h)}</p>`).join('')}</div>
+      <div class="tutorial-coach-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-puzzle-restart">Recomeçar</button>
+        ${left > 0 ? `<button type="button" class="btn btn-sm" id="btn-puzzle-hint">${left === 1 ? 'Ver a solução' : hintsShown === 0 ? 'Uma dica' : 'Outra dica'}</button>` : ''}
+      </div>
+    </aside>
+  `;
+}
+
 function render(): void {
   if (!engine) {
     app!.innerHTML = '<div class="arena-shell"><div class="panel">Carregando arena 2.5D…</div></div>';
@@ -1600,6 +1696,8 @@ function render(): void {
           ${
             tutorialMode
               ? `<span class="badge badge-warn">Tutorial: ${escapeHtml(getTutorialModule(tutorialKind).title)}</span>`
+              : puzzle
+                ? `<span class="badge badge-warn">Desafio: ${escapeHtml(puzzle.title)}</span>`
               : cupRun
                 ? `<span class="badge badge-warn">${escapeHtml(getCup(cupRun.cupId).name)}: ${cupRun.round === 0 ? 'semifinal' : 'final'}</span>`
               : `<select class="select" id="select-player-deck" aria-label="Seu deck">
@@ -1610,7 +1708,7 @@ function render(): void {
           ${
             tutorialMode
               ? `<button type="button" class="btn btn-sm" id="btn-tut-picker-top">Tutoriais</button>`
-              : cupRun
+              : cupRun || puzzle
                 ? ''
               : activeNpc
                 ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
@@ -1618,8 +1716,8 @@ function render(): void {
                     ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
                   </select>`
           }
-          ${cupRun ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}
-          ${tutorialMode || activeNpc ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
+          ${cupRun || puzzle ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}
+          ${tutorialMode || activeNpc || puzzle ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
           <button type="button" class="btn btn-sm" id="btn-sound-toggle" title="Ativar/Desativar sons">${muted ? '🔇 Mudo' : '🔊 Som'}</button>
@@ -1660,7 +1758,7 @@ function render(): void {
         </div>
       </header>
 
-      <div class="arena-main">
+      <div class="arena-main ${puzzle ? 'with-puzzle' : ''}">
         <aside class="md-left-col">
           ${renderInspector()}
         </aside>
@@ -1716,6 +1814,7 @@ function render(): void {
             ${plyHandHtml || '<span class="muted" style="font-size:0.8rem;">Sem cartas na mão.</span>'}
           </div>
         </main>
+        ${renderPuzzleCoach()}
       </div>
     </div>
   `;
@@ -1820,6 +1919,17 @@ function bindEvents(): void {
       const slotIndex = Number(el.dataset.dropSlot ?? -1);
       handleDropZoneClick(zoneKind, slotIndex);
     });
+  });
+
+  app!.querySelector('#btn-puzzle-restart')?.addEventListener('click', () => {
+    playClick();
+    if (puzzle) startPuzzle(puzzle);
+  });
+
+  app!.querySelector('#btn-puzzle-hint')?.addEventListener('click', () => {
+    playClick();
+    hintsShown += 1;
+    render();
   });
 
   app!.querySelector('#btn-tut-start')?.addEventListener('click', () => {
@@ -2045,10 +2155,11 @@ function bindEvents(): void {
 /** Cenário e rostos; se algo falhar, o duelo segue com o fundo do tapete. */
 async function prepareArena(): Promise<void> {
   const save = loadProgress();
-  const look = activeNpc ? NPC_APPEARANCES[activeNpc.id] : undefined;
+  const rivalId = puzzle?.author.id ?? activeNpc?.id;
+  const look = rivalId ? NPC_APPEARANCES[rivalId] : undefined;
   const warn = (err: unknown): void => console.warn(err);
   await Promise.all([
-    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, cupRun || activeNpc?.resident ? COURT_NPC : activeNpc?.id).catch(warn),
+    startDuelBackdrop(puzzle ? PUZZLE_ZONE : (activeNpc?.nodeId ?? save.currentNodeId), cupRun || activeNpc?.resident ? COURT_NPC : rivalId).catch(warn),
     save.player ? drawFace(save.player.appearance).then((url) => void (faces.player = url)).catch(warn) : null,
     look ? drawFace(look).then((url) => void (faces.opponent = url)).catch(warn) : null,
   ]);
@@ -2090,7 +2201,8 @@ async function bootstrap(): Promise<void> {
     } else {
       tutorialMode = false;
       tutorialSelectOpen = false;
-      activeNpc = npcParam ? (getNpcById(npcParam) ?? null) : null;
+      puzzle = getPuzzle(params.get('desafio'));
+      activeNpc = npcParam && !puzzle ? (getNpcById(npcParam) ?? null) : null;
       if (params.has('torneio')) {
         if (save.tournament?.status !== 'aberto') {
           window.location.replace('/mapa.html');
@@ -2112,7 +2224,7 @@ async function bootstrap(): Promise<void> {
     // O "DUELO!" espera a cortina, senão passaria no escuro
     await openCurtain(prepareArena());
     if (botParam !== 'auto' && !tutorialSelectOpen) showStartSplash();
-    if (botParam === 'auto' && !activeNpc && !tutorialMode) {
+    if (botParam === 'auto' && !activeNpc && !tutorialMode && !puzzle) {
       runBatchBotTest(12);
     }
   } catch (err) {

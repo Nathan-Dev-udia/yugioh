@@ -18,7 +18,7 @@ export interface DuelEndInfo {
   /** Cores e pose: só muda o clima da cena */
   won: boolean;
   reason: string;
-  npc: NpcDuelistDef | null;
+  npc: Pick<NpcDuelistDef, 'id' | 'name' | 'nodeId' | 'quotePlayerWin' | 'quotePlayerLose'> | null;
   /** Duelo marcado em outro lugar: usa o ponto do mapa deste duelista */
   place?: string;
   /** Ganho além dos DP, como a capa de um torneio */
@@ -26,7 +26,8 @@ export interface DuelEndInfo {
   /** Mapa usado quando não há NPC */
   nodeId: string;
   appearance: Appearance | null;
-  turn: number;
+  /** `null` quando a contagem de turnos não diz nada, como nos desafios */
+  turn: number | null;
   lp: number;
   /** `null` quando o duelo não vale DP (tutorial ou só assistindo) */
   rewardDp: number | null;
@@ -81,7 +82,7 @@ function facingTo(from: Spot, to: Spot): Facing {
 function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
   const ctx = canvas.getContext('2d')!;
   const town = getTownMap(info.npc?.nodeId ?? info.nodeId);
-  const foe = info.npc ? (town.npcs.find((n) => n.id === (info.place ?? info.npc!.id)) ?? null) : null;
+  const foe = info.npc ? ([...town.npcs, ...(town.townsfolk ?? [])].find((n) => n.id === (info.place ?? info.npc!.id)) ?? null) : null;
   const player = foe ? placePlayer(town, foe) : town.spawn;
 
   const cols = town.grid[0].length;
@@ -241,7 +242,7 @@ export function showDuelEnd(info: DuelEndInfo): void {
   if (info.rewardDp !== null) row('DP ganhos', `+${formatDp(info.rewardDp)}`, 'gain');
   const total = info.rewardDp !== null ? row('Seu total de DP', formatDp(info.totalDp)) : null;
   row('Seus LP no fim', formatDp(info.lp));
-  row('Turnos', String(info.turn));
+  if (info.turn !== null) row('Turnos', String(info.turn));
   box.append(score);
 
   const actions = element('div', 'duel-end-actions');
