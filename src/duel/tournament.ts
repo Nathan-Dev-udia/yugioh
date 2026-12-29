@@ -4,13 +4,12 @@
  */
 import type { CardDef } from '../cards/types.ts';
 import { chooseAiAction } from './ai.ts';
+import { maxCopies, MIN_DECK_SIZE, trimCopies } from './deckRules.ts';
 import { DuelEngine } from './engine.ts';
 import type { NpcDuelistDef } from './npcs.ts';
 
 type Catalog = Record<number, CardDef>;
 
-const DECK_SIZE = 30;
-const MAX_COPIES = 3;
 
 export interface CupDef {
   id: string;
@@ -83,7 +82,7 @@ export const ENTRANTS: Entrant[] = [
     title: 'Neta da Dona Cida',
     quoteWin: 'Você ganhou de uma criança, sabia? Brincadeira! Foi muito legal!',
     quoteLose: 'GANHEI! Vovó, você viu? VOVÓ!',
-    monsters: twice(31305911, 95956346, 31560081, 15025844, 7572887, 10189126, 85639257, 40640058, 26202165, 69140098, 11091375),
+    monsters: twice(31305911, 95956346, 31560081, 15025844, 7572887, 10189126, 85639257, 40640058, 26202165, 69140098, 11091375, 93920745),
     others: [55144522, 84257639, 84257639, 72302403, 12607053, 14087893, 83968380, 83764719, 44209392, 66788016, 14315573, 19523799, 5318639, 99597615, 55713623, 79571449, 40619825, 76103675],
   },
   {
@@ -92,7 +91,7 @@ export const ENTRANTS: Entrant[] = [
     title: 'Aprendiz da Lâmina',
     quoteWin: 'Perdi a copa, mas aprendi um corte novo. Valeu a viagem!',
     quoteLose: 'Cem cortes por dia, todo dia. Eu avisei!',
-    monsters: twice(11321183, 48305365, 91152256, 7572887, 2460565, 74131780, 97017120, 13039848, 90357090, 5053103, 76922029, 1784619),
+    monsters: twice(11321183, 48305365, 91152256, 7572887, 2460565, 74131780, 97017120, 13039848, 90357090, 5053103, 76922029, 1784619, 54652250),
     others: [32807846, 10012614, 86318356, 66788016, 12607053, 65169794, 4206964, 99597615, 17814387, 55713623, 40619825, 5318639, 56120475, 84257639, 55144522, 98045062, 56747793, 83746708],
   },
   {
@@ -121,7 +120,7 @@ export const getEntrant = (id: string): Entrant => ENTRANTS.find((e) => e.id ===
 export function buildEntrantDeck(entrant: Entrant, cup: CupDef, catalog: Catalog): number[] {
   const valid = (id: number): boolean => catalog[id] !== undefined && cup.allows(catalog[id]);
   const others = entrant.others.filter(valid).slice(0, 13);
-  return [...entrant.monsters.filter(valid).slice(0, DECK_SIZE - others.length), ...others];
+  return [...trimCopies(entrant.monsters.filter(valid)).slice(0, MIN_DECK_SIZE - others.length), ...others];
 }
 
 export function toCupNpc(entrant: Entrant, deckCards: number[]): NpcDuelistDef {
@@ -145,7 +144,7 @@ export function toCupNpc(entrant: Entrant, deckCards: number[]): NpcDuelistDef {
 }
 
 /** Cartas do deck que a regra não aceita, sem repetir. */
-export function getBannedCards(deck: number[], cup: CupDef, catalog: Catalog): number[] {
+export function getBannedCards(deck: number[], cup: Pick<CupDef, 'allows'>, catalog: Catalog): number[] {
   return [...new Set(deck)].filter((id) => !catalog[id] || !cup.allows(catalog[id]));
 }
 
@@ -155,11 +154,17 @@ export interface DeckSwap {
   in: number[];
 }
 
-/** Tira o que não vale e completa com a coleção; `null` se faltar carta válida. */
-export function adaptDeck(deck: number[], cup: CupDef, catalog: Catalog, collection: Record<number, number>): DeckSwap | null {
+/** Tira o que não vale e as cópias além do limite, e completa com a coleção; `null` se faltar carta válida. */
+export function adaptDeck(deck: number[], cup: Pick<CupDef, 'allows'>, catalog: Catalog, collection: Record<number, number>): DeckSwap | null {
   const banned = new Set(getBannedCards(deck, cup, catalog));
-  const cards = deck.filter((id) => !banned.has(id));
-  const target = Math.max(DECK_SIZE, cards.length);
+  const cards = trimCopies(deck.filter((id) => !banned.has(id)));
+  const left = [...cards];
+  const out = deck.filter((id) => {
+    const at = left.indexOf(id);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  const target = Math.max(MIN_DECK_SIZE, cards.length);
   const added: number[] = [];
   const used = (id: number): number => cards.filter((c) => c === id).length;
   const spare = Object.keys(collection)
@@ -168,7 +173,7 @@ export function adaptDeck(deck: number[], cup: CupDef, catalog: Catalog, collect
     .sort((a, b) => (catalog[b].atk ?? 0) - (catalog[a].atk ?? 0) || a - b);
   const take = (test: (card: CardDef) => boolean, limit: number): void => {
     for (const id of spare) {
-      while (test(catalog[id]) && limit > 0 && cards.length < target && used(id) < Math.min(MAX_COPIES, collection[id])) {
+      while (test(catalog[id]) && limit > 0 && cards.length < target && used(id) < Math.min(maxCopies(id), collection[id])) {
         cards.push(id);
         added.push(id);
         limit -= 1;
@@ -176,12 +181,12 @@ export function adaptDeck(deck: number[], cup: CupDef, catalog: Catalog, collect
     }
   };
   // Repõe na mesma proporção: monstro por monstro, o resto pelo resto
-  const lostMonsters = deck.filter((id) => banned.has(id) && catalog[id] && isMonster(catalog[id])).length;
+  const lostMonsters = out.filter((id) => catalog[id] && isMonster(catalog[id])).length;
   take(isMonster, lostMonsters);
   take((c) => !isMonster(c), target);
   take(isMonster, target);
-  if (cards.length < DECK_SIZE) return null;
-  return { cards, out: deck.filter((id) => banned.has(id)), in: added };
+  if (cards.length < MIN_DECK_SIZE) return null;
+  return { cards, out, in: added };
 }
 
 interface SideResult {

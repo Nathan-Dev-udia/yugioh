@@ -203,6 +203,41 @@ body {
   border-radius: 4px;
 }
 
+/* Quantas cópias a carta aceita, quando são menos de 3 */
+.tile-limit {
+  position: absolute;
+  bottom: 32px;
+  left: 4px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  font-family: 'Jersey 15', var(--mono);
+  font-size: 0.95rem;
+  line-height: 1;
+  color: #fff6e2;
+  background: #9a3150;
+  border: 2px solid #2b2440;
+  outline: 1px solid #e9a93c;
+}
+
+.deck-card-tile.over-limit {
+  border-color: #ff6b6b;
+  box-shadow: 0 0 0 1px #ff6b6b;
+}
+
+.con-limit-line {
+  margin-top: 0.2rem;
+  padding: 0.16rem 0.38rem;
+  font-size: 0.7rem;
+  color: #fff6e2;
+  background: #9a3150;
+}
+
+.con-bottom-hint.warn {
+  color: #ffb4b4;
+}
+
 .rarity-dot {
   position: absolute;
   bottom: 34px;

@@ -223,6 +223,18 @@ Issue #9. Quando uma Magia, Armadilha ou efeito com alvo é ativado, o outro jog
 - **Interface:** o botão "Responder" na barra do duelo alterna entre "quando me afeta" (padrão) e "sempre". No padrão, ativações que não atingem o jogador passam sozinhas.
 - **No motor:** o efeito em espera fica em `held`, só com dados, para o buscador dos desafios poder copiar a partida.
 
+## 30. Tamanho do deck e cartas limitadas (29/12/2026)
+
+Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelos, copas e trocas.
+
+- **Tamanho:** continua de 30 a 40 cartas, uma adaptação do jogo (o oficial é de 40 a 60). Com 136 cartas no total e 44 na coleção inicial, 40 no mínimo deixaria pouca escolha no começo.
+- **Limitadas:** a lista oficial do TCG de abril de 2005. São 24 cartas com 1 cópia, 3 semilimitadas com 2 cópias e 3 cópias do resto.
+- **Diferença da lista oficial:** Raigeki, Buraco Negro, Reviver Monstro, Mudança de Opinião e Bruxa da Floresta Negra eram proibidas. Aqui valem 1 cópia.
+- **Editor de decks:** selo com o limite na carta, filtro "Limitadas", borda vermelha no que passa do limite e o motivo no rodapé.
+- **Deck salvo antes da regra:** não é alterado. No duelo, as cópias a mais são trocadas só naquela partida, com aviso.
+- **NPCs:** Bruno trocou o 2º Jinzo por um 3º Dragão Cibernético, e Sofia trocou a 2ª D.D. Lady por Neo. `npm run test:duel` recusa decks de NPC fora da regra.
+- **Fora da regra de propósito:** tutoriais e desafios, que têm mesa montada.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

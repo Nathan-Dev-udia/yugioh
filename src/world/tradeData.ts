@@ -5,7 +5,8 @@
  */
 import { getCardRarity } from '../cards/packs.ts';
 import type { CardDef } from '../cards/types.ts';
-import { addCardsToCollection, loadProgress, MAX_COPIES_PER_CARD, MIN_DECK_SIZE, saveProgress, type SaveData } from '../game/progress.ts';
+import { maxCopies, MIN_DECK_SIZE } from '../duel/deckRules.ts';
+import { addCardsToCollection, loadProgress, saveProgress, type SaveData } from '../game/progress.ts';
 import { roll, sparkleDay } from './sparkleData.ts';
 
 type Cards = Record<number, CardDef>;
@@ -174,7 +175,7 @@ export function planTrade(before: SaveData, give: number[], get: number, cards: 
     for (const out of new Set(give)) {
       while (count(deck.cards, out) > owned(save, out)) {
         const at = deck.cards.indexOf(out);
-        const fits = (id: number): boolean => id !== out && Boolean(cards[id]) && count(deck.cards, id) < Math.min(MAX_COPIES_PER_CARD, owned(save, id));
+        const fits = (id: number): boolean => id !== out && Boolean(cards[id]) && count(deck.cards, id) < Math.min(maxCopies(id), owned(save, id));
         const pool = Object.keys(save.collection).map(Number).filter(fits);
         const alike = pool.filter((id) => kindOf(cards[id]) === kindOf(cards[out])).sort((a, b) => (cards[b].atk ?? 0) - (cards[a].atk ?? 0) || a - b);
         const next = fits(get) ? get : (alike[0] ?? pool[0] ?? null);

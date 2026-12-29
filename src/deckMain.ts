@@ -21,6 +21,7 @@ import {
   type BoosterPackDef,
 } from './cards/packs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
+import { MAX_COPIES_PER_CARD, MAX_DECK_SIZE, maxCopies, MIN_DECK_SIZE } from './duel/deckRules.ts';
 import { ALL_DECKS } from './duel/decks.ts';
 import { isSoundMuted, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
@@ -34,9 +35,6 @@ import {
   deleteDeckSlot,
   equipAccessory,
   loadProgress,
-  MAX_COPIES_PER_CARD,
-  MAX_DECK_SIZE,
-  MIN_DECK_SIZE,
   saveDeckSlot,
   saveProgress,
   setActiveDeckSlot,
@@ -47,7 +45,7 @@ import {
 type Tab = 'builder' | 'shop';
 type ShopSubTab = 'packs' | 'accessories';
 type TrunkTab = 'collection' | 'templates';
-type TypeFilter = 'all' | 'monster' | 'spell' | 'trap';
+type TypeFilter = 'all' | 'monster' | 'spell' | 'trap' | 'limited';
 type SelectedAccessory = { kind: 'sleeve' | 'playmat'; id: string };
 
 const PACK_COVER_CARD: Record<string, number> = {
@@ -161,8 +159,9 @@ function addCardToDeck(cardId: number): void {
     render();
     return;
   }
-  if (inDeck >= MAX_COPIES_PER_CARD) {
-    statusMsg = { text: `Máximo de ${MAX_COPIES_PER_CARD} cópias de "${name}" por deck.`, kind: 'err' };
+  const max = maxCopies(cardId);
+  if (inDeck >= max) {
+    statusMsg = { text: `Máximo de ${max} ${max === 1 ? 'cópia' : 'cópias'} de "${name}" por deck.`, kind: 'err' };
     render();
     return;
   }
@@ -213,7 +212,7 @@ function applyTemplateOwnedCards(deckPresetId: string): void {
   for (const id of preset.cards) {
     const owned = save.collection[id] ?? 0;
     const used = counts[id] ?? 0;
-    if (owned > used && used < MAX_COPIES_PER_CARD && filled.length < MAX_DECK_SIZE) {
+    if (owned > used && used < maxCopies(id) && filled.length < MAX_DECK_SIZE) {
       counts[id] = used + 1;
       filled.push(id);
     }
@@ -298,6 +297,13 @@ function handleAccessoryAction(kind: 'sleeve' | 'playmat', id: string): void {
   render();
 }
 
+/** Selo das cartas limitadas; some nas que aceitam 3 cópias. */
+function limitMark(cardId: number): string {
+  const max = maxCopies(cardId);
+  if (max === MAX_COPIES_PER_CARD) return '';
+  return `<span class="tile-limit" title="Máximo de ${max} ${max === 1 ? 'cópia' : 'cópias'} por deck">${max}</span>`;
+}
+
 function renderInspector(): string {
   if (inspectedId === null || !catalog[inspectedId]) {
     return `
@@ -311,7 +317,7 @@ function renderInspector(): string {
   const rarity = getCardRarity(c);
   const owned = save.collection[c.id] ?? 0;
   const inDeck = cardCounts(draftDeck)[c.id] ?? 0;
-  const canAdd = owned > inDeck && inDeck < MAX_COPIES_PER_CARD && draftDeck.length < MAX_DECK_SIZE;
+  const canAdd = owned > inDeck && inDeck < maxCopies(c.id) && draftDeck.length < MAX_DECK_SIZE;
   const canRemove = inDeck > 0;
   const raceLine = [
     translateCardType(c.type, c.frameType, c.race),
@@ -338,7 +344,8 @@ function renderInspector(): string {
           ${c.attribute ? `<div class="con-stat-sub">${escapeHtml(translateAttribute(c.attribute))}</div>` : ''}
           ${c.atk !== undefined ? `<div class="con-stat-line">⚔ <strong>${c.atk}</strong></div>` : ''}
           ${c.def !== undefined ? `<div class="con-stat-line">🛡 <strong>${c.def}</strong></div>` : ''}
-          <div class="con-owned-line">Possui: <strong>${owned}</strong> • Deck: <strong>${inDeck}/3</strong></div>
+          <div class="con-owned-line">Possui: <strong>${owned}</strong> • Deck: <strong>${inDeck}/${maxCopies(c.id)}</strong></div>
+          ${maxCopies(c.id) < MAX_COPIES_PER_CARD ? `<div class="con-limit-line">${maxCopies(c.id) === 1 ? 'Limitada: 1 cópia por deck' : 'Semilimitada: 2 cópias por deck'}</div>` : ''}
         </div>
       </div>
 
@@ -409,6 +416,7 @@ function renderBuilderTab(): string {
       if (typeFilter === 'monster' && (c.frameType === 'spell' || c.frameType === 'trap')) return false;
       if (typeFilter === 'spell' && c.frameType !== 'spell') return false;
       if (typeFilter === 'trap' && c.frameType !== 'trap') return false;
+      if (typeFilter === 'limited' && maxCopies(id) === MAX_COPIES_PER_CARD) return false;
       if (attrFilter !== 'all' && c.attribute !== attrFilter) return false;
       if (q && !c.name.toLowerCase().includes(q) && !c.desc.toLowerCase().includes(q)) return false;
       return true;
@@ -467,12 +475,13 @@ function renderBuilderTab(): string {
                     return `
                       <button
                         type="button"
-                        class="deck-card-tile ${inspectedId === id ? 'selected' : ''}"
+                        class="deck-card-tile ${inspectedId === id ? 'selected' : ''} ${countsInDeck[id] > maxCopies(id) ? 'over-limit' : ''}"
                         data-deck-remove="${id}"
                         data-inspect="${id}"
                         title="Clique para remover 1 cópia de ${escapeHtml(c.name)}"
                       >
                         <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
+                        ${limitMark(id)}
                         <span class="rarity-dot rarity-${rarity}" title="${RARITY_LABEL_PT[rarity]}"></span>
                         <span class="tile-name">${escapeHtml(c.name)}</span>
                       </button>
@@ -484,7 +493,7 @@ function renderBuilderTab(): string {
         </div>
 
         <div class="con-deck-bottombar">
-          <span class="con-bottom-hint">Clique em uma carta para remover 1 cópia</span>
+          <span class="con-bottom-hint ${isValid ? '' : 'warn'}">${isValid ? 'Clique em uma carta para remover 1 cópia' : escapeHtml(deckErrors[0])}</span>
           <div class="con-bottom-btns">
             <button type="button" class="con-mini-btn" id="btn-sort-deck">Ordenar</button>
             <button type="button" class="con-mini-btn danger" id="btn-clear-deck">Limpar</button>
@@ -513,6 +522,7 @@ function renderBuilderTab(): string {
                     <option value="monster" ${typeFilter === 'monster' ? 'selected' : ''}>Monstros</option>
                     <option value="spell" ${typeFilter === 'spell' ? 'selected' : ''}>Magias</option>
                     <option value="trap" ${typeFilter === 'trap' ? 'selected' : ''}>Armadilhas</option>
+                    <option value="limited" ${typeFilter === 'limited' ? 'selected' : ''}>Limitadas</option>
                   </select>
                   <select class="select" id="select-attr" aria-label="Filtrar por atributo">
                     <option value="all" ${attrFilter === 'all' ? 'selected' : ''}>Atributo: Todos</option>
@@ -545,7 +555,8 @@ function renderBuilderTab(): string {
                       >
                         <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
                         <span class="tile-qty">${owned}</span>
-                        ${inDeck > 0 ? `<span class="tile-in-deck">${inDeck}/3</span>` : ''}
+                        ${inDeck > 0 ? `<span class="tile-in-deck">${inDeck}/${maxCopies(id)}</span>` : ''}
+                        ${limitMark(id)}
                         <span class="rarity-dot rarity-${rarity}" title="${RARITY_LABEL_PT[rarity]}"></span>
                         <span class="tile-name">${escapeHtml(c.name)}</span>
                       </button>

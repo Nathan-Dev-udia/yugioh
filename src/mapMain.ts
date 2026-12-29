@@ -2,6 +2,7 @@ import './styles/base.css';
 import './styles/worldmap.css';
 import { getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
+import { getOverLimit, MIN_DECK_SIZE } from './duel/deckRules.ts';
 import { adaptDeck, createRun, CUP_HOST, getBannedCards, getOpenCup, titleFlag, type CupDef } from './duel/tournament.ts';
 import { PUZZLES } from './duel/puzzles.ts';
 import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
@@ -549,18 +550,23 @@ async function enterCup(cup: CupDef): Promise<void> {
     openBracket();
   };
   const banned = getBannedCards(save.customDeck, cup, cards);
-  if (banned.length === 0 && save.customDeck.length >= 30) {
+  const extra = getOverLimit(save.customDeck);
+  if (banned.length === 0 && extra.length === 0 && save.customDeck.length >= MIN_DECK_SIZE) {
     start(save.customDeck);
     return;
   }
   const swap = adaptDeck(save.customDeck, cup, cards, save.collection);
-  const problem = banned.length ? `Não vale nesta copa: ${listNames(banned, cards)}.` : 'Seu deck precisa ter pelo menos 30 cartas.';
+  const problem = banned.length
+    ? `Não vale nesta copa: ${listNames(banned, cards)}.`
+    : extra.length
+      ? `Cópias demais no deck: ${listNames(extra, cards)}.`
+      : `Seu deck precisa ter pelo menos ${MIN_DECK_SIZE} cartas.`;
   const edit = { label: 'Editar deck', href: '/deck.html' };
   if (!swap) {
     showDialog({
       title: 'Seu Otto',
       tag: 'Deck fora da regra',
-      text: `“${problem} E você ainda não tem cartas válidas para completar 30. Abra uns pacotes na Lina e volte!”`,
+      text: `“${problem} E você ainda não tem cartas válidas para completar ${MIN_DECK_SIZE}. Abra uns pacotes na Lina e volte!”`,
       extras: [edit],
     });
     return;

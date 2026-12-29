@@ -7,13 +7,14 @@ import {
 } from './cards/labelsPt.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { chooseAiAction } from './duel/ai.ts';
+import { getOverLimit } from './duel/deckRules.ts';
 import { ALL_DECKS, getDeckById } from './duel/decks.ts';
 import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { createPuzzleEngine, getPuzzle, PUZZLES, puzzleFlag, type PuzzleDef } from './duel/puzzles.ts';
 import { preloadScenes } from './duel/summonScene.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
-import { buildEntrantDeck, getCup, getEntrant, getRivalId, toCupNpc, type TournamentRun } from './duel/tournament.ts';
+import { adaptDeck, buildEntrantDeck, getCup, getEntrant, getRivalId, toCupNpc, type TournamentRun } from './duel/tournament.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
 import { drawFace, startDuelBackdrop } from './game/duelBackdrop.ts';
@@ -116,12 +117,27 @@ function stopBotTimer(): void {
   }
 }
 
+/**
+ * Deck do jogador, ou `null` se não der para usar. Um deck salvo antes da lista de limitadas
+ * tem as cópias a mais trocadas só para o duelo; `note` explica a troca.
+ */
+function getPlayerDeck(): { cards: number[]; note: string | null } | null {
+  const { customDeck, collection } = loadProgress();
+  if (isValidCustomDeck(customDeck, catalog)) return { cards: [...customDeck], note: null };
+  const extra = getOverLimit(customDeck);
+  const swap = extra.length > 0 ? adaptDeck(customDeck, { allows: () => true }, catalog, collection) : null;
+  if (!swap || !isValidCustomDeck(swap.cards, catalog)) return null;
+  const names = (ids: number[]): string => [...new Set(ids)].map((id) => catalog[id].name).join(', ');
+  return {
+    cards: swap.cards,
+    note: `Seu deck passa do limite de cópias. Só neste duelo, saíram: ${names(swap.out)}.${swap.in.length > 0 ? ` Entraram: ${names(swap.in)}.` : ''} Ajuste em Editar Deck.`,
+  };
+}
+
 function getDeckChoice(choiceId: string): { name: string; cards: number[] } {
   if (choiceId === CUSTOM_DECK_VALUE) {
-    const save = loadProgress();
-    if (isValidCustomDeck(save.customDeck, catalog)) {
-      return { name: 'Meu Deck', cards: [...save.customDeck] };
-    }
+    const own = getPlayerDeck();
+    if (own) return { name: 'Meu Deck', cards: own.cards };
   }
   const def = getDeckById(choiceId);
   return { name: def.name, cards: def.cards };
@@ -335,6 +351,11 @@ function startNewDuel(
     : activeNpc
       ? { name: activeNpc.name, cards: activeNpc.deckCards }
       : getDeckChoice(oDeckId);
+
+  if (!tutMod && !cupRun && pDeckId === CUSTOM_DECK_VALUE) {
+    const note = getPlayerDeck()?.note;
+    if (note) bannerMessage = { text: note, kind: 'info' };
+  }
 
   preloadScenes([...new Set([...pDeck.cards, ...oDeck.cards])].map((id) => catalog[id]?.images.small ?? '').filter(Boolean));
   engine = new DuelEngine({
@@ -1630,7 +1651,7 @@ function render(): void {
   const ply = s.players.player;
   const avail = !watchMode ? engine.getAvailableActions('player') : null;
   const save = loadProgress();
-  const hasValidCustom = isValidCustomDeck(save.customDeck, catalog);
+  const hasValidCustom = getPlayerDeck() !== null;
   const trapsBlocked = engine.isTrapNegated();
   const muted = isSoundMuted();
   music.play(!s.winner ? duelTrack(activeNpc) : s.winner === 'player' ? 'vitoria' : null);
@@ -2203,7 +2224,7 @@ async function bootstrap(): Promise<void> {
     catalog = data.cards;
 
     const save = loadProgress();
-    const initialDeck = isValidCustomDeck(save.customDeck, catalog) ? CUSTOM_DECK_VALUE : 'mago';
+    const initialDeck = getPlayerDeck() ? CUSTOM_DECK_VALUE : 'mago';
 
     const params = new URLSearchParams(window.location.search);
     const botParam = params.get('bot');

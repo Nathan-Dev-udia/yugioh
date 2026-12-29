@@ -82,6 +82,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
 - `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
 - `src/duel/tournament.ts` + `src/game/bracket.ts`: copas da quadra (regras, participantes, chave e prêmios) e o painel da chave; conferir com `npm run test:torneio`
+- `src/duel/deckRules.ts`: tamanho do deck e lista de cartas limitadas
 - `src/duel/puzzles.ts` + `puzzleSolver.ts`: desafios de um turno (mesa montada, dicas e prêmios) e a busca de solução; conferir com `npm run test:desafios`
 - `src/world/tradeData.ts` + `src/game/tradePanel.ts`: trocas com moradores, repetidas e coleções do Nico; conferir com `npm run test:trocas`
 - `src/world/reactionData.ts`: falas dos moradores por etapa da jornada (0 a 8 insígnias e campeão); `npm run test:mapas -- --falas` lista todas

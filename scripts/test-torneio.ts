@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
+import { getOverLimit } from '../src/duel/deckRules.ts';
 import { ALL_DECKS } from '../src/duel/decks.ts';
 import { DuelEngine } from '../src/duel/engine.ts';
 import { adaptDeck, advanceRun, buildEntrantDeck, createRun, CUPS, ENTRANTS, getBannedCards, getOpenCup, getRivalId, replayRound, titleFlag } from '../src/duel/tournament.ts';
@@ -17,7 +18,7 @@ const problems: string[] = [];
 const check = (ok: boolean, text: string): void => {
   if (!ok) problems.push(text);
 };
-const copiesOk = (deck: number[]): boolean => deck.every((id) => deck.filter((c) => c === id).length <= 3);
+const copiesOk = (deck: number[]): boolean => getOverLimit(deck).length === 0;
 
 let seed = 7;
 const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -32,6 +33,14 @@ function winsOf(a: number[], b: number[], s: number): boolean {
   return engine.state.winner === 'player';
 }
 
+{
+  // Deck salvo antes da lista de limitadas: saem as cópias a mais e a coleção completa
+  const old = [55144522, 55144522, ...ALL_DECKS[0].cards.filter((id) => id !== 55144522)];
+  const fixed = adaptDeck(old, { allows: () => true }, cards, createDefaultSave().collection);
+  check(fixed !== null && copiesOk(fixed.cards) && fixed.cards.length === 30, 'deck com cópia a mais não foi corrigido');
+  check(fixed?.out.join() === '55144522', 'a correção tirou a carta errada');
+}
+
 const starters = ALL_DECKS.map((d) => ({ name: d.name, deck: d.cards }));
 const extras = createDefaultSave().collection;
 
@@ -40,7 +49,7 @@ for (const cup of CUPS) {
     const deck = buildEntrantDeck(e, cup, cards);
     check(deck.length === 30, `${cup.id}/${e.id}: deck com ${deck.length} cartas`);
     check(getBannedCards(deck, cup, cards).length === 0, `${cup.id}/${e.id}: carta fora da regra`);
-    check(copiesOk(deck), `${cup.id}/${e.id}: mais de 3 cópias`);
+    check(copiesOk(deck), `${cup.id}/${e.id}: passa do limite de cópias`);
   }
 
   const table = starters.map(({ name, deck }) => {

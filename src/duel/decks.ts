@@ -4,6 +4,7 @@
  */
 
 import type { CardDef } from '../cards/types.ts';
+import { getOverLimit, MAX_DECK_SIZE, maxCopies, MIN_DECK_SIZE } from './deckRules.ts';
 import type { DeckDef } from './types.ts';
 
 export const DECK_MAGO: DeckDef = {
@@ -185,8 +186,11 @@ export function validateDeckAgainstCatalog(
   catalog: Record<number, CardDef>,
 ): string[] {
   const errors: string[] = [];
-  if (deck.cards.length < 20 || deck.cards.length > 60) {
-    errors.push(`Deck "${deck.name}" tem ${deck.cards.length} cartas (esperado 20..60).`);
+  if (deck.cards.length < MIN_DECK_SIZE || deck.cards.length > MAX_DECK_SIZE) {
+    errors.push(`Deck "${deck.name}" tem ${deck.cards.length} cartas (esperado ${MIN_DECK_SIZE}..${MAX_DECK_SIZE}).`);
+  }
+  for (const id of getOverLimit(deck.cards)) {
+    errors.push(`Deck "${deck.name}" passa do limite de ${maxCopies(id)} de ${catalog[id]?.name ?? id}.`);
   }
   for (const id of deck.cards) {
     if (!catalog[id]) {

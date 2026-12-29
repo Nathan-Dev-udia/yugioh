@@ -9,6 +9,7 @@ import { isPeriod, type Period } from '../world/timeData.ts';
 import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
+import { MAX_DECK_SIZE, maxCopies, MIN_DECK_SIZE } from '../duel/deckRules.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
 import type { DuelResult } from '../duel/types.ts';
 import { advanceRun, CUP_DP, getCup, replayRound, titleFlag, type TournamentRun } from '../duel/tournament.ts';
@@ -20,9 +21,6 @@ export const SAVE_STORAGE_KEY = 'projeto-yugi-save-v1';
 export const REWARD_DP_WIN = 300;
 export const REWARD_DP_LOSS = 100;
 export const REWARD_DP_DRAW = 200;
-export const MIN_DECK_SIZE = 30;
-export const MAX_DECK_SIZE = 40;
-export const MAX_COPIES_PER_CARD = 3;
 
 export interface SavedDeckEntry {
   id: string;
@@ -613,8 +611,9 @@ export function validateCustomDeck(
   for (const [idStr, qty] of Object.entries(counts)) {
     const id = Number(idStr);
     const name = catalog[id]?.name ?? idStr;
-    if (qty > MAX_COPIES_PER_CARD) {
-      errors.push(`${name}: máximo de ${MAX_COPIES_PER_CARD} cópias por deck (atual: ${qty}).`);
+    const max = maxCopies(id);
+    if (qty > max) {
+      errors.push(`${name}: máximo de ${max} ${max === 1 ? 'cópia' : 'cópias'} por deck (atual: ${qty}).`);
     }
     if (collection && qty > (collection[id] ?? 0)) {
       errors.push(`${name}: você possui ${collection[id] ?? 0}, mas colocou ${qty}.`);
