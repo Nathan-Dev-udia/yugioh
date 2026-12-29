@@ -9,6 +9,7 @@ import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
+import type { Facing } from '../world/pixelSprites.ts';
 import type { WorldNodeDef } from '../world/worldData.ts';
 
 export const SAVE_STORAGE_KEY = 'projeto-yugi-save-v1';
@@ -218,6 +219,36 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
 
   saveProgress(data);
   return { rewardDp, isFirstClear, earnedBadge, data };
+}
+
+const MAP_RETURN_KEY = 'yugi_mapa_posicao';
+
+export interface MapSpot {
+  zone: string;
+  x: number;
+  y: number;
+  facing: Facing;
+}
+
+const mapOwner = (save: SaveData): string => (save.player?.name ?? '') + save.currentNodeId;
+
+/** Guarda onde o jogador está no mapa (rotas e interiores não ficam no save). */
+export function setMapReturn(save: SaveData, spot: MapSpot): void {
+  try {
+    window.sessionStorage.setItem(MAP_RETURN_KEY, JSON.stringify({ ...spot, save: mapOwner(save) }));
+  } catch {
+    // sem sessionStorage, volta ao ponto inicial da cidade
+  }
+}
+
+/** Outro personagem ou jogo reiniciado começa do ponto normal. */
+export function getMapReturn(save: SaveData): MapSpot | null {
+  try {
+    const back = JSON.parse(window.sessionStorage.getItem(MAP_RETURN_KEY) ?? 'null') as (MapSpot & { save: string }) | null;
+    return back && back.save === mapOwner(save) ? back : null;
+  } catch {
+    return null;
+  }
 }
 
 const DUEL_NOTE_KEY = 'yugi_fim_duelo';

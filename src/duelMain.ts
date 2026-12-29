@@ -12,6 +12,7 @@ import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts'
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
+import { openCurtain } from './game/curtain.ts';
 import { closeDuelEnd, showDuelEnd } from './game/duelEndScene.ts';
 import { MusicPlayer } from './game/music.ts';
 import { duelTrack } from './game/musicData.ts';
@@ -153,7 +154,7 @@ function scheduleEndScene(): void {
       totalDp: save.dp,
       badge: lastEarnedBadge,
       exit: tutorialMode
-        ? { label: 'Outros tutoriais', href: '/duelo.html?tutorial=select' }
+        ? { label: 'Outros tutoriais', href: `/duelo.html?tutorial=select${cameFromMap ? '&from=mapa' : ''}` }
         : cameFromMap || activeNpc
           ? { label: 'Voltar ao mapa', href: '/mapa.html' }
           : { label: 'Voltar ao menu', href: '/' },
@@ -257,13 +258,13 @@ function startNewDuel(
   inspectedCardId = firstHand ? firstHand.cardId : null;
 
   render();
-  if (!watch && !tutorialSelectOpen && !skipSplash) {
-    playDuelStartSplash(
-      escapeHtml(engine.state.players.player.name),
-      escapeHtml(engine.state.players.opponent.name),
-    );
-  }
+  if (!watch && !tutorialSelectOpen && !skipSplash) showStartSplash();
   scheduleBotStepIfNeeded();
+}
+
+function showStartSplash(): void {
+  if (!engine) return;
+  playDuelStartSplash(escapeHtml(engine.state.players.player.name), escapeHtml(engine.state.players.opponent.name));
 }
 
 function startTutorial(kind: TutorialKind): void {
@@ -927,7 +928,7 @@ function renderTutorialPicker(): string {
     <section class="tutorial-picker">
       <div class="pile-viewer-head">
         <h2>Escolha um Tutorial Prático</h2>
-        <a class="btn btn-sm" href="/">← Menu</a>
+        ${cameFromMap ? '<a class="btn btn-sm" href="/mapa.html">← Voltar ao mapa</a>' : '<a class="btn btn-sm" href="/">← Menu</a>'}
       </div>
       <p class="subtitle" style="margin:0 0 0.5rem;">
         Aprenda na prática com instruções douradas indicando onde clicar, animações e som:
@@ -2055,8 +2056,11 @@ async function bootstrap(): Promise<void> {
       'dragao',
       false,
       tutorialMode ? 777 : activeNpc ? undefined : 42,
-      botParam === 'auto',
+      true,
     );
+    // O "DUELO!" espera a cortina, senão passaria no escuro
+    await openCurtain();
+    if (botParam !== 'auto' && !tutorialSelectOpen) showStartSplash();
     if (botParam === 'auto' && !activeNpc && !tutorialMode) {
       runBatchBotTest(12);
     }
@@ -2068,6 +2072,7 @@ async function bootstrap(): Promise<void> {
         </div>
       </div>
     `;
+    await openCurtain();
   }
 }
 

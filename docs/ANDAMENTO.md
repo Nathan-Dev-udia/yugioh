@@ -78,7 +78,14 @@
 - **Os 14 duelistas reagem à derrota** (item 3 de [PENDENCIAS](PENDENCIAS.md)): na volta ao mapa, quem perdeu comenta o duelo, com os DP e a insígnia ganhos (`quoteReturn`); dali em diante a conversa muda (`quoteRematch`). Só acontece na primeira vitória. Eventos de história esperam essa conversa acabar.
 - **Sua casa na Vila Porto** (mapa `casa-jogador`): a casa de tijolo abre, com uma placa com o nome do jogador na frente. O computador abre o editor de deck e substitui o botão "Deck" do mapa. Cama, televisão, estante, criado-mudo e mesa respondem ao apertar E.
 - **Para reaproveitar:** `things` em `townMaps.ts` são objetos que respondem ao E; `scene.interior` agora escolhe o acabamento (`loja` ou `casa`).
-- **Prioridade combinada:** fechar a Vila Porto antes de mexer em outra cidade. Falta a casa do vizinho.
+- **Prioridade combinada:** fechar a Vila Porto antes de mexer em outra cidade.
+
+### 14. Cortina entre as telas, computador e vila mais viva (29/12/2026)
+- **Cortina** (item 5 de [PENDENCIAS](PENDENCIAS.md)): `src/game/curtain.ts` escurece antes de sair e só clareia com cenário, bonecos, imagens e fonte prontos. Ela nasce fechada no HTML de todas as páginas (plugin `cortina` em `vite.config.ts`). Links comuns já passam por ela; em código, usar `leaveTo()`. Página nova precisa chamar `openCurtain()`. A troca de mapas também espera a cena.
+- **Computador de casa:** além do deck, abre a "Gazeta do Porto" (notícias em `src/world/newsData.ts`, que mudam com o progresso) e os tutoriais, que voltam para o mapa. Setas ◀ ▶ escolhem os botões das conversas.
+- **Jogo novo começa no quarto**, com um evento curto que aponta o computador.
+- **Casa da Dona Cida** (mapa `casa-vizinha`), com a neta Duda, objetos e um baú de 100 DP.
+- **Moradores que andam** (`wander` em `townsfolk`): Juca e Rosa passeiam; Seu Nilo e a luneta ficam no píer. Quem é chamado vira para o jogador.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

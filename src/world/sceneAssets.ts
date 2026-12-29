@@ -56,6 +56,10 @@ export const SCENE_SHEETS = {
   cortina: 'Objects/Wall Items/Curtains.png',
   quadros: 'Objects/Wall Items/Paintings, Landscape.png',
   posteres: 'Objects/Wall Items/Posters.png',
+  geladeira: 'Objects/Furniture/Fridge.png',
+  fogao: 'Objects/Furniture/Oven, Modern.png',
+  pia: 'Objects/Furniture/Sink, Countertop.png',
+  relogio: 'Objects/Furniture/Clock, Grandfather.png',
 } as const;
 
 export type SceneSheet = keyof typeof SCENE_SHEETS;

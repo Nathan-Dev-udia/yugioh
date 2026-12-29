@@ -28,6 +28,8 @@ export interface StoryEventDef {
   zoneId: string;
   requiresBadges: number;
   requiresDefeatedNpc?: string;
+  /** Deixa de acontecer a partir desta quantidade de insígnias */
+  beforeBadges?: number;
   pages: StoryPageDef[];
   reward?: {
     dp?: number;
@@ -120,6 +122,23 @@ export const RELIC_FRAGMENTS: RelicFragmentDef[] = [
 ];
 
 export const STORY_EVENTS: StoryEventDef[] = [
+  {
+    id: 'primeira-manha',
+    chapterTitle: 'Prólogo — O Dia da Partida',
+    zoneId: 'casa-jogador',
+    requiresBadges: 0,
+    beforeBadges: 1,
+    pages: [
+      {
+        speaker: 'Narrador',
+        text: 'Hoje é o dia. A Liga dos Duelos espera por você do lado de fora desta porta.',
+      },
+      {
+        speaker: 'Narrador',
+        text: 'Antes de sair, dê uma olhada no computador, perto da cama: ali você arruma o deck, lê as notícias e treina as regras.',
+      },
+    ],
+  },
   {
     id: 'intro-porto',
     chapterTitle: 'Prólogo — O Chamado da Liga',
@@ -246,6 +265,7 @@ export function findPendingStoryEvent(zoneId: string, save: SaveData): StoryEven
     if (ev.zoneId !== zoneId) continue;
     if (save.storyFlags.includes(ev.id)) continue;
     if (save.badges.length < ev.requiresBadges) continue;
+    if (ev.beforeBadges !== undefined && save.badges.length >= ev.beforeBadges) continue;
     if (ev.requiresDefeatedNpc && !save.defeatedNpcs.includes(ev.requiresDefeatedNpc)) continue;
     return ev;
   }

@@ -65,6 +65,8 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/ambientSound.ts`: som ambiente gerado por código (vento, água, pássaros e passos por tipo de chão; volumes em `VOLUME`)
 - `src/game/musicData.ts` + `music.ts`: trilha sonora (faixas, volumes e onde cada uma toca) e o tocador; MP3 em `public/assets/musicas/`
 - `src/game/packOpening.ts`: abertura de pacote em tela cheia (só apresentação; sorteio em `packs.ts`, compra em `deckMain.ts`)
+- `src/game/curtain.ts`: cortina entre as páginas; toda página nova precisa chamar `openCurtain()`, e troca de página por código usa `leaveTo()`
+- `src/world/newsData.ts`: notícias do computador de casa, por progresso
 - `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
 - `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
 - `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no hub)

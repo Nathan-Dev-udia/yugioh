@@ -1,5 +1,6 @@
 import './styles/base.css';
 import './styles/menu.css';
+import { openCurtain } from './game/curtain.ts';
 import { countUniqueOwned, loadProgress } from './game/progress.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -62,3 +63,5 @@ app.innerHTML = `
     </footer>
   </main>
 `;
+
+void openCurtain();

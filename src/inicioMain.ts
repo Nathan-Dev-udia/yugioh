@@ -26,8 +26,9 @@ import {
 } from './character/appearance.ts';
 import { composeSheet, drawFrame, FRAME } from './character/characterSprite.ts';
 import { isSoundMuted, playClick, playPhase, toggleSoundMuted } from './duel/sound.ts';
+import { leaveTo, openCurtain, preloadImage } from './game/curtain.ts';
 import { MusicPlayer } from './game/music.ts';
-import { canChooseStarter, chooseStarterDeck, loadProgress, savePlayerProfile } from './game/progress.ts';
+import { canChooseStarter, chooseStarterDeck, loadProgress, savePlayerProfile, setMapReturn } from './game/progress.ts';
 import { INTRO_STEPS as ALL_STEPS, STARTER_DECKS } from './world/introData.ts';
 import { getKuribohSprite, type Facing } from './world/pixelSprites.ts';
 
@@ -119,10 +120,8 @@ root.innerHTML = `
   <div class="intro-sky" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
   <main class="intro-stage" id="intro-stage"></main>
   <button type="button" class="px-btn intro-sound" id="intro-sound" title="Ativar/Desativar sons" aria-label="Ativar ou desativar sons"></button>
-  <div class="intro-fade" id="intro-fade"></div>
 `;
 const stage = root.querySelector<HTMLElement>('#intro-stage')!;
-const fade = root.querySelector<HTMLElement>('#intro-fade')!;
 const music = new MusicPlayer();
 music.play('abertura');
 
@@ -463,13 +462,13 @@ function enterWorld(): void {
   leaving = true;
   // Só grava no fim: sair no meio da abertura não muda nada
   if (pickDeck) chooseStarterDeck(starterDeckId);
-  savePlayerProfile({ name: playerName, appearance });
+  const save = savePlayerProfile({ name: playerName, appearance });
+  // A primeira manhã começa no quarto, ao lado da cama
+  if (savedProfile === null && save.currentNodeId === 'porto-inicial') {
+    setMapReturn(save, { zone: 'casa-jogador', x: 3, y: 4, facing: 'down' });
+  }
   playPhase();
-  music.play(null);
-  fade.classList.add('on');
-  window.setTimeout(() => {
-    window.location.href = '/mapa.html';
-  }, reducedMotion ? 0 : 650);
+  leaveTo('/mapa.html');
 }
 
 window.addEventListener('keydown', (e) => {
@@ -491,4 +490,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.requestAnimationFrame(drawMirror);
-goTo(editMode ? INTRO_STEPS.findIndex((s) => s.kind === 'criador') : 0);
+// A conversa só começa a ser digitada quando a cortina abre
+if (editMode) goTo(INTRO_STEPS.findIndex((s) => s.kind === 'criador'));
+void openCurtain(editMode ? composeSheet(appearance) : preloadImage('/assets/retratos/lina.png')).then(() => {
+  if (!editMode) goTo(0);
+});

@@ -38,6 +38,8 @@ export interface MapTownsfolk {
   role: string;
   quote: string;
   spriteId?: string;
+  /** Passeia até esta distância (em tiles) do ponto de partida; sem isso, fica parado */
+  wander?: number;
 }
 
 export interface MapShopKeeper {
@@ -62,6 +64,8 @@ export interface MapThing {
   title: string;
   text: string;
   action?: { label: string; href: string };
+  /** Também oferece notícias e tutorial */
+  computer?: boolean;
 }
 
 export interface MapExit {
@@ -128,6 +132,14 @@ export const PROP_WIDTH = {
   'quadro-paisagem': 0,
   'poster-sol': 0,
   'poster-neon': 0,
+  geladeira: 1,
+  fogao: 1,
+  pia: 2,
+  relogio: 1,
+  'sofa-frente': 3,
+  panelas: 0,
+  'tapete-verde': 0,
+  luneta: 1,
 } as const;
 
 /** Objetos do cenário LPC. Nas casas, (x, y) é o tile do canto superior esquerdo do desenho. */
@@ -149,7 +161,7 @@ export interface TownMapDef {
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
     /** Cômodo fechado: sem vento nem pássaros. O valor escolhe piso e paredes em `interiorArt.ts` */
-    interior?: 'loja' | 'casa';
+    interior?: 'loja' | 'casa' | 'vizinha';
   };
   grid: string[];
   spawn: { x: number; y: number };
@@ -179,6 +191,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         { kind: 'barril', x: 11, y: 18 },
         { kind: 'caixote', x: 12, y: 18 },
         { kind: 'caixote', x: 18, y: 18 },
+        { kind: 'luneta', x: 16, y: 22 },
       ],
     },
     grid: [
@@ -221,6 +234,38 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         quote: 'Dica: clique em um espaço verde ao jogar uma carta da mão para escolher onde e em que posição invocá-la!',
         spriteId: 'shop',
       },
+      {
+        id: 'folk-porto-2',
+        x: 15,
+        y: 8,
+        facing: 'down',
+        name: 'Juca',
+        role: 'Morador',
+        quote: 'Aposto uma corrida até o píer! Dica: segurando Shift você vai bem mais rápido.',
+        wander: 3,
+      },
+      {
+        id: 'folk-porto-3',
+        x: 21,
+        y: 15,
+        facing: 'left',
+        name: 'Rosa',
+        role: 'Jardineira',
+        quote: 'A Lina jura que chegou pacote novo hoje. Ela jura isso todo dia… e eu compro todo dia.',
+        wander: 2,
+      },
+      {
+        id: 'folk-porto-4',
+        x: 15,
+        y: 21,
+        facing: 'down',
+        name: 'Seu Nilo',
+        role: 'Marinheiro',
+        quote: 'O Tito, lá da Rota 1, diz que peixe bom é de lago. Ganhe dele num duelo e avise que o mar mandou lembranças.',
+      },
+    ],
+    things: [
+      { x: 16, y: 22, title: 'Luneta', text: 'Lá longe, no meio da água, dá para ver as luzes da Ilha do Grande Torneio.' },
     ],
     signs: [
       { x: 13, y: 6, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
@@ -234,7 +279,80 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 16, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
       { x: 25, y: 6, targetNodeId: 'loja-porto', label: 'Loja da Lina' },
       { x: 7, y: 6, targetNodeId: 'casa-jogador', label: 'Sua casa' },
+      { x: 4, y: 14, targetNodeId: 'casa-vizinha', label: 'Casa da Dona Cida' },
     ],
+  },
+
+  'casa-vizinha': {
+    nodeId: 'casa-vizinha',
+    biome: 'grass',
+    displayName: 'Casa da Dona Cida',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: 'vizinha',
+      props: [
+        { kind: 'panelas', x: 2, y: 0 },
+        { kind: 'janela', x: 3, y: 0 },
+        { kind: 'quadro-paisagem', x: 7, y: 0 },
+        { kind: 'geladeira', x: 1, y: 3 },
+        { kind: 'fogao', x: 2, y: 3 },
+        { kind: 'pia', x: 3, y: 3 },
+        { kind: 'relogio', x: 6, y: 3 },
+        { kind: 'sofa-frente', x: 7, y: 3 },
+        { kind: 'estante-livros', x: 10, y: 3 },
+        { kind: 'tapete-verde', x: 7, y: 4 },
+        { kind: 'cadeira-esquerda', x: 1, y: 6 },
+        { kind: 'mesa-cafe', x: 2, y: 6 },
+        { kind: 'cadeira-direita', x: 4, y: 6 },
+        { kind: 'samambaia', x: 1, y: 8 },
+        { kind: 'arvorezinha', x: 10, y: 8 },
+        { kind: 'capacho', x: 5, y: 8 },
+      ],
+    },
+    grid: [
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' wwwwwwwwww ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      ' mmmmmmmmmm ',
+      '     E      ',
+    ],
+    spawn: { x: 5, y: 8 },
+    npcs: [],
+    townsfolk: [
+      {
+        id: 'folk-vizinha-1',
+        x: 5,
+        y: 4,
+        facing: 'down',
+        name: 'Dona Cida',
+        role: 'Vizinha',
+        quote: 'Vai mesmo para a Liga? No meu tempo eu também duelava! Abra aquele baú, guardei uns DP para esse dia.',
+      },
+      {
+        id: 'folk-vizinha-2',
+        x: 8,
+        y: 6,
+        facing: 'down',
+        name: 'Duda',
+        role: 'Neta da Dona Cida',
+        quote: 'A vovó diz que monstro forte sem armadilha é só um alvo grande. Eu acho que ela inventou isso agora.',
+        wander: 1,
+      },
+    ],
+    signs: [],
+    things: [
+      { x: 1, y: 3, title: 'Geladeira', text: 'Tem um desenho de dragão preso com ímã. Está assinado: “Duda”.' },
+      { x: 2, y: 3, title: 'Fogão', text: 'O cheiro é de bolo de fubá. Melhor não mexer.' },
+      { x: 6, y: 3, title: 'Relógio', text: 'Tique… taque… Está sete minutos adiantado.' },
+      { x: 10, y: 3, title: 'Estante', text: 'Entre os livros de receita há um troféu antigo: “Torneio da Vila Porto — Aparecida, 1º lugar”.' },
+    ],
+    chests: [{ id: 'chest-vizinha-1', x: 9, y: 7, rewardDp: 100, label: 'Baú da Dona Cida' }],
+    exits: [{ x: 5, y: 9, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' }],
   },
 
   'casa-jogador': {
@@ -285,8 +403,9 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         y: 3,
         width: 2,
         title: 'Computador',
-        text: 'Seus decks e toda a sua coleção estão guardados aqui.',
+        text: 'O que você quer abrir?',
         action: { label: 'Editar deck', href: '/deck.html?from=mapa' },
+        computer: true,
       },
       { x: 1, y: 4, width: 2, title: 'Cama', text: 'Dá vontade de ficar mais cinco minutos… mas a Liga não espera.' },
       { x: 3, y: 3, title: 'Criado-mudo', text: 'Um abajur e o primeiro envelope de cartas que você abriu na vida.' },

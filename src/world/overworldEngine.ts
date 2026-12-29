@@ -73,6 +73,28 @@ export const CHAR_TO_TILE: Record<string, TileKey> = {
   ' ': 'cliff',
 };
 
+/** Morador em cena: quem passeia tem posição própria, diferente da do mapa. */
+interface Walker {
+  person: MapTownsfolk;
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+  /** 1 = parado em (x, y) */
+  progress: number;
+  facing: Facing;
+  /** Segundos até o próximo passo */
+  wait: number;
+  toggle: boolean;
+}
+
+const STEPS: Record<Facing, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const OPPOSITE: Record<Facing, Facing> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const WALKER_SPEED = 2.8;
+
+const folkSheet = (person: MapTownsfolk): string =>
+  NPC_APPEARANCES[person.id] ? person.id : (person.spriteId ?? 'novato-leo');
+
 export class OverworldEngine {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -81,6 +103,8 @@ export class OverworldEngine {
   private town: TownMapDef;
   /** Cenário LPC da cidade atual; `null` usa os tiles procedurais */
   private scene: TownScene | null = null;
+  private sceneReady: Promise<void> = Promise.resolve();
+  private walkers: Walker[] = [];
 
   // Posição em tiles
   private px = 10;
@@ -94,6 +118,7 @@ export class OverworldEngine {
   private walkStep: 0 | 1 | 2 = 0;
   /** Folhas LPC já montadas; até carregarem, o mapa usa os sprites procedurais */
   private readonly sheets = new Map<string, HTMLCanvasElement>();
+  private readonly sheetsReady = new Map<string, Promise<void>>();
   /** Tempo parado: evita um quadro de "parado" entre dois passos seguidos */
   private idleTime = 1;
   private walkToggle = false;
@@ -116,6 +141,7 @@ export class OverworldEngine {
     this.callbacks = callbacks;
     this.town = getTownMap(save.currentNodeId);
     this.placeAtSpawn(this.town.spawn.x, this.town.spawn.y);
+    this.spawnWalkers();
     this.loadScene();
 
     this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE);
@@ -138,12 +164,87 @@ export class OverworldEngine {
   private loadScene(): void {
     this.scene = null;
     const town = this.town;
+    this.sceneReady = Promise.resolve();
     if (!town.scene) return;
-    buildTownScene(town)
+    this.sceneReady = buildTownScene(town)
       .then((scene) => {
         if (this.town === town) this.scene = scene;
       })
       .catch((err: unknown) => console.warn(err));
+  }
+
+  /** Cenário e personagens do mapa atual prontos para aparecer (ou desistência, se algo travar). */
+  public async ready(): Promise<void> {
+    const { town } = this;
+    const ids = ['player', ...town.npcs.map((n) => n.id), ...(town.townsfolk ?? []).map(folkSheet), ...(town.shopKeeper ? ['shop'] : [])];
+    await Promise.race([
+      Promise.all([this.sceneReady, ...ids.map((id) => this.sheetsReady.get(id))]),
+      new Promise((resolve) => window.setTimeout(resolve, 5000)),
+    ]);
+  }
+
+  private spawnWalkers(): void {
+    this.walkers = (this.town.townsfolk ?? []).map((person) => ({
+      person,
+      x: person.x,
+      y: person.y,
+      fromX: person.x,
+      fromY: person.y,
+      progress: 1,
+      facing: person.facing,
+      wait: 1 + Math.random() * 2,
+      toggle: false,
+    }));
+    // O jogador pode ter parado no lugar de quem passeia
+    for (const w of this.walkers) {
+      if (w.x !== this.px || w.y !== this.py) continue;
+      const free = Object.values(STEPS).find(([dx, dy]) => !this.isBlocked(w.x + dx, w.y + dy));
+      if (free) {
+        w.x = w.fromX = w.x + free[0];
+        w.y = w.fromY = w.y + free[1];
+      }
+    }
+  }
+
+  private updateWalkers(dt: number): void {
+    for (const w of this.walkers) {
+      if (w.progress < 1) {
+        w.progress = Math.min(1, w.progress + dt * WALKER_SPEED);
+        continue;
+      }
+      if (this.paused) continue;
+      if (!w.person.wander) {
+        w.facing = w.person.facing;
+        continue;
+      }
+      w.wait -= dt;
+      if (w.wait > 0) continue;
+      // Às vezes só olha para o lado; às vezes emenda alguns passos
+      const dirs = Object.keys(STEPS) as Facing[];
+      const dir = Math.random() < 0.55 ? w.facing : dirs[Math.floor(Math.random() * dirs.length)];
+      w.facing = dir;
+      const [nx, ny] = [w.x + STEPS[dir][0], w.y + STEPS[dir][1]];
+      if (Math.random() < 0.8 && this.canWander(w, nx, ny)) {
+        w.fromX = w.x;
+        w.fromY = w.y;
+        w.x = nx;
+        w.y = ny;
+        w.progress = 0;
+        w.toggle = !w.toggle;
+        w.wait = Math.random() < 0.6 ? 0 : 0.6 + Math.random() * 2.2;
+      } else {
+        w.facing = dirs[Math.floor(Math.random() * dirs.length)];
+        w.wait = 0.8 + Math.random() * 1.8;
+      }
+    }
+  }
+
+  private canWander(w: Walker, x: number, y: number): boolean {
+    if (Math.max(Math.abs(x - w.person.x), Math.abs(y - w.person.y)) > (w.person.wander ?? 0)) return false;
+    if (this.isBlocked(x, y)) return false;
+    // Não pisa em saída nem para na frente de porta
+    if (this.town.exits.some((ex) => ex.x === x && (ex.y === y || ex.y + 1 === y))) return false;
+    return !(x === this.targetX && y === this.targetY) && !(x === this.startX && y === this.startY && this.moveProgress < 1);
   }
 
   /** Encaixa na grade de pixels da tela, para o movimento não tremer nem borrar. */
@@ -152,9 +253,12 @@ export class OverworldEngine {
   }
 
   private loadSheet(id: string, appearance: Appearance): void {
-    composeSheet(appearance)
-      .then((sheet) => this.sheets.set(id, sheet))
-      .catch((err: unknown) => console.warn(err));
+    this.sheetsReady.set(
+      id,
+      composeSheet(appearance)
+        .then((sheet) => void this.sheets.set(id, sheet))
+        .catch((err: unknown) => console.warn(err)),
+    );
   }
 
   /** Desenha um personagem com os pés na base do tile. */
@@ -240,7 +344,8 @@ export class OverworldEngine {
   /** Volta a um ponto salvo; recusa se ele não existe mais ou está ocupado. */
   public restorePosition(nodeId: string, x: number, y: number, facing: Facing): void {
     const town = TOWN_MAPS[nodeId];
-    if (!town || !isWalkable(town, x, y) || town.exits.some((ex) => ex.x === x && ex.y === y)) return;
+    const overWalker = town?.townsfolk?.some((t) => t.wander && t.x === x && t.y === y);
+    if (!town || (!isWalkable(town, x, y) && !overWalker) || town.exits.some((ex) => ex.x === x && ex.y === y)) return;
     this.loadTown(nodeId, { x, y, facing });
   }
 
@@ -253,6 +358,7 @@ export class OverworldEngine {
     this.town = getTownMap(nodeId);
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
+    this.spawnWalkers();
     this.facing = spawnOverride?.facing ?? 'down';
     this.loadScene();
     this.resize();
@@ -318,8 +424,16 @@ export class OverworldEngine {
     return this.town.npcs.find((n) => n.x === x && n.y === y);
   }
 
-  private findTownsfolkAt(x: number, y: number): MapTownsfolk | undefined {
-    return this.town.townsfolk?.find((t) => t.x === x && t.y === y);
+  private findTownsfolkAt(x: number, y: number): Walker | undefined {
+    return this.walkers.find((w) => (w.x === x && w.y === y) || (w.progress < 1 && w.fromX === x && w.fromY === y));
+  }
+
+  /** Quem é chamado vira para o jogador. */
+  private talkTo(w: Walker): void {
+    const [dx, dy] = [this.targetX - w.x, this.targetY - w.y];
+    if (Math.abs(dx) + Math.abs(dy) === 1) w.facing = OPPOSITE[this.facing];
+    else w.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down';
+    this.callbacks.onInteract({ kind: 'townsfolk', person: w.person });
   }
 
   private findSignAt(x: number, y: number): MapSign | undefined {
@@ -373,7 +487,7 @@ export class OverworldEngine {
     }
     const person = this.findTownsfolkAt(tx, ty);
     if (person) {
-      this.callbacks.onInteract({ kind: 'townsfolk', person });
+      this.talkTo(person);
       return;
     }
     if (this.isShopAt(tx, ty) && this.town.shopKeeper) {
@@ -422,7 +536,7 @@ export class OverworldEngine {
     }
     const person = this.findTownsfolkAt(fx, fy);
     if (person) {
-      this.callbacks.onInteract({ kind: 'townsfolk', person });
+      this.talkTo(person);
       return;
     }
     if (this.isShopAt(fx, fy) && this.town.shopKeeper) {
@@ -505,6 +619,7 @@ export class OverworldEngine {
 
   private update(dt: number): void {
     this.elapsed += dt;
+    this.updateWalkers(dt);
     this.idleTime = this.moveProgress < 1 ? 0 : this.idleTime + dt;
     if (this.moveProgress < 1) {
       const speed = this.keys.has('shift') ? 9.2 : 5.8;
@@ -671,12 +786,16 @@ export class OverworldEngine {
     }
 
     // NPCs figurantes (dicas e lore)
-    for (const person of this.town.townsfolk ?? []) {
+    for (const w of this.walkers) {
+      const x = w.fromX + (w.x - w.fromX) * w.progress;
+      const y = w.fromY + (w.y - w.fromY) * w.progress;
       entities.push({
-        y: person.y,
+        y,
         draw: () => {
-          this.drawCharacter(NPC_APPEARANCES[person.id] ? person.id : (person.spriteId ?? 'novato-leo'), person.facing, person.x, person.y, null);
-          this.drawBalloon(person.x, person.y, 'conversa');
+          const half = WALK_FRAMES / 2;
+          const frame = w.progress < 1 ? (w.toggle ? 0 : half) + Math.min(half - 1, Math.floor(w.progress * half)) : null;
+          this.drawCharacter(folkSheet(w.person), w.facing, x, y, frame);
+          this.drawBalloon(x, y, 'conversa');
         },
       });
     }

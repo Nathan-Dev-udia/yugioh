@@ -3,6 +3,7 @@
  * Obedece ao mesmo botão de som dos efeitos e pausa com a aba escondida.
  */
 import { isSoundMuted } from '../duel/sound.ts';
+import { isLeaving } from './curtain.ts';
 import { TRACKS, type MusicTrack, type TrackId } from './musicData.ts';
 
 const FADE_IN = 1.5;
@@ -49,7 +50,7 @@ export class MusicPlayer {
     const now = performance.now();
     const elapsed = (now - this.lastTick) / 1000;
     this.lastTick = now;
-    const silent = isSoundMuted() || document.hidden;
+    const silent = isSoundMuted() || document.hidden || isLeaving();
     const { wanted } = this;
 
     if (wanted && !silent && !this.voices.some((v) => v.track === wanted)) {

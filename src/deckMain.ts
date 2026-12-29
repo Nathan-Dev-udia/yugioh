@@ -23,6 +23,7 @@ import {
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { ALL_DECKS } from './duel/decks.ts';
 import { isSoundMuted, toggleSoundMuted } from './duel/sound.ts';
+import { openCurtain } from './game/curtain.ts';
 import { MusicPlayer } from './game/music.ts';
 import { closePackOpening, showPackOpening } from './game/packOpening.ts';
 import {
@@ -1094,6 +1095,7 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     app!.innerHTML = `<div class="deck-shell"><div class="banner banner-loss">Erro ao carregar catálogo: ${escapeHtml(String(err))}</div></div>`;
   }
+  await openCurtain();
 }
 
 void bootstrap();

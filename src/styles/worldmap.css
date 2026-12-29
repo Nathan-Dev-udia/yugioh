@@ -331,11 +331,11 @@
 .map-fade {
   position: fixed;
   inset: 0;
-  background: #060d16;
+  background: #0b0b1c;
   opacity: 0;
   pointer-events: none;
   z-index: 25;
-  transition: opacity 0.18s ease;
+  transition: opacity 0.26s ease;
 }
 
 .map-fade.active {
@@ -452,4 +452,70 @@
   .ds-dialog-text {
     font-size: 1.2rem;
   }
+}
+
+/* Jornal no computador de casa */
+.newspaper {
+  width: min(760px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: #fff6e2;
+  color: #2b2440;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  padding: 1rem 1.4rem;
+}
+
+.newspaper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 6px double #2b2440;
+}
+
+.newspaper h2 {
+  margin: 0;
+  font-size: 2.4rem;
+  line-height: 1;
+  font-weight: 400;
+}
+
+.newspaper h3,
+.newspaper h4 {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.newspaper h3 { font-size: 1.9rem; }
+.newspaper h4 { font-size: 1.35rem; }
+
+.newspaper article span {
+  color: #9a3150;
+  font-size: 1.05rem;
+}
+
+.newspaper p {
+  margin: 0.3rem 0 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.news-lead { padding: 0.8rem 0; }
+
+.news-rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1.2rem;
+  padding: 0.8rem 0;
+  border-top: 2px solid #2b2440;
+}
+
+.newspaper footer {
+  padding-top: 0.6rem;
+  border-top: 2px solid #2b2440;
+  font-size: 1.1rem;
 }

@@ -5,19 +5,23 @@ import { isSoundMuted, playClick, playPhase, playVictory, toggleSoundMuted } fro
 import {
   claimWorldChest,
   countUniqueOwned,
+  getMapReturn,
   isNodeUnlocked,
   loadProgress,
   markStoryFlag,
   setCurrentNode,
+  setMapReturn,
   takeDuelNote,
   type SaveData,
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
+import { openCurtain } from './game/curtain.ts';
 import { MusicPlayer } from './game/music.ts';
 import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
+import { getNews, getStandings } from './world/newsData.ts';
 import { OverworldEngine, type InteractionEvent } from './world/overworldEngine.ts';
-import { getKuribohSprite, type Facing } from './world/pixelSprites.ts';
+import { getKuribohSprite } from './world/pixelSprites.ts';
 import { RegionMapCanvas } from './world/regionMapCanvas.ts';
 import {
   findPendingStoryEvent,
@@ -66,6 +70,7 @@ const minimap = new MinimapCanvas(root.querySelector<HTMLCanvasElement>('#minima
 let save: SaveData = loadProgress();
 let regionOpen = false;
 let journalOpen = false;
+let newsOpen = false;
 let storyPlaying = false;
 let transitioning = false;
 let selectedRegionNode: WorldNodeDef = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
@@ -94,29 +99,17 @@ const overworld = new OverworldEngine(canvas, save, {
   },
 });
 
-// Voltar de um duelo ou da loja deixa o jogador onde estava (as rotas não ficam no save)
-const RETURN_KEY = 'yugi_mapa_posicao';
-try {
-  const back = JSON.parse(window.sessionStorage.getItem(RETURN_KEY) ?? 'null') as
-    | { zone: string; x: number; y: number; facing: Facing; save: string }
-    | null;
-  // Outro personagem ou jogo reiniciado começa do ponto normal
-  if (back && back.save === (save.player?.name ?? '') + save.currentNodeId) {
-    overworld.restorePosition(back.zone, back.x, back.y, back.facing);
-  }
-} catch {
-  // posição inválida: começa do ponto normal
-}
+// Voltar de um duelo ou da loja deixa o jogador onde estava
+const back = getMapReturn(save);
+if (back) overworld.restorePosition(back.zone, back.x, back.y, back.facing);
 window.addEventListener('pagehide', () => {
   const pos = overworld.getPlayerPos();
-  const back = {
+  setMapReturn(save, {
     zone: overworld.getActiveZoneId(),
     x: Math.round(pos.x),
     y: Math.round(pos.y),
     facing: overworld.getFacing(),
-    save: (save.player?.name ?? '') + save.currentNodeId,
-  };
-  window.sessionStorage.setItem(RETURN_KEY, JSON.stringify(back));
+  });
 });
 
 minimapCard.addEventListener('click', () => {
@@ -191,10 +184,21 @@ window.addEventListener(
   (e) => {
     const isInteract = e.key.toLowerCase() === 'e' || (e.key === 'Enter' && !dialogLayer.contains(e.target as Node));
     const action = getDialogAction();
-    if (!isInteract || !action || regionOpen || journalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!action || regionOpen || journalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const buttons = [...dialogLayer.querySelectorAll<HTMLElement>('.ds-dialog-actions .btn')];
+      const at = buttons.indexOf(document.activeElement as HTMLElement);
+      const step = e.key === 'ArrowRight' ? 1 : -1;
+      buttons[(at + step + buttons.length) % buttons.length].focus({ preventScroll: true });
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!isInteract) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) action.click();
+    const focused = dialogLayer.contains(document.activeElement) ? (document.activeElement as HTMLElement) : action;
+    if (!e.repeat) (focused.matches('.btn') ? focused : action).click();
   },
   true,
 );
@@ -209,7 +213,7 @@ let afterDialog: (() => void) | null = null;
 
 function closeDialog(): void {
   dialogLayer.innerHTML = '';
-  overworld.setPaused(regionOpen || journalOpen || storyPlaying);
+  overworld.setPaused(regionOpen || journalOpen || newsOpen || storyPlaying);
   const next = afterDialog;
   afterDialog = null;
   next?.();
@@ -221,6 +225,8 @@ function showDialog(opts: {
   text: string;
   primaryLabel?: string;
   primaryHref?: string;
+  /** Mais opções, entre "Fechar" e a principal */
+  extras?: { label: string; href?: string; onClick?: () => void }[];
   secondaryLabel?: string;
 }): void {
   overworld.setPaused(true);
@@ -234,11 +240,18 @@ function showDialog(opts: {
       <p class="ds-dialog-text">${escapeHtml(opts.text)}</p>
       <div class="ds-dialog-actions">
         <button type="button" class="btn btn-sm" id="btn-dialog-close">${escapeHtml(opts.secondaryLabel ?? 'Fechar')}</button>
+        ${(opts.extras ?? []).map((x, i) => (x.href ? `<a class="btn btn-sm" href="${escapeHtml(x.href)}">${escapeHtml(x.label)}</a>` : `<button type="button" class="btn btn-sm" data-extra="${i}">${escapeHtml(x.label)}</button>`)).join('')}
         ${opts.primaryLabel && opts.primaryHref ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(opts.primaryHref)}">${escapeHtml(opts.primaryLabel)}</a>` : ''}
       </div>
     </div>
   `;
   dialogLayer.querySelector('#btn-dialog-close')?.addEventListener('click', closeDialog);
+  dialogLayer.querySelectorAll<HTMLElement>('[data-extra]').forEach((el) =>
+    el.addEventListener('click', () => {
+      closeDialog();
+      opts.extras?.[Number(el.dataset.extra)].onClick?.();
+    }),
+  );
   focusDialogAction();
 }
 
@@ -291,6 +304,12 @@ function handleInteraction(event: InteractionEvent): void {
         text: event.thing.text,
         primaryLabel: event.thing.action?.label,
         primaryHref: event.thing.action?.href,
+        extras: event.thing.computer
+          ? [
+              { label: 'Tutorial', href: '/duelo.html?tutorial=select&from=mapa' },
+              { label: 'Notícias', onClick: openNews },
+            ]
+          : undefined,
       });
       break;
     }
@@ -350,7 +369,7 @@ function travelToTown(zoneId: string, fromZoneId?: string): void {
   playPhase();
   mapFade.classList.add('active');
 
-  window.setTimeout(() => {
+  window.setTimeout(async () => {
     if (city) {
       setCurrentNode(zoneId);
       save = loadProgress();
@@ -362,23 +381,25 @@ function travelToTown(zoneId: string, fromZoneId?: string): void {
     renderHud();
     closeRegionModal();
     closeDialog();
-    window.setTimeout(() => {
-      mapFade.classList.remove('active');
-      overworld.setPaused(false);
-      transitioning = false;
-      triggerPendingStory();
-    }, 60);
-  }, 180);
+    // Só clareia com o cenário e os moradores prontos
+    await overworld.ready();
+    mapFade.classList.remove('active');
+    overworld.setPaused(false);
+    transitioning = false;
+    triggerPendingStory();
+  }, 270);
 }
 
 function closeRegionModal(): void {
   regionOpen = false;
+  newsOpen = false;
   journalOpen = false;
   modalLayer.innerHTML = '';
   overworld.setPaused(dialogLayer.innerHTML.trim().length > 0 || storyPlaying);
 }
 
 function openRegionModal(): void {
+  newsOpen = false;
   journalOpen = false;
   regionOpen = true;
   overworld.setPaused(true);
@@ -386,7 +407,38 @@ function openRegionModal(): void {
   renderRegionModal();
 }
 
+/** Jornal da vila, no computador de casa */
+function openNews(): void {
+  playClick();
+  regionOpen = false;
+  journalOpen = false;
+  newsOpen = true;
+  overworld.setPaused(true);
+  const [lead, ...rest] = getNews(save);
+  const item = (n: typeof lead, tag: 'h3' | 'h4'): string =>
+    `<article><span>${escapeHtml(n.section)}</span><${tag}>${escapeHtml(n.title)}</${tag}><p>${escapeHtml(n.text)}</p></article>`;
+  modalLayer.innerHTML = `
+    <div class="region-modal-backdrop" id="news-backdrop">
+      <div class="newspaper" role="dialog" aria-label="Notícias da Vila Porto">
+        <header>
+          <h2>Gazeta do Porto</h2>
+          <button type="button" class="btn btn-sm" id="btn-close-news">Fechar [Esc]</button>
+        </header>
+        <div class="news-lead">${item(lead, 'h3')}</div>
+        <div class="news-rest">${rest.map((n) => item(n, 'h4')).join('')}</div>
+        <footer>${escapeHtml(getStandings(save))}</footer>
+      </div>
+    </div>
+  `;
+  modalLayer.querySelector('#btn-close-news')?.addEventListener('click', closeRegionModal);
+  modalLayer.querySelector('#news-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeRegionModal();
+  });
+  modalLayer.querySelector<HTMLElement>('#btn-close-news')?.focus({ preventScroll: true });
+}
+
 function openJournalModal(): void {
+  newsOpen = false;
   regionOpen = false;
   journalOpen = true;
   overworld.setPaused(true);
@@ -542,7 +594,7 @@ window.addEventListener('keydown', (e) => {
     if (journalOpen) closeRegionModal();
     else openJournalModal();
   } else if (k === 'escape' && !storyPlaying) {
-    if (regionOpen || journalOpen) closeRegionModal();
+    if (regionOpen || journalOpen || newsOpen) closeRegionModal();
     else if (dialogLayer.innerHTML.trim().length > 0) closeDialog();
   }
 });
@@ -564,4 +616,8 @@ function greetAfterDuel(): void {
 }
 
 renderHud();
-greetAfterDuel();
+overworld.setPaused(true);
+void openCurtain(overworld.ready()).then(() => {
+  overworld.setPaused(false);
+  greetAfterDuel();
+});

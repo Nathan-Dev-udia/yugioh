@@ -1,6 +1,29 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * Cortina que já nasce fechada em todas as páginas, antes de qualquer script ou CSS (ver `src/game/curtain.ts`).
+ * A animação de socorro abre sozinha se o script da página falhar.
+ */
+const cortina: Plugin = {
+  name: 'cortina',
+  transformIndexHtml: (html) => ({
+    html: html.replace(/<body([^>]*)>/, '<body$1>\n    <div id="cortina" aria-hidden="true"></div>'),
+    tags: [
+      {
+        tag: 'style',
+        injectTo: 'head-prepend',
+        children: `
+html { background: #0b0b1c; }
+#cortina { position: fixed; inset: 0; z-index: 9999; background: #0b0b1c; transition: opacity 0.38s ease; animation: cortina-socorro 0.4s 9s forwards; }
+#cortina.aberta { opacity: 0; pointer-events: none; }
+@keyframes cortina-socorro { to { opacity: 0; visibility: hidden; } }`,
+      },
+    ],
+  }),
+};
 
 export default defineConfig({
+  plugins: [cortina],
   server: {
     port: 5173,
     open: false,

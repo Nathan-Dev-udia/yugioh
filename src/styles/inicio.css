@@ -67,19 +67,6 @@
   padding: 4px 8px;
 }
 
-.intro-fade {
-  position: fixed;
-  inset: 0;
-  background: #0b0b1c;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.6s;
-}
-
-.intro-fade.on {
-  opacity: 1;
-}
-
 .px-panel,
 .talk-box {
   background: var(--paper);

@@ -104,6 +104,22 @@ export function drawDoormat(ctx: Ctx): void {
   for (let i = 0; i < 6; i++) rect(ctx, 5, 15 + i * 2, 22, 1, i % 2 ? '#8d6038' : '#c39562');
 }
 
+/** Luneta do píer apontada para o mar */
+export function drawTelescope(ctx: Ctx): void {
+  rect(ctx, 5, 27, 22, 3, 'rgba(12, 30, 56, 0.35)');
+  for (let i = 0; i < 8; i++) {
+    rect(ctx, 14 - i, 12 + i * 2, 3, 2, '#4a2a1c');
+    rect(ctx, 15 + i, 12 + i * 2, 3, 2, '#5f3a26');
+  }
+  rect(ctx, 15, 12, 2, 16, '#3a2016');
+  rect(ctx, 11, -2, 10, 16, INK);
+  rect(ctx, 12, -1, 8, 14, '#c9832a');
+  rect(ctx, 13, -1, 2, 14, '#f0c060');
+  rect(ctx, 10, 10, 12, 6, INK);
+  rect(ctx, 11, 11, 10, 4, '#e9a93c');
+  rect(ctx, 13, 12, 6, 2, '#8fd0f0');
+}
+
 /** Duelo na televisão: dois monstros trocando golpes, em 47 × 26 */
 export function drawTvShow(ctx: Ctx, x: number, y: number, time: number): void {
   rect(ctx, x, y, 47, 26, '#2c4f7a');
@@ -134,6 +150,7 @@ export function drawRug(ctx: Ctx, sheets: Sheets, from: readonly [number, number
 const FINISH = {
   loja: { floor: 32, paper: 672, panel: 0 },
   casa: { floor: 128, paper: 480, panel: 32 },
+  vizinha: { floor: 0, paper: 768, panel: 64 },
 } as const;
 
 export function buildInteriorGround(

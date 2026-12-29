@@ -5,7 +5,7 @@
  * A arte tem 32 px por tile. O chão usa a grade "dupla": cada peça é desenhada
  * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
  */
-import { buildInteriorGround, drawCounterTop, drawDoormat, drawPlaymat, drawRug, drawTvShow, fillShelves } from './interiorArt.ts';
+import { buildInteriorGround, drawCounterTop, drawDoormat, drawPlaymat, drawRug, drawTelescope, drawTvShow, fillShelves } from './interiorArt.ts';
 import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
 import { PROP_WIDTH, type TownMapDef } from './townMaps.ts';
 
@@ -499,6 +499,40 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
         break;
       case 'letreiro':
         objects.push({ y: -1, draw: (ctx) => drawShopBoard(ctx, x * TILE_WORLD, y * TILE_WORLD + 9) });
+        break;
+      case 'luneta':
+        paint(x, y, y, drawTelescope);
+        break;
+      case 'geladeira':
+        add('geladeira', [32, 0, 32, 64], x, y, 0, -34);
+        break;
+      case 'fogao':
+        add('fogao', [0, 8, 32, 42], x, y, 0, -12);
+        break;
+      case 'pia':
+        add('balcao', [64, 139, 32, 21], x, y, 0, -9);
+        add('balcao', [64, 160, 32, 18], x, y, 0, 12);
+        add('balcao', [64, 139, 32, 21], x + 1, y, 0, -9);
+        add('balcao', [64, 192, 32, 18], x + 1, y, 0, 12);
+        add('pia', [32, 40, 32, 24], x, y, 0, -15);
+        break;
+      case 'panelas':
+        add('louca', [160, 32, 32, 32], x, y, 0, 18, -1);
+        break;
+      case 'relogio':
+        objects.push({
+          y,
+          draw: (ctx, time) => {
+            const swing = [0, 1, 2, 1][Math.floor(time * 2) % 4];
+            ctx.drawImage(sheets.relogio, swing * ART, 20, ART, 74, x * TILE_WORLD, y * TILE_WORLD - 23, 16, 37);
+          },
+        });
+        break;
+      case 'sofa-frente':
+        add('sofa', [160, 16, 96, 40], x, y, 0, -10);
+        break;
+      case 'tapete-verde':
+        paint(x, y, -1, (ctx) => drawRug(ctx, sheets, [96, 0], 4, 3));
         break;
       case 'cama':
         // Dois tiles de altura: a cabeceira encosta na parede
