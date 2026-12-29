@@ -227,6 +227,8 @@ function playSide(aId: string, bId: string, cup: CupDef, catalog: Catalog, seed:
     const res = engine.dispatch(chooseAiAction(engine, engine.state.pendingPrompt?.player ?? engine.state.activePlayer));
     if (!res.ok) break;
   }
+  // Empate não elimina ninguém: joga outra
+  if (engine.state.winner === 'draw') return playSide(aId, bId, cup, catalog, seed + 1);
   const { player, opponent } = engine.state.players;
   // Sem vencedor no limite, decide quem tem mais LP
   const first = engine.state.winner ? engine.state.winner === 'player' : player.lp >= opponent.lp;
@@ -255,6 +257,14 @@ export function createRun(cup: CupDef, deck: number[], catalog: Catalog, random:
 
 /** Quem o jogador enfrenta agora */
 export const getRivalId = (run: TournamentRun): string => (run.round === 0 ? run.rivals[0] : run.otherSemi.winner);
+
+/** Empate: a mesma rodada é jogada de novo, com outras cartas. */
+export function replayRound(run: TournamentRun): TournamentRun {
+  if (run.status !== 'aberto') return run;
+  const seeds: [number, number] = [...run.seeds];
+  seeds[run.round] += 1;
+  return { ...run, seeds };
+}
 
 /** Anota o fim da partida atual. */
 export function advanceRun(run: TournamentRun, won: boolean, lp: number): TournamentRun {

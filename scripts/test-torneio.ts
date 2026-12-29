@@ -9,7 +9,7 @@ import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
 import { ALL_DECKS } from '../src/duel/decks.ts';
 import { DuelEngine } from '../src/duel/engine.ts';
-import { adaptDeck, advanceRun, buildEntrantDeck, createRun, CUPS, ENTRANTS, getBannedCards, getOpenCup, getRivalId, titleFlag } from '../src/duel/tournament.ts';
+import { adaptDeck, advanceRun, buildEntrantDeck, createRun, CUPS, ENTRANTS, getBannedCards, getOpenCup, getRivalId, replayRound, titleFlag } from '../src/duel/tournament.ts';
 import { createDefaultSave } from '../src/game/progress.ts';
 
 const { cards } = JSON.parse(fs.readFileSync(new URL('../public/data/cards-fase1.json', import.meta.url), 'utf8')) as CardCatalog;
@@ -72,6 +72,8 @@ for (const cup of CUPS) {
     check([run.rivals[0], run.otherSemi.winner].includes(run.otherFinal.winner), `${cup.id}: outra final inválida`);
     titles[run.otherFinal.winner] = (titles[run.otherFinal.winner] ?? 0) + 1;
     check(getRivalId(run) === run.rivals[0], `${cup.id}: adversário errado na semifinal`);
+    const again = replayRound(run);
+    check(again.round === 0 && again.status === 'aberto' && again.seeds[0] !== run.seeds[0] && getRivalId(again) === run.rivals[0], `${cup.id}: empate não repete a rodada`);
     const final = advanceRun(run, true, 5000);
     check(final.round === 1 && final.status === 'aberto' && getRivalId(final) === run.otherSemi.winner, `${cup.id}: final errada`);
     check(advanceRun(final, true, 100).status === 'campeao', `${cup.id}: título não veio`);

@@ -43,7 +43,7 @@ export interface BoardSnapshot {
   turn: number;
   activePlayer: PlayerId;
   phase: Phase;
-  winner: PlayerId | null;
+  winner: DuelState['winner'];
   logLength: number;
   lp: Record<PlayerId, number>;
   handUids: Record<PlayerId, Set<string>>;
@@ -1003,7 +1003,7 @@ export function playTransitionFx(
   // Disparo sonoro consolidado (sem empilhar ruído excessivo)
   if (nextState.winner && !prev.winner) {
     // Na vitória quem toca é a música (ver duelMain)
-    if (nextState.winner !== 'player') playDefeat();
+    if (nextState.winner === 'opponent') playDefeat();
     return { showcaseMs, activatedCardId };
   }
   // As cenas têm som próprio, no momento do golpe

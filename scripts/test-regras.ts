@@ -28,6 +28,23 @@ const TORRENCIAL = 53582587;
 const SEM_FUNDO = 29401950;
 const CHAMADO = 97077563;
 const EVACUACAO = 94192409;
+const CAPITAO = 2460565;
+const GOBLINS = 78658564;
+const CEIFEIRO = 23205979;
+const LIVRO = 14087893;
+const CROSSOUT = 71044499;
+const CONTROLADOR = 98045062;
+const MACHADO = 40619825;
+const ENTERRO = 70828912;
+const IMPULSO = 70046172;
+const CILINDRO = 62279055;
+const NEGATIVACAO = 14315573;
+const INSETO = 54652250;
+const DRAGAO_LANCA = 31553716;
+const MUDANCA = 4031928;
+const MARSHMALLON = 31305911;
+const FOGO = 46918794;
+const JINZO7 = 32809211;
 
 let uid = 0;
 
@@ -259,6 +276,200 @@ const testes: [string, (c: Cenario) => void][] = [
     assert.equal(c.prompt(), null);
     assert.equal(c.lado('opponent').banished.length, 1);
     assert.equal(c.lado('opponent').lp, 6100);
+  }],
+  ['Capitão Saqueador protege os outros Guerreiros, mas não ele mesmo nem as outras raças', (c) => {
+    c.monstro('player', 0, DRAGAO_BRANCO);
+    const capitao = c.monstro('opponent', 0, CAPITAO);
+    c.monstro('opponent', 1, GUARDIAO);
+    const elfos = c.monstro('opponent', 2, ELFOS);
+    const baixado = c.monstro('opponent', 3, GUARDIAO, 'SET');
+    c.ataca(0);
+    assert.deepEqual(c.engine.state.pendingPrompt?.options.map((o) => o.id), [capitao, elfos, baixado]);
+    c.responde(capitao);
+    assert.equal(c.engine.getAttackTargets('player').length, 3);
+  }],
+  ['Dois Capitães se protegem: não há ataque possível', (c) => {
+    c.monstro('player', 0, DRAGAO_BRANCO);
+    c.monstro('opponent', 0, CAPITAO);
+    c.monstro('opponent', 1, CAPITAO);
+    c.faz({ type: 'TO_BATTLE' });
+    assert.deepEqual(c.engine.getAvailableActions('player').canAttack, []);
+  }],
+  ['Goblins: Defesa só no fim da batalha, travados até passar o próximo turno do dono', (c) => {
+    c.monstro('player', 0, GOBLINS);
+    c.ataca(0);
+    const goblins = c.lado('player').monsters[0]!;
+    assert.equal(goblins.position, 'ATK');
+    c.faz({ type: 'TO_MAIN2' });
+    assert.equal(goblins.position, 'DEF');
+    c.faz({ type: 'END_TURN' });
+    c.faz({ type: 'END_TURN' });
+    assert.equal(c.engine.state.turn, 7);
+    assert.deepEqual(c.engine.getAvailableActions('player').canChangePosition, []);
+    c.faz({ type: 'END_TURN' });
+    c.faz({ type: 'END_TURN' });
+    assert.deepEqual(c.engine.getAvailableActions('player').canChangePosition, [0]);
+  }],
+  ['Goblins: encerrar o turno na batalha ou ter o ataque negado também os vira', (c) => {
+    c.monstro('player', 0, GOBLINS);
+    const trap = c.baixada('opponent', 0, NEGATIVACAO);
+    c.ataca(0);
+    c.responde(trap);
+    assert.equal(c.lado('player').monsters[0]?.position, 'DEF');
+    const outro = new Cenario();
+    outro.monstro('player', 0, GOBLINS);
+    outro.ataca(0);
+    outro.faz({ type: 'END_TURN' });
+    assert.equal(outro.lado('player').monsters[0]?.position, 'DEF');
+  }],
+  ['Ceifeiro: ser alvo de Magia que não é Equipamento o destrói', (c) => {
+    const ceifeiro = c.monstro('player', 0, CEIFEIRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', IMPULSO) });
+    c.responde(ceifeiro);
+    assert.deepEqual(c.campo('player'), []);
+  }],
+  ['Ceifeiro: Equipamento e Mudança de Opinião também o destroem, no Cemitério do dono', (c) => {
+    const meu = c.monstro('player', 0, CEIFEIRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', MACHADO) });
+    c.responde(meu);
+    assert.deepEqual(c.campo('player'), []);
+    assert.equal(c.lado('player').graveyard.length, 2);
+    const dele = c.monstro('opponent', 0, CEIFEIRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', MUDANCA) });
+    c.responde(dele);
+    assert.deepEqual([...c.campo('player'), ...c.campo('opponent')], []);
+    assert.equal(c.lado('opponent').graveyard[0].uid, dele);
+  }],
+  ['Ceifeiro: Cilindro Mágico escolhe o atacante e o destrói', (c) => {
+    c.monstro('player', 0, CEIFEIRO);
+    const trap = c.baixada('opponent', 0, CILINDRO);
+    c.ataca(0);
+    c.responde(trap);
+    assert.equal(c.lado('player').lp, 7700);
+    assert.deepEqual(c.campo('player'), []);
+  }],
+  ['Ceifeiro: o Livro da Lua o vira para baixo antes, e ele fica', (c) => {
+    const ceifeiro = c.monstro('player', 0, CEIFEIRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', LIVRO) });
+    c.responde(ceifeiro);
+    assert.equal(c.lado('player').monsters[0]?.position, 'SET');
+  }],
+  ['Livro da Lua destrói os equipamentos e limpa os bônus', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', MACHADO) });
+    c.responde(elfos);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', IMPULSO) });
+    c.responde(elfos);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', LIVRO) });
+    c.responde(elfos);
+    const slot = c.lado('player').monsters[0]!;
+    assert.deepEqual([slot.position, slot.equippedUids.length, slot.tempAtkMod], ['SET', 0, 0]);
+    assert.ok(c.lado('player').spellsTraps.every((s) => s === null));
+  }],
+  ['Livro da Lua destrói o Enterro Precoce sem levar o monstro junto', (c) => {
+    const revivido = c.cemiterio('player', ELFOS);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', ENTERRO) });
+    c.responde(revivido);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', LIVRO) });
+    c.responde(revivido);
+    assert.deepEqual(c.campo('player'), [ELFOS]);
+    assert.ok(c.lado('player').spellsTraps.every((s) => s === null));
+  }],
+  ['Crossout: monstro de Virar leva as cópias dos dois Decks', (c) => {
+    const alvo = c.monstro('opponent', 0, INSETO, 'SET');
+    c.lado('player').deck.push({ uid: 'copia1', cardId: INSETO, owner: 'player' });
+    c.lado('opponent').deck.push({ uid: 'copia2', cardId: INSETO, owner: 'opponent' }, { uid: 'copia3', cardId: INSETO, owner: 'opponent' });
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', CROSSOUT) });
+    c.responde(alvo);
+    assert.deepEqual([c.lado('player').banished.length, c.lado('opponent').banished.length], [1, 3]);
+    assert.ok([...c.lado('player').deck, ...c.lado('opponent').deck].every((d) => d.cardId !== INSETO));
+    assert.equal(c.prompt(), null);
+  }],
+  ['Crossout: monstro comum não mexe nos Decks', (c) => {
+    const alvo = c.monstro('opponent', 0, ELFOS, 'SET');
+    const antes = c.lado('opponent').deck.length;
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', CROSSOUT) });
+    c.responde(alvo);
+    assert.equal(c.lado('opponent').deck.length, antes);
+    assert.equal(c.lado('opponent').banished.length, 1);
+  }],
+  ['Controlador: com Tributo, toma o monstro, ataca com ele e devolve no fim do turno', (c) => {
+    const tributo = c.monstro('player', 0, SANGAN);
+    c.lado('player').deck.push({ uid: 'busca', cardId: INSETO, owner: 'player' });
+    const dragao = c.monstro('opponent', 0, DRAGAO_BRANCO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', CONTROLADOR) });
+    c.responde('CONTROL');
+    c.responde(tributo);
+    c.responde(dragao);
+    // O efeito do Sangan tributado vem depois
+    assert.equal(c.prompt(), 'SEARCH_DECK_TO_HAND');
+    c.responde(c.engine.state.pendingPrompt!.options[0].id);
+    assert.deepEqual(c.campo('player'), [DRAGAO_BRANCO]);
+    c.ataca(0);
+    assert.equal(c.lado('opponent').lp, 5000);
+    c.faz({ type: 'END_TURN' });
+    assert.deepEqual([c.campo('player'), c.campo('opponent')], [[], [DRAGAO_BRANCO]]);
+  }],
+  ['Controlador: sem monstro para oferecer, só muda a posição', (c) => {
+    const alvo = c.monstro('opponent', 0, ELFOS);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', CONTROLADOR) });
+    assert.equal(c.prompt(), 'ENEMY_CONTROLLER_TARGET');
+    c.responde(alvo);
+    assert.equal(c.lado('opponent').monsters[0]?.position, 'DEF');
+  }],
+  ['Controlador: tomar o atacante no meio do ataque interrompe a batalha', (c) => {
+    const atacante = c.monstro('player', 0, DRAGAO_BRANCO);
+    const defensor = c.monstro('opponent', 0, ELFOS);
+    const magia = c.baixada('opponent', 0, CONTROLADOR);
+    c.ataca(0);
+    c.responde(defensor);
+    c.responde(magia);
+    c.responde('CONTROL');
+    c.responde(defensor);
+    c.responde(atacante);
+    assert.equal(c.prompt(), null);
+    assert.deepEqual([c.lado('player').lp, c.lado('opponent').lp], [8000, 8000]);
+    assert.deepEqual([c.campo('player'), c.campo('opponent')], [[], [DRAGAO_BRANCO]]);
+    c.faz({ type: 'END_TURN' });
+    assert.deepEqual(c.campo('player'), [DRAGAO_BRANCO]);
+  }],
+  ['Controlador: recuperar um monstro emprestado o deixa em casa', (c) => {
+    const dragao = c.monstro('opponent', 0, DRAGAO_BRANCO);
+    const elfos = c.monstro('opponent', 1, ELFOS);
+    const magia = c.baixada('opponent', 0, CONTROLADOR);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', MUDANCA) });
+    c.responde(dragao);
+    c.ataca(0);
+    c.responde(elfos);
+    c.responde(magia);
+    c.responde('CONTROL');
+    c.responde(elfos);
+    c.responde(dragao);
+    c.faz({ type: 'END_TURN' });
+    assert.deepEqual([c.campo('player'), c.campo('opponent')], [[], [DRAGAO_BRANCO]]);
+  }],
+  ['Os dois com 0 LP é empate', (c) => {
+    c.lado('player').lp = 500;
+    c.lado('opponent').lp = 1000;
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', FOGO) });
+    assert.equal(c.engine.state.winner, 'draw');
+  }],
+  ['Dano de batalha letal vence antes do dano do Marshmallon', (c) => {
+    c.lado('player').lp = 800;
+    c.lado('opponent').lp = 100;
+    c.monstro('player', 0, DRAGAO_LANCA);
+    const alvo = c.monstro('opponent', 0, MARSHMALLON, 'SET');
+    c.ataca(0);
+    c.responde(alvo);
+    assert.equal(c.engine.state.winner, 'player');
+  }],
+  ['Atacante direto passa pela proteção de dois Capitães', (c) => {
+    c.monstro('player', 0, JINZO7);
+    c.monstro('opponent', 0, CAPITAO);
+    c.monstro('opponent', 1, CAPITAO);
+    c.ataca(0);
+    c.responde('DIRECT');
+    assert.equal(c.lado('opponent').lp, 7500);
   }],
 ];
 

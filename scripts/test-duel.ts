@@ -111,6 +111,7 @@ async function main(): Promise<void> {
   }
 
   let totalTurns = 0;
+  let draws = 0;
   const promptTotals: Record<DuelPromptKind, number> = {
     SELECT_TRIBUTES: 0,
     SELECT_MONSTER_TARGET: 0,
@@ -120,6 +121,7 @@ async function main(): Promise<void> {
     SELECT_SUMMON_POSITION: 0,
     SELECT_DECK_CARD: 0,
     SELECT_ATTACK_TARGET: 0,
+    SELECT_EFFECT: 0,
     RESPONSE_WINDOW: 0,
   };
 
@@ -159,8 +161,8 @@ async function main(): Promise<void> {
       );
     }
 
-    const winnerDeckName = engine.state.winner === 'player' ? deckA.name : deckB.name;
-    winsByDeck[winnerDeckName] += 1;
+    if (engine.state.winner === 'draw') draws += 1;
+    else winsByDeck[engine.state.winner === 'player' ? deckA.name : deckB.name] += 1;
     totalTurns += engine.state.turn;
 
     for (const key of Object.keys(promptTotals) as DuelPromptKind[]) {
@@ -204,7 +206,7 @@ async function main(): Promise<void> {
 
   console.log(`=== Teste de Duelo Automatizado (${TOTAL_GAMES}/${TOTAL_GAMES} presets + ${npcMatchesOk}/${ALL_NPCS.length} NPCs concluídas sem erros) ===`);
   console.log(`Catálogo carregado: ${Object.keys(catalog.cards).length} cartas 100% PT-BR (100% cobertas pelos ${PACKS.length} pacotes)`);
-  console.log('Vitórias por deck:', winsByDeck);
+  console.log('Vitórias por deck:', winsByDeck, `• empates: ${draws}`);
   console.log(`Média de turnos por partida: ${(totalTurns / TOTAL_GAMES).toFixed(1)}`);
   console.log('Prompts exercitados:', promptTotals);
 }

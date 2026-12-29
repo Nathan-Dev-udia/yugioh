@@ -52,5 +52,5 @@ export function getNews(save: SaveData, max = 4): NewsItem[] {
 /** Linha de placar no rodapé do jornal */
 export function getStandings(save: SaveData): string {
   const beaten = ALL_NPCS.filter((n) => save.defeatedNpcs.includes(n.id)).length;
-  return `Sua campanha: ${save.wins} vitórias, ${save.losses} derrotas, ${beaten} de ${ALL_NPCS.length} duelistas vencidos.`;
+  return `Sua campanha: ${save.wins} vitórias, ${save.losses} derrotas, ${save.draws > 0 ? `${save.draws} ${save.draws === 1 ? 'empate' : 'empates'}, ` : ''}${beaten} de ${ALL_NPCS.length} duelistas vencidos.`;
 }

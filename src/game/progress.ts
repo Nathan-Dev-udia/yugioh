@@ -10,7 +10,8 @@ import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
-import { advanceRun, CUP_DP, getCup, titleFlag, type TournamentRun } from '../duel/tournament.ts';
+import type { DuelResult } from '../duel/types.ts';
+import { advanceRun, CUP_DP, getCup, replayRound, titleFlag, type TournamentRun } from '../duel/tournament.ts';
 import type { Facing } from '../world/pixelSprites.ts';
 import type { WorldNodeDef } from '../world/worldData.ts';
 
@@ -18,6 +19,7 @@ export const SAVE_STORAGE_KEY = 'projeto-yugi-save-v1';
 
 export const REWARD_DP_WIN = 300;
 export const REWARD_DP_LOSS = 100;
+export const REWARD_DP_DRAW = 200;
 export const MIN_DECK_SIZE = 30;
 export const MAX_DECK_SIZE = 40;
 export const MAX_COPIES_PER_CARD = 3;
@@ -43,6 +45,7 @@ export interface SaveData {
   activeDeckId: string;
   wins: number;
   losses: number;
+  draws: number;
   packsOpened: number;
   defeatedNpcs: string[];
   badges: string[];
@@ -103,6 +106,7 @@ export function createDefaultSave(): SaveData {
     activeDeckId: 'deck-1',
     wins: 0,
     losses: 0,
+    draws: 0,
     packsOpened: 0,
     defeatedNpcs: [],
     badges: [],
@@ -161,6 +165,7 @@ export function loadProgress(): SaveData {
       activeDeckId,
       wins: Number(parsed.wins ?? 0),
       losses: Number(parsed.losses ?? 0),
+      draws: Number(parsed.draws ?? 0),
       packsOpened: Number(parsed.packsOpened ?? 0),
       defeatedNpcs: Array.isArray(parsed.defeatedNpcs) ? parsed.defeatedNpcs : [],
       badges: Array.isArray(parsed.badges) ? parsed.badges : [],
@@ -233,11 +238,12 @@ export function addCardsToCollection(data: SaveData, cardIds: number[]): number[
   return newIds;
 }
 
-export function recordDuelResult(won: boolean): { rewardDp: number; data: SaveData } {
+export function recordDuelResult(result: DuelResult): { rewardDp: number; data: SaveData } {
   const data = loadProgress();
-  const rewardDp = won ? REWARD_DP_WIN : REWARD_DP_LOSS;
+  const rewardDp = result === 'draw' ? REWARD_DP_DRAW : result === 'player' ? REWARD_DP_WIN : REWARD_DP_LOSS;
   data.dp += rewardDp;
-  if (won) data.wins += 1;
+  if (result === 'draw') data.draws += 1;
+  else if (result === 'player') data.wins += 1;
   else data.losses += 1;
   saveProgress(data);
   return { rewardDp, data };
@@ -285,6 +291,15 @@ export function markTournamentSeen(): SaveData {
   if (data.tournament) data.tournament.news = false;
   saveProgress(data);
   return data;
+}
+
+/** Empate na copa: conta no placar, não paga DP e a rodada recomeça. */
+export function recordTournamentDraw(): TournamentRun | null {
+  const data = loadProgress();
+  data.draws += 1;
+  data.tournament = data.tournament && replayRound(data.tournament);
+  saveProgress(data);
+  return data.tournament;
 }
 
 /** Fim de uma partida de torneio: avança a chave, paga os DP e entrega o prêmio do primeiro título. */
@@ -389,7 +404,7 @@ export function savePlayerProfile(profile: PlayerProfile): SaveData {
 /** Só um jogo recém-criado pode escolher o deck inicial; assim ninguém perde cartas nem decks. */
 export function canChooseStarter(data: SaveData): boolean {
   const initial = createDefaultSave();
-  const untouched = (['dp', 'collection', 'savedDecks', 'wins', 'losses', 'packsOpened', 'defeatedNpcs', 'openedChests'] as const).every(
+  const untouched = (['dp', 'collection', 'savedDecks', 'wins', 'losses', 'draws', 'packsOpened', 'defeatedNpcs', 'openedChests'] as const).every(
     (key) => JSON.stringify(data[key]) === JSON.stringify(initial[key]),
   );
   return data.player === null && untouched;

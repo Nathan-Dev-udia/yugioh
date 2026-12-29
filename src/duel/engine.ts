@@ -26,6 +26,7 @@ import type {
   DuelEventLog,
   DuelPrompt,
   DuelPromptKind,
+  DuelResult,
   DuelState,
   MonsterSlot,
   PlayerId,
@@ -93,6 +94,7 @@ function emptyPromptHistory(): Record<DuelPromptKind, number> {
     SELECT_SUMMON_POSITION: 0,
     SELECT_DECK_CARD: 0,
     SELECT_ATTACK_TARGET: 0,
+    SELECT_EFFECT: 0,
     RESPONSE_WINDOW: 0,
   };
 }
@@ -405,6 +407,19 @@ export class DuelEngine implements CardLookup {
     );
   }
 
+  /** Monstros que o atacante pode escolher: o Capitão Saqueador protege os outros Guerreiros do lado dele. */
+  public getAttackTargets(attackerOwner: PlayerId): { slotIndex: number; slot: MonsterSlot }[] {
+    const defenders = this.getAllMonsters().filter((m) => m.owner !== attackerOwner);
+    const faceUp = defenders.filter((m) => m.slot.position !== 'SET');
+    const captains = faceUp.filter((m) => this.getCard(m.slot.card.cardId).effectId === 'on_summon_special_hand_lv4');
+    return defenders.filter(
+      (m) =>
+        m.slot.position === 'SET' ||
+        this.getCard(m.slot.card.cardId).race !== 'Warrior' ||
+        !captains.some((c) => c.slot !== m.slot),
+    );
+  }
+
   private getMonsterController(uid: string): PlayerId | null {
     const found = this.findMonsterByUid(uid);
     return found ? found.owner : null;
@@ -529,9 +544,11 @@ export class DuelEngine implements CardLookup {
     } else if (phase === 'BATTLE') {
       const blocked = this.hasSwordsBlocking(player);
       if (!blocked) {
+        const hasTarget = this.countMonsters(opp) === 0 || this.getAttackTargets(player).length > 0;
         for (let i = 0; i < 5; i++) {
           const m = ps.monsters[i];
-          if (m && m.position === 'ATK' && !m.hasAttacked) {
+          const canReach = hasTarget || (m && this.getCard(m.card.cardId).effectId === 'direct_attacker');
+          if (m && m.position === 'ATK' && !m.hasAttacked && canReach) {
             empty.canAttack.push(i);
           }
         }
@@ -659,6 +676,7 @@ export class DuelEngine implements CardLookup {
         if (!avail.canToMain2) {
           return { ok: false, error: 'Não é possível ir para a Fase Principal 2 agora.' };
         }
+        this.finishBattlePhase();
         this.state.phase = 'MAIN2';
         this.addLog(`${this.state.players[player].name} entrou na Fase Principal 2.`, 'info');
         return { ok: true };
@@ -748,7 +766,7 @@ export class DuelEngine implements CardLookup {
     return true;
   }
 
-  private finishDuel(winner: PlayerId, reason: string): void {
+  private finishDuel(winner: DuelResult, reason: string): void {
     if (this.state.winner) return;
     this.state.winner = winner;
     this.state.winReason = reason;
@@ -756,7 +774,8 @@ export class DuelEngine implements CardLookup {
     this.pendingTriggers = [];
     this.pendingBattle = null;
     this.pendingBattleEnd = null;
-    this.addLog(`FIM DE DUELO! Vitória de ${this.state.players[winner].name} — ${reason}`, 'end');
+    const outcome = winner === 'draw' ? 'Empate' : `Vitória de ${this.state.players[winner].name}`;
+    this.addLog(`FIM DE DUELO! ${outcome} — ${reason}`, 'end');
   }
 
   private checkLpWinner(): void {
@@ -764,7 +783,7 @@ export class DuelEngine implements CardLookup {
     const pLp = this.state.players.player.lp;
     const oLp = this.state.players.opponent.lp;
     if (pLp <= 0 && oLp <= 0) {
-      this.finishDuel(this.state.activePlayer, 'Ambos chegaram a 0 LP!');
+      this.finishDuel('draw', 'Os dois jogadores chegaram a 0 LP ao mesmo tempo!');
     } else if (oLp <= 0) {
       this.finishDuel('player', 'Os Pontos de Vida do oponente chegaram a 0!');
     } else if (pLp <= 0) {
@@ -853,7 +872,7 @@ export class DuelEngine implements CardLookup {
     return out;
   }
 
-  private detachAndDestroyEquipsForMonster(monsterUid: string): void {
+  private detachAndDestroyEquipsForMonster(monsterUid: string, reason = 'monstro equipado saiu do campo'): void {
     const toDestroy: { owner: PlayerId; slotIndex: number }[] = [];
     for (const owner of ['player', 'opponent'] as const) {
       const sts = this.state.players[owner].spellsTraps;
@@ -865,8 +884,58 @@ export class DuelEngine implements CardLookup {
       }
     }
     for (const d of toDestroy) {
-      this.sendSTToGraveyard(d.owner, d.slotIndex, 'monstro equipado saiu do campo');
+      this.sendSTToGraveyard(d.owner, d.slotIndex, reason);
     }
+  }
+
+  /** Vira para baixo: o monstro perde equipamentos, contadores e tudo o que valia só para ele com a face para cima. */
+  private turnFaceDown(slot: MonsterSlot): void {
+    const reason = 'monstro equipado foi virado para baixo';
+    slot.position = 'SET';
+    slot.counters = 0;
+    slot.tempAtkMod = 0;
+    slot.tempDefMod = 0;
+    slot.halveOriginalAtkUntilEnd = false;
+    slot.cannotChangePosUntilTurn = 0;
+    this.detachAndDestroyEquipsForMonster(slot.card.uid, reason);
+
+    // O vínculo do monstro revivido acaba sem destruí-lo; o Chamado dos Assombrados fica em campo, sem efeito
+    const link = slot.linkedTrapUid ? this.findSpellTrapByUid(slot.linkedTrapUid) : null;
+    slot.linkedTrapUid = undefined;
+    if (!link) return;
+    link.slot.linkedMonsterUid = undefined;
+    if (isEquipSpell(this.getCard(link.slot.card.cardId))) this.sendSTToGraveyard(link.owner, link.slotIndex, reason);
+  }
+
+  /** Ceifeiro de Espíritos: destruído depois de resolver um efeito que o escolheu como alvo com a face para cima. */
+  private destroyTargetedReaper(uid: string): void {
+    const found = this.findMonsterByUid(uid);
+    if (!found || found.slot.position === 'SET') return;
+    const def = this.getCard(found.slot.card.cardId);
+    if (def.effectId === 'spirit_reaper') {
+      this.sendMonsterToGraveyard(found.owner, found.slotIndex, `${def.name} foi alvo de um efeito`);
+    }
+  }
+
+  /** Passa o monstro para `caster` até a Fase Final. */
+  private takeControl(caster: PlayerId, uid: string): void {
+    const target = this.findMonsterByUid(uid);
+    const emptySlot = this.findEmptyMonsterSlot(caster);
+    if (!target || target.owner === caster || emptySlot === -1) return;
+    const { slot } = target;
+    // Se o controle já era emprestado, volta para quem o tinha antes de tudo
+    const home = slot.controlReturnsTo ?? target.owner;
+    this.state.players[target.owner].monsters[target.slotIndex] = null;
+    slot.controlReturnsTo = home === caster ? undefined : home;
+    this.state.players[caster].monsters[emptySlot] = slot;
+    this.addLog(`${this.state.players[caster].name} tomou controle de ${this.getCard(slot.card.cardId).name} até o fim do turno!`, 'spell');
+  }
+
+  /** Atacante que saiu da Posição de Ataque ou trocou de lado: a batalha acaba ali. */
+  private stopAttackOf(uid: string): void {
+    if (this.pendingBattle?.attackerUid !== uid) return;
+    this.addLog('O ataque foi interrompido!', 'battle');
+    this.pendingBattle = null;
   }
 
   private clearLinkedTrapForMonster(slot: MonsterSlot): void {
@@ -944,6 +1013,18 @@ export class DuelEngine implements CardLookup {
     this.state.players[slot.card.owner].banished.push(slot.card);
     this.addLog(`${def.name} foi BANIDO (${reason}).`, 'info');
     return slot.card;
+  }
+
+  /** Os dois Decks são revelados, por isso os dois são embaralhados depois. */
+  private banishCopiesFromDecks(def: CardDef): void {
+    for (const owner of ['player', 'opponent'] as const) {
+      const ps = this.state.players[owner];
+      const copies = ps.deck.filter((c) => c.cardId === def.id);
+      ps.deck = ps.deck.filter((c) => c.cardId !== def.id);
+      ps.banished.push(...copies);
+      this.shuffle(ps.deck);
+      this.addLog(`${ps.name} revelou o Deck: ${copies.length} cópia(s) de ${def.name} banida(s).`, 'spell');
+    }
   }
 
   private bounceMonster(owner: PlayerId, slotIndex: number, reason: string): CardInstance | null {
@@ -1818,18 +1899,23 @@ export class DuelEngine implements CardLookup {
         break;
       }
       case 'enemy_controller': {
-        const options = this.buildFaceUpMonsterOptions(caster, opp);
-        if (options.length === 0) break;
+        if (this.countMonsters(caster) === 0) {
+          this.openEnemyControllerTarget(caster, 'ENEMY_CONTROLLER_TARGET', resumeBattle);
+          break;
+        }
         this.setPrompt({
-          kind: 'SELECT_MONSTER_TARGET',
+          kind: 'SELECT_EFFECT',
           player: caster,
-          title: `${def.name}: mude a posição de 1 monstro do oponente`,
-          description: 'Troca Ataque ↔ Defesa.',
+          title: `${def.name}: escolha 1 efeito`,
+          description: 'Só um dos dois é usado.',
           minSelect: 1,
           maxSelect: 1,
-          options,
+          options: [
+            { id: 'POSITION', label: 'Mudar a posição', detail: 'Ataque ↔ Defesa de 1 monstro do oponente' },
+            { id: 'CONTROL', label: 'Tomar o controle', detail: 'Oferece 1 monstro seu; dura até a Fase Final' },
+          ],
           canCancel: false,
-          context: { type: 'ENEMY_CONTROLLER_TARGET', caster, resumeBattle },
+          context: { type: 'ENEMY_CONTROLLER_MODE', caster, resumeBattle },
         });
         break;
       }
@@ -1994,6 +2080,27 @@ export class DuelEngine implements CardLookup {
     };
   }
 
+  private openEnemyControllerTarget(
+    caster: PlayerId,
+    type: 'ENEMY_CONTROLLER_TARGET' | 'ENEMY_CONTROLLER_TAKE',
+    resumeBattle: boolean,
+  ): void {
+    const options = this.buildFaceUpMonsterOptions(caster, getOpponent(caster));
+    if (options.length === 0) return;
+    const take = type === 'ENEMY_CONTROLLER_TAKE';
+    this.setPrompt({
+      kind: 'SELECT_MONSTER_TARGET',
+      player: caster,
+      title: `Controlador de Inimigos: ${take ? 'tome o controle' : 'mude a posição'} de 1 monstro do oponente`,
+      description: take ? 'O controle volta na Fase Final.' : 'Troca Ataque ↔ Defesa.',
+      minSelect: 1,
+      maxSelect: 1,
+      options,
+      canCancel: false,
+      context: { type, caster, resumeBattle },
+    });
+  }
+
   private buildFaceUpMonsterOptions(viewer: PlayerId, onlyOwner?: PlayerId): PromptOption[] {
     return this.getAllMonsters()
       .filter((m) => m.slot.position !== 'SET' && (!onlyOwner || m.owner === onlyOwner))
@@ -2107,9 +2214,9 @@ export class DuelEngine implements CardLookup {
     const slot = this.state.players[attackerOwner].monsters[attackerSlot]!;
     const atkDef = this.getCard(slot.card.cardId);
     const opp = getOpponent(attackerOwner);
-    const options: PromptOption[] = this.getAllMonsters()
-      .filter((m) => m.owner === opp)
-      .map((m) => this.makeMonsterOption(opp, m.slotIndex, attackerOwner));
+    const targets = this.getAttackTargets(attackerOwner);
+    const protectedCount = this.countMonsters(opp) - targets.length;
+    const options: PromptOption[] = targets.map((m) => this.makeMonsterOption(opp, m.slotIndex, attackerOwner));
 
     if (atkDef.effectId === 'direct_attacker') {
       options.unshift({
@@ -2125,7 +2232,7 @@ export class DuelEngine implements CardLookup {
       player: attackerOwner,
       title: replay
         ? `O campo mudou! Novo alvo para ${atkDef.name}`
-        : `Escolha o alvo de ataque de ${atkDef.name}`,
+        : `Escolha o alvo de ataque de ${atkDef.name}${protectedCount > 0 ? ' (o Capitão Saqueador protege os outros Guerreiros)' : ''}`,
       description: `ATK efetivo: ${this.getEffectiveAtk(slot)}.${replay ? ' Cancele para desistir do ataque.' : ''}`,
       minSelect: 1,
       maxSelect: 1,
@@ -2278,7 +2385,7 @@ export class DuelEngine implements CardLookup {
         options.push({
           id: st.card.uid,
           label: `Ativar ${stDef.name} (S${i + 1})`,
-          detail: 'Muda a posição de 1 monstro do oponente',
+          detail: 'Muda a posição de 1 monstro ou, com um Tributo, toma o controle',
           cardId: stDef.id,
           uid: st.card.uid,
           owner: responder,
@@ -2333,6 +2440,14 @@ export class DuelEngine implements CardLookup {
 
     if (fieldChanged && canStillAttack) {
       this.addLog('O campo do defensor mudou: o ataque é refeito (replay)!', 'battle');
+      const canChoose =
+        this.getAttackTargets(battle.attackerOwner).length > 0 ||
+        this.getCard(attacker.slot.card.cardId).effectId === 'direct_attacker';
+      if (now.length > 0 && !canChoose) {
+        this.addLog('Não sobrou alvo que possa ser atacado: o ataque termina.', 'battle');
+        this.drainPendingTriggers();
+        return;
+      }
       if (now.length > 0) {
         this.openAttackTargetPrompt(battle.attackerOwner, attacker.slotIndex, true);
         return;
@@ -2360,6 +2475,7 @@ export class DuelEngine implements CardLookup {
     const opp = getOpponent(battle.attackerOwner);
     let damageDealtToDefender = 0;
     let wasDirectAttack = false;
+    let marshmallonHit = false;
     const end: PendingBattleEnd = {
       attackerUid: battle.attackerUid,
       destroyed: [],
@@ -2403,10 +2519,7 @@ export class DuelEngine implements CardLookup {
             cardUid: defSlot.card.uid,
           });
         }
-        if (defDef.effectId === 'marshmallon') {
-          this.state.players[battle.attackerOwner].lp = Math.max(0, this.state.players[battle.attackerOwner].lp - 1000);
-          this.addLog(`Marshmallon causou 1000 de dano em ${this.state.players[battle.attackerOwner].name}! LP: ${this.state.players[battle.attackerOwner].lp}`, 'damage');
-        }
+        marshmallonHit = defDef.effectId === 'marshmallon';
       }
 
       const waboku = this.state.players[defFound.owner].wabokuActive;
@@ -2489,6 +2602,15 @@ export class DuelEngine implements CardLookup {
       }
     }
 
+    // O dano de batalha vem primeiro: quem já venceu nele não sofre os efeitos seguintes
+    this.checkLpWinner();
+    if (marshmallonHit && !this.state.winner) {
+      const attackerState = this.state.players[battle.attackerOwner];
+      attackerState.lp = Math.max(0, attackerState.lp - 1000);
+      this.addLog(`Marshmallon causou 1000 de dano em ${attackerState.name}! LP: ${attackerState.lp}`, 'damage');
+      this.checkLpWinner();
+    }
+
     if (damageDealtToDefender > 0 && !this.state.winner) {
       if (atkDef.effectId === 'piercing_draw_1' || atkDef.effectId === 'battle_damage_draw_1') {
         this.addLog(`${atkDef.name} permitiu comprar 1 carta!`, 'spell');
@@ -2504,7 +2626,6 @@ export class DuelEngine implements CardLookup {
       }
     }
 
-    this.checkLpWinner();
     if (this.state.winner) return;
     this.pendingBattleEnd = end;
     this.continueBattleEnd();
@@ -2549,10 +2670,6 @@ export class DuelEngine implements CardLookup {
       if (atkDef.effectId === 'spear_dragon' && atkAfter.slot.position === 'ATK') {
         atkAfter.slot.position = 'DEF';
         this.addLog(`${atkDef.name} mudou para Posição de Defesa após atacar.`, 'info');
-      } else if (atkDef.effectId === 'goblin_attack_force' && atkAfter.slot.position === 'ATK') {
-        atkAfter.slot.position = 'DEF';
-        atkAfter.slot.cannotChangePosUntilTurn = this.state.turn + 2;
-        this.addLog(`${atkDef.name} mudou para Defesa (bloqueado até o próximo turno).`, 'info');
       }
       if (end.bounceAttacker) {
         this.bounceMonster(atkAfter.owner, atkAfter.slotIndex, 'Barreira Ilusória');
@@ -2809,9 +2926,7 @@ export class DuelEngine implements CardLookup {
           const eqDef = this.getCard(st.card.cardId);
           const mDef = this.getCard(target.slot.card.cardId);
           this.addLog(`${eqDef.name} equipado em ${mDef.name} (ATK efetivo: ${this.getEffectiveAtk(target.slot)}).`, 'spell');
-          if (mDef.effectId === 'spirit_reaper') {
-            this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'efeito do Ceifeiro de Espíritos (alvo)');
-          }
+          this.destroyTargetedReaper(target.slot.card.uid);
         }
         this.drainPendingTriggers();
         return { ok: true };
@@ -2888,14 +3003,45 @@ export class DuelEngine implements CardLookup {
       case 'BOOK_OF_MOON_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
         if (target) {
-          target.slot.position = 'SET';
           const mDef = this.getCard(target.slot.card.cardId);
           this.addLog(`Livro da Lua colocou ${mDef.name} em Defesa (Baixada).`, 'spell');
-          if (this.pendingBattle && this.pendingBattle.attackerUid === target.slot.card.uid) {
-            this.addLog('O ataque foi interrompido porque o atacante foi virado para baixo!', 'battle');
-            this.pendingBattle = null;
-          }
+          this.turnFaceDown(target.slot);
+          this.stopAttackOf(target.slot.card.uid);
         }
+        if (ctx.resumeBattle) this.resumePendingBattleIfAny();
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'ENEMY_CONTROLLER_MODE': {
+        if (unique[0] === 'POSITION') {
+          this.openEnemyControllerTarget(ctx.caster, 'ENEMY_CONTROLLER_TARGET', ctx.resumeBattle);
+          return { ok: true };
+        }
+        const own = this.getAllMonsters().filter((m) => m.owner === ctx.caster);
+        this.setPrompt({
+          kind: 'SELECT_TRIBUTES',
+          player: ctx.caster,
+          title: 'Controlador de Inimigos: ofereça 1 monstro como Tributo',
+          description: 'Depois você escolhe o monstro que vai controlar até a Fase Final.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: own.map((m) => this.makeMonsterOption(m.owner, m.slotIndex, ctx.caster)),
+          canCancel: false,
+          context: { ...ctx, type: 'ENEMY_CONTROLLER_TRIBUTE' },
+        });
+        return { ok: true };
+      }
+      case 'ENEMY_CONTROLLER_TRIBUTE': {
+        const tribute = this.findMonsterByUid(unique[0]);
+        if (tribute) this.sendMonsterToGraveyard(tribute.owner, tribute.slotIndex, 'tributo');
+        // Um equipamento do tributo pode ter encerrado o duelo
+        if (!this.state.winner) this.openEnemyControllerTarget(ctx.caster, 'ENEMY_CONTROLLER_TAKE', ctx.resumeBattle);
+        return { ok: true };
+      }
+      case 'ENEMY_CONTROLLER_TAKE': {
+        this.takeControl(ctx.caster, unique[0]);
+        this.stopAttackOf(unique[0]);
+        this.destroyTargetedReaper(unique[0]);
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
         return { ok: true };
@@ -2906,10 +3052,8 @@ export class DuelEngine implements CardLookup {
           target.slot.position = target.slot.position === 'ATK' ? 'DEF' : 'ATK';
           const mDef = this.getCard(target.slot.card.cardId);
           this.addLog(`Controlador de Inimigos mudou ${mDef.name} para ${target.slot.position === 'ATK' ? 'Ataque' : 'Defesa'}.`, 'spell');
-          if (this.pendingBattle && this.pendingBattle.attackerUid === target.slot.card.uid && target.slot.position !== 'ATK') {
-            this.addLog('O ataque foi interrompido!', 'battle');
-            this.pendingBattle = null;
-          }
+          if (target.slot.position !== 'ATK') this.stopAttackOf(target.slot.card.uid);
+          this.destroyTargetedReaper(target.slot.card.uid);
         }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
@@ -2920,6 +3064,7 @@ export class DuelEngine implements CardLookup {
         if (target) {
           target.slot.tempAtkMod += ctx.amount;
           this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} ATK (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
+          this.destroyTargetedReaper(target.slot.card.uid);
         }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
@@ -2930,6 +3075,7 @@ export class DuelEngine implements CardLookup {
         if (target) {
           target.slot.tempDefMod += ctx.amount;
           this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} DEF (DEF ${this.getEffectiveDef(target.slot)}).`, 'spell');
+          this.destroyTargetedReaper(target.slot.card.uid);
         }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
@@ -2940,30 +3086,26 @@ export class DuelEngine implements CardLookup {
         if (target) {
           target.slot.halveOriginalAtkUntilEnd = true;
           this.addLog(`${ctx.label}: ATK original de ${this.getCard(target.slot.card.cardId).name} caiu pela metade (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
+          this.destroyTargetedReaper(target.slot.card.uid);
         }
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
         this.drainPendingTriggers();
         return { ok: true };
       }
       case 'CHANGE_OF_HEART_TARGET': {
-        const target = this.findMonsterByUid(unique[0]);
-        const emptySlot = this.findEmptyMonsterSlot(ctx.caster);
-        if (target && target.owner !== ctx.caster && emptySlot !== -1) {
-          const origOwner = target.owner;
-          const slot = target.slot;
-          this.state.players[origOwner].monsters[target.slotIndex] = null;
-          slot.controlReturnsTo = origOwner;
-          slot.hasAttacked = false;
-          this.state.players[ctx.caster].monsters[emptySlot] = slot;
-          this.addLog(`${this.state.players[ctx.caster].name} tomou controle de ${this.getCard(slot.card.cardId).name} até o fim do turno!`, 'spell');
-        }
+        this.takeControl(ctx.caster, unique[0]);
+        this.destroyTargetedReaper(unique[0]);
+        this.drainPendingTriggers();
         return { ok: true };
       }
       case 'NOBLEMAN_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
         if (target) {
+          const def = this.getCard(target.slot.card.cardId);
           this.banishMonster(target.owner, target.slotIndex, 'O Nobre de Crossout');
+          if (def.type.startsWith('Flip')) this.banishCopiesFromDecks(def);
         }
+        this.drainPendingTriggers();
         return { ok: true };
       }
       case 'DESTROY_ST_TARGET': {
@@ -3186,6 +3328,7 @@ export class DuelEngine implements CardLookup {
           }
           this.pendingBattle = null;
           this.checkLpWinner();
+          if (!this.state.winner) this.destroyTargetedReaper(ctx.attackerUid);
           this.drainPendingTriggers();
         } else if (stDef.effectId === 'sakuretsu_armor') {
           this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
@@ -3200,6 +3343,8 @@ export class DuelEngine implements CardLookup {
           this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
           this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}! Fase de Batalha encerrada.`, 'trap');
           this.pendingBattle = null;
+          this.destroyTargetedReaper(ctx.attackerUid);
+          this.finishBattlePhase();
           this.state.phase = 'MAIN2';
           this.drainPendingTriggers();
         } else if (stDef.effectId === 'waboku') {
@@ -3246,8 +3391,21 @@ export class DuelEngine implements CardLookup {
     this.maybeOpenSummonResponse(caster, slot, slotIndex, 'special');
   }
 
+  /** Fim da Fase de Batalha: a Força de Ataque dos Goblins que atacou vai para Defesa. */
+  private finishBattlePhase(): void {
+    for (const { slot } of this.getAllMonsters()) {
+      const def = this.getCard(slot.card.cardId);
+      if (def.effectId !== 'goblin_attack_force' || !slot.hasAttacked || slot.position !== 'ATK') continue;
+      slot.position = 'DEF';
+      // Travada durante todo o próximo turno de quem atacou, que é o turno atual + 2
+      slot.cannotChangePosUntilTurn = this.state.turn + 3;
+      this.addLog(`${def.name} foi para Defesa e só pode mudar de posição depois do seu próximo turno.`, 'info');
+    }
+  }
+
   /** Fase Final: descarta até o limite de cartas na mão antes de passar o turno. */
   private startEndPhase(): void {
+    if (this.state.phase === 'BATTLE') this.finishBattlePhase();
     const player = this.state.activePlayer;
     const ps = this.state.players[player];
     const excess = ps.hand.length - HAND_LIMIT;

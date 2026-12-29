@@ -180,7 +180,21 @@ Issue #30. Um duelo já em andamento, um turno para vencer, sem sorte envolvida.
 - **Regras da tela:** o texto conta tudo o que o adversário tem, inclusive a carta baixada. Encerrar o turno é não resolver, sem perder nada nem contar derrota. Há Recomeçar e três dicas; a última é a solução.
 - **Criar outro desafio:** acrescentar um item em `src/duel/puzzles.ts`. A página abre em `/duelo.html?desafio=<id>&from=mapa`.
 - **Teste:** `npm run test:desafios` procura uma solução que funcione contra qualquer resposta do adversário (`src/duel/puzzleSolver.ts`) e confere se o texto avisa de tudo e se nenhuma carta sobra sem ser despiste declarado. Com `-- --solucoes`, mostra o passo a passo.
-- **Ligação com a #8:** cartas com efeito incompleto são recusadas pelo teste. Ao corrigir cada uma na #8, tirar da lista `UNRELIABLE` em `scripts/test-desafios.ts`.
+- **Cartas com efeito diferente do texto** são recusadas pelo teste (lista `UNRELIABLE` em `scripts/test-desafios.ts`). As seis da #8 já saíram; resta o Anel da Destruição.
+
+## 27. Efeitos corrigidos e empate (29/12/2026)
+
+Issue #8. Cada caso tem teste em `scripts/test-regras.ts` (agora 33).
+
+- **Capitão Saqueador:** protege de ataques os outros Guerreiros com a face para cima do mesmo lado. Dois Capitães se protegem e travam os ataques. A regra fica em `getAttackTargets`, usada pelo motor e pela IA.
+- **Força de Ataque dos Goblins:** vai para Defesa no fim da Fase de Batalha (antes era logo após o ataque) e fica travada até passar o próximo turno de quem atacou.
+- **Ceifeiro de Espíritos:** é destruído por qualquer efeito que o escolha como alvo com a face para cima, inclusive Cilindro Mágico e Negativação de Ataque. Com o Livro da Lua ele fica, porque já está virado para baixo.
+- **Livro da Lua:** destrói os equipamentos e zera contadores, bônus e travas do monstro.
+- **O Nobre de Crossout:** se o alvo era de Virar, bane as cópias dos dois Decks e os embaralha.
+- **Controlador de Inimigos:** os dois efeitos, com escolha na hora. A IA só usa o de mudar a posição.
+- **Empate:** `winner` pode ser `'draw'`. Vale 200 DP, entra em `draws` no save e tem cena própria. Na copa, a rodada é jogada de novo com outras cartas. Num desafio, não conta como resolvido.
+- **Ordem do dano:** o dano de batalha é conferido antes do efeito do Marshmallon e das compras por dano, então quem já venceu não perde nem empata por eles.
+- **Ainda diferente do texto:** o Anel da Destruição deveria valer só no turno do oponente, contra monstro dele com ATK até os LP dele, e causar o dano primeiro em quem ativou.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

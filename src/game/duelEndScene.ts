@@ -17,6 +17,8 @@ export interface DuelEndInfo {
   title: string;
   /** Cores e pose: só muda o clima da cena */
   won: boolean;
+  /** Empate: ninguém comemora, ninguém fala e não anoitece */
+  draw?: boolean;
   reason: string;
   npc: Pick<NpcDuelistDef, 'id' | 'name' | 'nodeId' | 'quotePlayerWin' | 'quotePlayerLose'> | null;
   /** Duelo marcado em outro lugar: usa o ponto do mapa deste duelista */
@@ -142,6 +144,7 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
     const hopTime = time - TURN_AT;
     const hop = !still && turned && hopTime < 0.7 ? Math.abs(Math.sin((hopTime / 0.35) * Math.PI)) * 5 : 0;
     const playerWon = info.won;
+    const foeWon = !info.won && !info.draw;
     const entities = [...(scene?.objects ?? [])];
     entities.push({
       y: player.y,
@@ -151,14 +154,14 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
     if (foe) {
       entities.push({
         y: foe.y,
-        draw: () => person(foeSheet, foe, turned && !playerWon ? 'down' : facingTo(foe, player), playerWon ? 0 : hop),
+        draw: () => person(foeSheet, foe, turned && foeWon ? 'down' : facingTo(foe, player), foeWon ? hop : 0),
       });
     }
     entities.sort((a, b) => a.y - b.y);
     for (const entity of entities) entity.draw(ctx, time);
     ctx.restore();
 
-    if (!info.won) {
+    if (foeWon) {
       // Anoitece na derrota
       ctx.globalCompositeOperation = 'multiply';
       ctx.fillStyle = '#6a64a8';
@@ -206,7 +209,7 @@ function countUp(el: HTMLElement, from: number, to: number): void {
 export function showDuelEnd(info: DuelEndInfo): void {
   closeDuelEnd();
 
-  const root = element('section', `duel-end ${info.won ? 'won' : 'lost'}`);
+  const root = element('section', `duel-end ${info.draw ? 'draw' : info.won ? 'won' : 'lost'}`);
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'duel-end-title');
@@ -220,7 +223,7 @@ export function showDuelEnd(info: DuelEndInfo): void {
   band.append(title, element('p', '', info.reason));
 
   const box = element('div', 'duel-end-box');
-  if (info.npc) {
+  if (info.npc && !info.draw) {
     const speech = element('div', 'duel-end-speech');
     speech.append(
       element('h3', '', info.npc.name),

@@ -52,6 +52,7 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
       };
     }
 
+    case 'ENEMY_CONTROLLER_TRIBUTE':
     case 'CANNON_SOLDIER_TRIBUTE': {
       const sorted = [...prompt.options].sort((a, b) => {
         const atkA = a.cardId ? (engine.getCard(a.cardId).atk ?? 0) : 0;
@@ -111,8 +112,13 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
       return { type: 'PROMPT_SUBMIT', optionIds: sorted.slice(0, count).map((o) => o.id) };
     }
 
+    // Parar o ataque já resolve; oferecer um monstro para isso seria pior
+    case 'ENEMY_CONTROLLER_MODE':
+      return { type: 'PROMPT_SUBMIT', optionIds: ['POSITION'] };
+
     case 'BOOK_OF_MOON_TARGET':
     case 'ENEMY_CONTROLLER_TARGET':
+    case 'ENEMY_CONTROLLER_TAKE':
     case 'HALVE_ATK_TARGET': {
       const oppOpts = prompt.options.filter((o) => o.owner === opp);
       const pool = oppOpts.length > 0 ? oppOpts : prompt.options;
@@ -576,7 +582,7 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
     if (oppMonsters.length === 0 || mDef.effectId === 'direct_attacker') {
       return { type: 'DECLARE_ATTACK', slotIndex: idx };
     }
-    const canBeatSomething = oppMonsters.some((om) => {
+    const canBeatSomething = engine.getAttackTargets(player).some(({ slot: om }) => {
       if (om.position === 'SET') return atkVal >= 1500;
       if (om.position === 'ATK') return atkVal > engine.getEffectiveAtk(om);
       return atkVal > engine.getEffectiveDef(om);

@@ -36,6 +36,7 @@ import {
   markStoryFlag,
   recordDuelResult,
   recordNpcVictory,
+  recordTournamentDraw,
   recordTournamentDuel,
 } from './game/progress.ts';
 
@@ -129,7 +130,8 @@ function getDeckChoice(choiceId: string): { name: string; cards: number[] } {
 function checkAndRecordReward(): void {
   if (!engine || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
-  const won = engine.state.winner === 'player';
+  const result = engine.state.winner;
+  const won = result === 'player';
   if (puzzle) {
     // Só a primeira solução vale prêmio, e desafio não entra na conta de vitórias
     const { dp, cardId } = puzzle.reward;
@@ -139,8 +141,10 @@ function checkAndRecordReward(): void {
     lastPrize = isNew && cardId ? catalog[cardId].name : null;
     return;
   }
-  if (cupRun) {
-    const res = recordTournamentDuel(won, engine.state.players[engine.state.winner].lp);
+  if (cupRun && result === 'draw') {
+    cupRun = recordTournamentDraw();
+  } else if (cupRun && result !== 'draw') {
+    const res = recordTournamentDuel(won, engine.state.players[result].lp);
     lastRewardDp = res.rewardDp;
     lastPrize = res.prize;
     lastEarnedBadge = null;
@@ -150,7 +154,7 @@ function checkAndRecordReward(): void {
     lastEarnedBadge = res.earnedBadge;
     if (res.isFirstClear) leaveDuelNote({ npcId: activeNpc.id, rewardDp: res.rewardDp, badge: res.earnedBadge });
   } else {
-    const res = recordDuelResult(won);
+    const res = recordDuelResult(result);
     lastRewardDp = res.rewardDp;
     lastEarnedBadge = null;
   }
@@ -194,6 +198,7 @@ function scheduleEndScene(): void {
   endTimer = window.setTimeout(() => {
     const save = loadProgress();
     const won = s.winner === 'player';
+    const draw = s.winner === 'draw';
     if (puzzle) {
       const solved = puzzle;
       const { author } = solved;
@@ -222,9 +227,10 @@ function scheduleEndScene(): void {
       return;
     }
     showDuelEnd({
-      title: watchMode ? 'Fim de duelo' : won ? (cupRun?.round === 1 ? 'A copa é sua!' : 'Vitória!') : 'Derrota',
+      title: watchMode ? 'Fim de duelo' : draw ? 'Empate' : won ? (cupRun?.round === 1 ? 'A copa é sua!' : 'Vitória!') : 'Derrota',
       won: won || watchMode,
-      reason: watchMode ? `${s.players[s.winner!].name} venceu. ${s.winReason ?? ''}` : (s.winReason ?? ''),
+      draw,
+      reason: watchMode && s.winner !== 'draw' ? `${s.players[s.winner!].name} venceu. ${s.winReason ?? ''}` : (s.winReason ?? ''),
       npc: activeNpc,
       place: cupRun || activeNpc?.resident ? COURT_NPC : undefined,
       prize: lastPrize,
@@ -242,10 +248,10 @@ function scheduleEndScene(): void {
         : cameFromMap || activeNpc
           ? { label: 'Voltar ao mapa', href: '/mapa.html' }
           : { label: 'Voltar ao menu', href: '/' },
-      againLabel: cupRun ? null : watchMode ? 'Assistir outro' : won ? 'Duelar de novo' : 'Tentar de novo',
+      againLabel: cupRun ? (draw ? 'Jogar outra' : null) : watchMode ? 'Assistir outro' : won ? 'Duelar de novo' : 'Tentar de novo',
       onAgain: () => {
         playClick();
-        startNewDuel(playerDeckId, opponentDeckId, watchMode);
+        startNewDuel(playerDeckId, opponentDeckId, watchMode, cupRun?.seeds[cupRun.round]);
       },
     });
   }, END_SCENE_DELAY_MS);
@@ -388,6 +394,7 @@ function runBatchBotTest(games = 12): void {
     SELECT_SUMMON_POSITION: 0,
     SELECT_DECK_CARD: 0,
     SELECT_ATTACK_TARGET: 0,
+    SELECT_EFFECT: 0,
     RESPONSE_WINDOW: 0,
   };
 
@@ -426,7 +433,7 @@ function runBatchBotTest(games = 12): void {
     }
 
     if (sim.state.winner === 'player') winsA += 1;
-    else winsB += 1;
+    else if (sim.state.winner === 'opponent') winsB += 1;
     totalTurns += sim.state.turn;
     for (const k of Object.keys(prompts) as DuelPromptKind[]) {
       prompts[k] += sim.state.promptHistory[k];

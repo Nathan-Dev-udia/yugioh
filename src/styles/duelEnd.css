@@ -25,6 +25,10 @@
   --band: #2f2a5c;
 }
 
+.duel-end.draw {
+  --band: #2f6d6a;
+}
+
 .duel-end h2,
 .duel-end h3,
 .duel-end p,

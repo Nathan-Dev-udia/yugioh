@@ -35,7 +35,7 @@ interface MenuItem {
 const newGame: MenuItem = {
   label: 'Novo jogo',
   hint: 'Crie seu personagem, escolha um deck e comece na Vila Porto.',
-  run: () => (player || save.wins + save.losses > 0 ? confirmNewGame() : beginNewGame()),
+  run: () => (player || save.wins + save.losses + save.draws > 0 ? confirmNewGame() : beginNewGame()),
 };
 const items: MenuItem[] = [
   ...(player

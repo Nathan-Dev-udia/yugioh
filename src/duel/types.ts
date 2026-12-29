@@ -7,6 +7,9 @@ import type { CardDef } from '../cards/types.ts';
 
 export type PlayerId = 'player' | 'opponent';
 
+/** `draw`: os dois jogadores chegaram a 0 LP ao mesmo tempo */
+export type DuelResult = PlayerId | 'draw';
+
 export type Phase = 'MAIN1' | 'BATTLE' | 'MAIN2' | 'END';
 
 export type MonsterPosition = 'ATK' | 'DEF' | 'SET';
@@ -97,6 +100,7 @@ export type DuelPromptKind =
   | 'SELECT_SUMMON_POSITION'
   | 'SELECT_DECK_CARD'
   | 'SELECT_ATTACK_TARGET'
+  | 'SELECT_EFFECT'
   | 'RESPONSE_WINDOW';
 
 export interface DuelPrompt {
@@ -153,7 +157,7 @@ export type PromptContext =
       resumeBattle: boolean;
     }
   | {
-      type: 'ENEMY_CONTROLLER_TARGET';
+      type: 'ENEMY_CONTROLLER_MODE' | 'ENEMY_CONTROLLER_TRIBUTE' | 'ENEMY_CONTROLLER_TARGET' | 'ENEMY_CONTROLLER_TAKE';
       caster: PlayerId;
       resumeBattle: boolean;
     }
@@ -322,7 +326,7 @@ export interface DuelState {
   phase: Phase;
   players: Record<PlayerId, PlayerState>;
   pendingPrompt: DuelPrompt | null;
-  winner: PlayerId | null;
+  winner: DuelResult | null;
   winReason: string | null;
   log: DuelEventLog[];
   promptHistory: Record<DuelPromptKind, number>;

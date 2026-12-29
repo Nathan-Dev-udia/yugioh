@@ -15,8 +15,8 @@ import { TOWN_MAPS } from '../src/world/townMaps.ts';
 const catalog = (JSON.parse(fs.readFileSync(new URL('../public/data/cards-fase1.json', import.meta.url), 'utf8')) as CardCatalog).cards;
 const problems: string[] = [];
 
-/** Efeitos ainda diferentes do texto da carta (issue #8); tirar daqui conforme forem corrigidos */
-const UNRELIABLE = [2460565, 78658564, 23205979, 14087893, 71044499, 98045062];
+/** Efeitos ainda diferentes do texto da carta; tirar daqui conforme forem corrigidos */
+const UNRELIABLE = [83555666]; // Anel da Destruição: aceita qualquer monstro, em qualquer turno
 
 const without = (p: PuzzleDef, cardId: number): PuzzleDef => ({ ...p, player: { ...p.player, hand: p.player.hand!.filter((id) => id !== cardId) } });
 
@@ -24,7 +24,7 @@ for (const p of PUZZLES) {
   const cards = [p.player, p.opponent].flatMap((s) => [...(s.hand ?? []), ...(s.set ?? []), ...(s.graveyard ?? []), ...(s.monsters ?? []).map((m) => m.id)]);
   for (const id of cards) {
     if (!catalog[id]) problems.push(`${p.id}: carta ${id} não existe`);
-    else if (UNRELIABLE.includes(id)) problems.push(`${p.id}: ${catalog[id].name} ainda tem efeito incompleto`);
+    else if (UNRELIABLE.includes(id)) problems.push(`${p.id}: ${catalog[id].name} ainda tem efeito diferente do texto`);
   }
   // O texto conta tudo o que o adversário tem
   if (!p.goal.includes(`${p.opponent.lp} LP`)) problems.push(`${p.id}: o texto não diz os LP do adversário`);
