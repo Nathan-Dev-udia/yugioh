@@ -26,6 +26,6 @@ export const INTRO_STEPS: IntroStep[] = [
   { kind: 'criador' },
   { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Agora sim! Só falta o mais importante: seu primeiro deck. Qual desses combina com você?' },
   { kind: 'deck' },
-  { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Boa escolha! Coloquei umas cartas extras para você mexer no deck depois. A Liga dos Duelos está te esperando, {nome}.' },
+  { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Boa escolha! Coloquei umas cartas extras para você mexer no deck depois. Agora vá descansar, {nome}. Amanhã passe na loja, que eu tenho um Disco de Duelo guardado para você!' },
   { kind: 'fala', speaker: 'Kuriboh', portrait: 'kuriboh', text: 'Kuri!' },
 ];

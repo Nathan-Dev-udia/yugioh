@@ -87,6 +87,13 @@
 - **Casa da Dona Cida** (mapa `casa-vizinha`), com a neta Duda, objetos e um baú de 100 DP.
 - **Moradores que andam** (`wander` em `townsfolk`): Juca e Rosa passeiam; Seu Nilo e a luneta ficam no píer. Quem é chamado vira para o jogador.
 
+### 15. Disco de Duelo, menu principal e opções (29/12/2026)
+- **Disco de Duelo:** a Lina entrega na primeira conversa do jogo novo; antes disso os duelistas do mapa não aceitam desafio e o objetivo aponta a loja. Aparece no braço do jogador e dos duelistas, no mapa e na cena de vitória/derrota (`src/character/duelDisk.ts`). Saves antigos já contam como tendo o disco (`hasDuelDisk` em `progress.ts`).
+- **Menu principal** (`src/main.ts`, `src/game/titleScene.ts`): capa com a Vila Porto ao vivo e lista por teclado, mouse ou toque, com sons de passar, confirmar e voltar. A loja saiu do menu: pacotes só com a Lina, dentro do mundo.
+- **Novo jogo** (#19): pede confirmação mostrando o que será apagado. Volumes são mantidos. A outra metade da #19 (deck inicial para saves antigos) continua aberta.
+- **Opções** (`src/game/options.ts`): volumes de música, efeitos e ambiente, som geral e controles. Abre pelo menu e no mapa com `[O]`. O volume 7 é o da mixagem original.
+- **Música do menu:** "Before the Great Journey" (`menu.mp3`, faixa `menu` em `musicData.ts`).
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*
@@ -110,9 +117,10 @@
 - ⏳ **#20** Loja: inspetor completo ao clicar em cartas reveladas no pacote
 - ⏳ **#21** Deckbuilder: UX de seleção, diferenciação entre Coleção e Deck Principal e destaque do deck ativo
 - ⏳ **#22** Modo online: duelos entre jogadores
+- ⏳ **#23** Arte: duelistas em estilo Mugen nos duelos
 
 ## Próximas etapas
 1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
 2. **Pendências de playtest:** registradas em [docs/PENDENCIAS.md](PENDENCIAS.md) (13 itens levantados nos testes de 28/12/2026).
-3. **Issues abertas restantes:** **#3**, **#6** e **#8** a **#22** (regras/efeitos de duelo, formato de deck, alinhamento de texto de cartas, balanceamento pós-Fase 1, docs, 16 mapas LPC, trilhas, retratos 96×96, melhorias da loja/deckbuilder e fluxo de abertura/Novo Jogo).
+3. **Issues abertas restantes:** **#3**, **#6** e **#8** a **#23** (regras/efeitos de duelo, formato de deck, alinhamento de texto de cartas, balanceamento pós-Fase 1, docs, 16 mapas LPC, trilhas, retratos 96×96, melhorias da loja/deckbuilder e fluxo de abertura/Novo Jogo).
 4. *(Opcional)* Remover `scripts/criar-issues.mjs`, já substituído pelas issues criadas no GitHub.

@@ -110,7 +110,7 @@ yugi/
 │   ├── HISTORIA.md             # 3 ideias de história estilo Pokémon
 │   └── ANDAMENTO.md            # Estado atual e próximas etapas
 └── src/
-    ├── main.ts                 # Entrada do hub
+    ├── main.ts                 # Menu principal
     ├── duelMain.ts             # Entrada do tabuleiro 2.5D
     ├── deckMain.ts             # Entrada do deckbuilder & loja de pacotes
     ├── cards/

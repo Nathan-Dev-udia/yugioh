@@ -37,6 +37,63 @@ export function toggleSoundMuted(): boolean {
   return next;
 }
 
+export type VolumeKind = 'musica' | 'efeitos' | 'ambiente';
+export const VOLUME_MAX = 10;
+/** Ponto em que cada som toca no volume em que foi mixado; acima disso é reforço */
+const VOLUME_DEFAULT = 7;
+const VOLUME_KEY = 'yugi_volumes';
+
+let volumes: Record<VolumeKind, number> | null = null;
+let effectsGain: GainNode | null = null;
+
+function readVolumes(): Record<VolumeKind, number> {
+  let saved: Partial<Record<VolumeKind, number>> = {};
+  try {
+    saved = (JSON.parse(window.localStorage.getItem(VOLUME_KEY) ?? '{}') as typeof saved | null) ?? {};
+  } catch {
+    // volumes inválidos: fica o padrão
+  }
+  const read = (kind: VolumeKind): number => {
+    const value = saved[kind];
+    return typeof value === 'number' && value >= 0 && value <= VOLUME_MAX ? Math.round(value) : VOLUME_DEFAULT;
+  };
+  return { musica: read('musica'), efeitos: read('efeitos'), ambiente: read('ambiente') };
+}
+
+/** De 0 a 10, como aparece nas opções */
+export function getVolume(kind: VolumeKind): number {
+  volumes ??= readVolumes();
+  return volumes[kind];
+}
+
+/** Multiplicador para aplicar no som; 1 no volume padrão */
+export function volumeGain(kind: VolumeKind): number {
+  return getVolume(kind) / VOLUME_DEFAULT;
+}
+
+export function setVolume(kind: VolumeKind, value: number): void {
+  volumes = { ...(volumes ?? readVolumes()), [kind]: Math.max(0, Math.min(VOLUME_MAX, Math.round(value))) };
+  if (effectsGain) effectsGain.gain.value = volumeGain('efeitos');
+  try {
+    window.localStorage.setItem(VOLUME_KEY, JSON.stringify(volumes));
+  } catch {
+    // ignora falha de armazenamento
+  }
+}
+
+export function resetVolumes(): void {
+  for (const kind of ['musica', 'efeitos', 'ambiente'] as const) setVolume(kind, VOLUME_DEFAULT);
+}
+
+function effectsOutput(ctx: AudioContext): GainNode {
+  if (!effectsGain) {
+    effectsGain = ctx.createGain();
+    effectsGain.gain.value = volumeGain('efeitos');
+    effectsGain.connect(ctx.destination);
+  }
+  return effectsGain;
+}
+
 /** Contexto de áudio compartilhado; `null` com o som desligado ou sem suporte. */
 export function getAudioContext(): AudioContext | null {
   if (isSoundMuted()) return null;
@@ -80,7 +137,7 @@ function tone(
     gain.gain.linearRampToValueAtTime(volume, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(effectsOutput(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   } catch {
@@ -114,7 +171,7 @@ function noiseBurst(duration: number, filterFreq: number, volume = 0.05, delay =
 
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(effectsOutput(ctx));
     source.start(now);
     source.stop(now + duration + 0.02);
   } catch {
@@ -124,6 +181,33 @@ function noiseBurst(duration: number, filterFreq: number, volume = 0.05, delay =
 
 export function playClick(): void {
   tone(620, 480, 0.045, 'sine', 0.045);
+}
+
+/** Carta deslizando: passar por uma opção do menu */
+export function playMenuMove(): void {
+  noiseBurst(0.035, 3200, 0.03);
+  tone(880, 990, 0.05, 'square', 0.014);
+}
+
+export function playMenuSelect(): void {
+  tone(660, 660, 0.07, 'square', 0.022);
+  tone(988, 988, 0.13, 'square', 0.022, 0.065);
+}
+
+export function playMenuBack(): void {
+  tone(740, 740, 0.06, 'square', 0.02);
+  tone(494, 494, 0.11, 'square', 0.02, 0.06);
+}
+
+/** Começar ou continuar a aventura */
+export function playGameStart(): void {
+  [523, 659, 784, 1047].forEach((n, i) => tone(n, n, i === 3 ? 0.42 : 0.1, 'square', 0.022, i * 0.08));
+  noiseBurst(0.3, 2600, 0.03, 0.24);
+}
+
+/** Item importante recebido */
+export function playItemGet(): void {
+  [392, 523, 659, 784, 1047].forEach((n, i) => tone(n, n, i === 4 ? 0.6 : 0.12, 'triangle', 0.075, i * 0.1));
 }
 
 export function playDraw(): void {

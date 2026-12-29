@@ -2,7 +2,7 @@
  * Som ambiente do mapa, gerado por Web Audio (sem arquivos): vento, folhagem,
  * água por perto, passarinhos e passos conforme o chão.
  */
-import { getAudioContext, isSoundMuted } from '../duel/sound.ts';
+import { getAudioContext, isSoundMuted, volumeGain } from '../duel/sound.ts';
 import type { BiomeId } from './pixelTiles.ts';
 import type { TownMapDef } from './townMaps.ts';
 
@@ -179,7 +179,7 @@ export class AmbientSound {
     };
 
     const audible = !isSoundMuted();
-    glide(this.master.gain, audible ? 1 : 0, 0.15);
+    glide(this.master.gain, audible ? volumeGain('ambiente') : 0, 0.15);
     if (!audible) return;
 
     // Vento em rajadas; a folhagem acompanha

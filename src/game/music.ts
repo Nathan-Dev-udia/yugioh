@@ -2,7 +2,7 @@
  * Toca a trilha com transição suave entre faixas e laço sem buraco.
  * Obedece ao mesmo botão de som dos efeitos e pausa com a aba escondida.
  */
-import { isSoundMuted } from '../duel/sound.ts';
+import { isSoundMuted, volumeGain } from '../duel/sound.ts';
 import { isLeaving } from './curtain.ts';
 import { TRACKS, type MusicTrack, type TrackId } from './musicData.ts';
 
@@ -66,7 +66,7 @@ export class MusicPlayer {
         const next = voice.level + (active && !silent ? elapsed / FADE_IN : -elapsed / FADE_OUT);
         voice.level = Math.max(0, Math.min(1, next));
       }
-      audio.volume = voice.level * track.volume;
+      audio.volume = Math.min(1, voice.level * track.volume * volumeGain('musica'));
       if (voice.level === 0 && (silent || !active)) audio.pause();
 
       if (active && !audio.paused && !voice.handedOver && track.loopAt !== undefined) {

@@ -1,223 +1,279 @@
-/* Menu Principal Responsivo — A Liga dos Duelos e as Relíquias Perdidas */
+@import './pixelFont.css';
 
+/* Tela de título: a vila ao fundo, letreiro e lista no estilo das caixas do mapa */
 .menu-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: hidden;
-  background:
-    radial-gradient(ellipse at 50% 25%, rgba(36, 128, 148, 0.3) 0%, rgba(12, 30, 48, 0.94) 55%, #070d16 100%),
-    repeating-linear-gradient(0deg, rgba(74, 163, 255, 0.06) 0px, rgba(74, 163, 255, 0.06) 1px, transparent 1px, transparent 42px),
-    repeating-linear-gradient(90deg, rgba(240, 180, 76, 0.05) 0px, rgba(240, 180, 76, 0.05) 1px, transparent 1px, transparent 42px),
-    #08111c;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.menu-body #app {
-  width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.menu-shell {
-  width: min(940px, 100%);
-  padding: clamp(0.85rem, 3vw, 1.75rem) clamp(0.75rem, 3vw, 1.35rem);
-  display: flex;
-  flex-direction: column;
-  gap: clamp(0.75rem, 2.4vh, 1.3rem);
-  box-sizing: border-box;
-}
-
-.menu-header {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(0.28rem, 1vh, 0.5rem);
-}
-
-.menu-title {
+  --paper: #fff6e2;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --wine: #9a3150;
   margin: 0;
-  font-size: clamp(1.55rem, 4.4vw, 2.75rem);
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  line-height: 1.08;
-  background: linear-gradient(180deg, #fff3c4 0%, #f0b44c 60%, #c87e1b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 3px 14px rgba(240, 180, 76, 0.28));
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ink);
+  font-family: 'Jersey 15', system-ui, sans-serif;
 }
 
-.menu-subtitle {
-  margin: 0;
-  color: #a9c6df;
-  font-size: clamp(0.82rem, 1.8vw, 0.98rem);
-}
-
-.menu-stats {
-  margin-top: 0.25rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.38rem;
-}
-
-.menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.6rem, 2vw, 1rem);
+.title-canvas {
+  position: fixed;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
-.menu-card {
+.title-screen {
   position: relative;
-  min-width: 0;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: clamp(16px, 4.5vh, 48px) clamp(16px, 5vw, 80px);
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 400px) 1fr;
+  gap: clamp(12px, 3vh, 30px);
+}
+
+.title-logo {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0;
+  display: grid;
+  line-height: 0.82;
+  font-weight: 400;
+  color: var(--paper);
+  /* Contorno duro em degraus, como letra de cartucho */
+  text-shadow:
+    4px 0 var(--ink), -4px 0 var(--ink), 0 4px var(--ink), 0 -4px var(--ink),
+    4px 4px var(--ink), -4px 4px var(--ink), 4px -4px var(--ink), -4px -4px var(--ink),
+    0 8px var(--ink), 4px 8px var(--ink), -4px 8px var(--ink);
+}
+
+.title-logo span { font-size: clamp(2rem, 5.4vh, 3.4rem); }
+
+.title-logo strong {
+  font-size: clamp(4.6rem, 16vh, 10rem);
+  font-weight: 400;
+  color: #ffc94f;
+}
+
+.title-logo small {
+  margin-top: 0.35em;
+  font-size: clamp(1.5rem, 4vh, 2.5rem);
+}
+
+/* ---------- Capa ---------- */
+.title-start {
+  display: none;
+  grid-column: 1 / -1;
+  align-self: end;
+  justify-self: center;
+  padding: 10px 26px;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 1.8rem 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
+  animation: title-blink 1.3s steps(1) infinite;
+}
+
+@keyframes title-blink {
+  60% { color: transparent; }
+}
+
+.cover .title-start { display: block; }
+.cover .title-menu,
+.cover .title-save { display: none; }
+
+.cover .title-logo {
+  justify-self: center;
+  align-self: end;
+  justify-items: center;
+  text-align: center;
+}
+
+.title-screen.cover { grid-template-rows: 1.3fr 1fr; }
+.cover .title-logo span { font-size: clamp(2.2rem, 7vh, 4.4rem); }
+.cover .title-logo strong { font-size: clamp(5.4rem, min(24vh, 26vw), 15rem); }
+.cover .title-logo small { font-size: clamp(1.6rem, 5vh, 3.2rem); }
+
+/* ---------- Lista ---------- */
+.title-menu {
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 10px;
+  background: var(--paper);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  margin: 4px;
+}
+
+.title-menu button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: clamp(4px, 0.9vh, 9px) 12px clamp(4px, 0.9vh, 9px) 46px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 clamp(1.4rem, 3.5vh, 1.8rem) / 1.1 'Jersey 15', system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title-menu button:focus { outline: none; }
+
+.title-menu button.on {
+  background: var(--wine);
+  color: var(--paper);
+}
+
+/* O cursor é uma cartinha virada para baixo */
+.title-menu button.on::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 16px;
+  height: 22px;
+  margin-top: -11px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: #7a3f1d;
+  box-shadow: inset 0 0 0 2px #e9a93c, inset 0 0 0 5px #a8642f;
+  animation: title-cursor 0.7s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes title-cursor {
+  to { transform: translateX(4px); }
+}
+
+.title-menu p {
+  box-sizing: border-box;
+  min-height: 3.6em;
+  margin: 8px 0 0;
+  padding: 10px 12px 2px;
+  border-top: 2px solid #d9c59c;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+/* ---------- Jogo salvo ---------- */
+.title-save {
+  align-self: end;
+  justify-self: end;
   display: flex;
-  flex-direction: column;
-  gap: clamp(0.28rem, 1vh, 0.45rem);
-  padding: clamp(0.85rem, 2.2vw, 1.25rem) clamp(0.9rem, 2.4vw, 1.3rem);
-  border-radius: 14px;
-  border: 2px solid #2e4b6d;
-  background: linear-gradient(160deg, rgba(16, 30, 46, 0.92), rgba(9, 17, 28, 0.95));
-  color: #eef5fc;
-  text-decoration: none;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  align-items: center;
+  gap: 16px;
+  margin: 4px;
+  padding: 10px 20px 10px 10px;
+  background: var(--ink);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  color: #f3e3c0;
 }
 
-.menu-card:hover {
-  transform: translateY(-4px);
+.title-save canvas {
+  width: 120px;
+  height: 156px;
+  background: #6fa35a;
+  image-rendering: pixelated;
 }
 
-.menu-card-icon {
-  font-size: clamp(1.45rem, 3vw, 1.9rem);
+.title-save h2 {
+  margin: 0 0 4px;
+  font-size: 1.9rem;
+  line-height: 1;
+  font-weight: 400;
+  color: #ffd98a;
+}
+
+.title-save p {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+/* ---------- Confirmação ---------- */
+#title-confirm:not(:empty) {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 16, 36, 0.72);
+}
+
+.title-dialog {
+  width: min(480px, 100%);
+  box-sizing: border-box;
+  padding: 18px 22px;
+  background: var(--paper);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.title-dialog h2 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 400;
   line-height: 1;
 }
 
-.menu-card-title {
-  font-size: clamp(1.05rem, 2.2vw, 1.26rem);
-  font-weight: 800;
-  letter-spacing: 0.01em;
+.title-dialog p {
+  margin: 10px 0 18px;
+  font-size: 1.25rem;
+  line-height: 1.3;
 }
 
-.menu-card-desc {
-  margin: 0;
-  font-size: clamp(0.78rem, 1.6vw, 0.88rem);
-  line-height: 1.38;
-  color: #b4cadf;
-}
-
-.menu-card-cta {
-  margin-top: auto;
-  padding-top: 0.3rem;
-  font-size: clamp(0.74rem, 1.4vw, 0.82rem);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  opacity: 0.9;
-}
-
-/* Destaques individuais */
-.menu-card.play {
-  border-color: #3693ff;
-  background: linear-gradient(160deg, rgba(19, 58, 118, 0.9), rgba(9, 19, 34, 0.95));
-}
-
-.menu-card.play:hover {
-  border-color: #ffd166;
-  box-shadow: 0 14px 32px rgba(54, 147, 255, 0.32);
-}
-
-.menu-card.play .menu-card-cta {
-  color: #8fd0ff;
-}
-
-.menu-card.map {
-  border-color: #3dbb7a;
-  background: linear-gradient(160deg, rgba(18, 72, 52, 0.9), rgba(9, 24, 19, 0.95));
-}
-
-.menu-card.map:hover {
-  border-color: #7bf0b2;
-  box-shadow: 0 14px 32px rgba(61, 187, 122, 0.3);
-}
-
-.menu-card.map .menu-card-cta {
-  color: #84f2b8;
-}
-
-.menu-card.shop {
-  border-color: #e6a93b;
-  background: linear-gradient(160deg, rgba(84, 58, 16, 0.9), rgba(26, 18, 8, 0.95));
-}
-
-.menu-card.shop:hover {
-  border-color: #ffe08a;
-  box-shadow: 0 14px 32px rgba(230, 169, 59, 0.32);
-}
-
-.menu-card.shop .menu-card-cta {
-  color: #ffd97d;
-}
-
-.menu-card.tutorial {
-  border-color: #3cc5c8;
-  background: linear-gradient(160deg, rgba(16, 68, 76, 0.9), rgba(8, 22, 26, 0.95));
-}
-
-.menu-card.tutorial:hover {
-  border-color: #84f1f5;
-  box-shadow: 0 14px 32px rgba(60, 197, 200, 0.3);
-}
-
-.menu-card.tutorial .menu-card-cta {
-  color: #89eef2;
-}
-
-.menu-footer {
+.title-dialog div {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 0.2rem;
-  color: #8da6bf;
-  font-size: 0.8rem;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
-/* Telas menores / celulares: 1 coluna confortável */
-@media (max-width: 720px) {
-  .menu-body,
-  .menu-body #app {
-    align-items: flex-start;
-  }
-
-  .menu-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .menu-card:hover {
-    transform: none;
-  }
+.title-dialog button {
+  padding: 10px 18px;
+  border: 0;
+  background: #e6d3ad;
+  color: var(--ink);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+  font: 400 1.25rem 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
 }
 
-/* Notebooks de tela baixa: compacta verticalmente para caber tudo */
-@media (max-height: 700px) and (min-width: 721px) {
-  .menu-shell {
-    padding: 0.75rem 1.1rem;
-    gap: 0.75rem;
-  }
+.title-dialog button.danger { background: var(--wine); color: #fff; }
 
-  .menu-title {
-    font-size: 2rem;
-  }
+.title-dialog button:focus {
+  outline: 3px solid #2f7de0;
+  outline-offset: 2px;
+}
 
-  .menu-card {
-    padding: 0.8rem 1rem;
-    gap: 0.26rem;
-  }
+@media (max-width: 760px) {
+  .title-screen { grid-template: auto auto 1fr / 1fr; }
+  .title-screen.cover { grid-template: 1.3fr 1fr / 1fr; }
+  .title-logo { justify-self: center; justify-items: center; }
+  .title-save { grid-row: 3; justify-self: stretch; }
+  .title-save canvas { width: 60px; height: 78px; }
+  .title-menu button { padding-top: 3px; padding-bottom: 3px; }
+  .title-menu p { min-height: 3em; margin-top: 6px; padding-top: 6px; }
+}
+
+/* Telas baixas (celular deitado): a lista vale mais que o resto */
+@media (max-height: 620px) and (max-width: 760px) {
+  .title-save { display: none; }
+}
+
+@media (max-height: 520px) {
+  .title-menu p,
+  .title-logo small { display: none; }
+  .title-screen { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+  .title-menu button { font-size: 1.3rem; padding-top: 3px; padding-bottom: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-start,
+  .title-menu button.on::before { animation: none; }
 }

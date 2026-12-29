@@ -1,10 +1,13 @@
 import './styles/base.css';
 import './styles/worldmap.css';
 import { getNpcById } from './duel/npcs.ts';
-import { isSoundMuted, playClick, playPhase, playVictory, toggleSoundMuted } from './duel/sound.ts';
+import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
+import { drawDuelDiskItem } from './character/duelDisk.ts';
 import {
   claimWorldChest,
   countUniqueOwned,
+  DUEL_DISK_FLAG,
+  hasDuelDisk,
   getMapReturn,
   isNodeUnlocked,
   loadProgress,
@@ -16,6 +19,7 @@ import {
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
 import { openCurtain } from './game/curtain.ts';
+import { openOptions } from './game/options.ts';
 import { MusicPlayer } from './game/music.ts';
 import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
@@ -43,7 +47,7 @@ root.innerHTML = `
     <div class="town-banner" id="town-banner"></div>
     <div class="map-stats-bar" id="map-stats-bar"></div>
   </header>
-  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Relíquias</div>
+  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Relíquias • O: Opções</div>
   <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
     <div class="minimap-head">
       <span id="minimap-label">Região</span>
@@ -135,15 +139,13 @@ function renderHud(): void {
   minimapLabel.textContent = displayName;
 
   const uniqueOwned = countUniqueOwned(save);
-  const muted = isSoundMuted();
   statsBar.innerHTML = `
     <span class="badge badge-warn">Relíquias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
     <span class="badge">Cartas: ${uniqueOwned} / 136</span>
-    <button type="button" class="btn btn-sm" id="btn-map-sound" title="Ativar/Desativar sons">${muted ? '🔇' : '🔊'}</button>
     <button type="button" class="btn btn-sm" id="btn-open-journal" title="Diário da Liga [J]">Relíquias [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
-    <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
+    <button type="button" class="btn btn-sm" id="btn-map-options">Opções [O]</button>
     <a class="btn btn-sm" href="/">← Menu</a>
   `;
 
@@ -155,9 +157,13 @@ function renderHud(): void {
     playClick();
     openJournalModal();
   });
-  statsBar.querySelector('#btn-map-sound')?.addEventListener('click', () => {
-    toggleSoundMuted();
-    renderHud();
+  statsBar.querySelector('#btn-map-options')?.addEventListener('click', showOptions);
+}
+
+function showOptions(): void {
+  overworld.setPaused(true);
+  openOptions({
+    onClose: () => overworld.setPaused(dialogLayer.innerHTML.trim().length > 0 || regionOpen || journalOpen || newsOpen || storyPlaying),
   });
 }
 
@@ -165,7 +171,37 @@ function renderHud(): void {
 function portraitHtml(speaker: string): string {
   if (speaker === 'Lina') return '<img class="ds-dialog-portrait" src="/assets/retratos/lina.png" alt="" />';
   if (speaker === 'Kuriboh') return `<img class="ds-dialog-portrait kuriboh" src="${getKuribohSprite(0).toDataURL()}" alt="" />`;
+  if (speaker === 'Disco de Duelo') return `<img class="ds-dialog-portrait" src="${drawDuelDiskItem().toDataURL()}" alt="" />`;
   return '';
+}
+
+/** A Lina entrega o disco; só depois disso a loja abre a compra. */
+function receiveDuelDisk(): void {
+  playClick();
+  showDialog({
+    title: 'Lina',
+    tag: 'Loja de Cartas',
+    text: `“Bom dia, ${save.player?.name ?? 'duelista'}! Estava te esperando. Estica o braço esquerdo… isso, assim!”`,
+    secondaryLabel: 'Próximo →',
+  });
+  afterDialog = () => {
+    save = markStoryFlag(DUEL_DISK_FLAG);
+    overworld.syncSave(save);
+    renderHud();
+    playItemGet();
+    showDialog({
+      title: 'Disco de Duelo',
+      tag: 'Item recebido',
+      text: 'Você prendeu o Disco de Duelo no braço! Encaixe o deck, abra a lâmina e as cartas ganham vida. Agora os duelistas vão aceitar o seu desafio.',
+      secondaryLabel: 'Próximo →',
+    });
+    afterDialog = () =>
+      showDialog({
+        title: 'Lina',
+        tag: 'Loja de Cartas',
+        text: '“Ficou ótimo em você! O Léo está na praça, doido por um duelo. Vai lá estrear, e volte quando quiser pacotes novos.”',
+      });
+  };
 }
 
 /** Botão que segue a conversa: o último, seja "Próximo", "Fechar" ou "Desafiar". */
@@ -260,6 +296,14 @@ function handleInteraction(event: InteractionEvent): void {
     case 'npc': {
       const npc = getNpcById(event.npcId);
       if (!npc) return;
+      if (!hasDuelDisk(save)) {
+        playClick();
+        showDialog({
+          title: `${npc.name} — ${npc.title}`,
+          text: '“Ué, cadê o seu Disco de Duelo? Sem ele não dá para jogar. A Lina, da Loja de Cartas, deve ter um para você!”',
+        });
+        return;
+      }
       const defeated = save.defeatedNpcs.includes(npc.id);
       const reward = defeated ? npc.rewardDpRepeat : npc.rewardDpFirst;
       const tag = defeated
@@ -288,6 +332,10 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     }
     case 'shop': {
+      if (!hasDuelDisk(save)) {
+        receiveDuelDisk();
+        return;
+      }
       showDialog({
         title: event.shop.name,
         tag: 'Loja de Cartas',
@@ -593,6 +641,9 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'j' && !storyPlaying) {
     if (journalOpen) closeRegionModal();
     else openJournalModal();
+  } else if (k === 'o' && !e.repeat) {
+    playClick();
+    showOptions();
   } else if (k === 'escape' && !storyPlaying) {
     if (regionOpen || journalOpen || newsOpen) closeRegionModal();
     else if (dialogLayer.innerHTML.trim().length > 0) closeDialog();

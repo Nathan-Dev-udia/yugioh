@@ -15,10 +15,12 @@ export interface MusicTrack {
 }
 
 export type TrackId =
-  | 'abertura' | 'vila-porto' | 'rota' | 'bosque-lamina' | 'duelo-mundo' | 'duelo-campeonato' | 'duelo-final' | 'vitoria' | 'loja';
+  | 'menu' | 'abertura' | 'vila-porto' | 'rota' | 'bosque-lamina' | 'duelo-mundo' | 'duelo-campeonato' | 'duelo-final' | 'vitoria' | 'loja';
 
 /** `loopAt` cai em compasso inteiro (medido pelo BPM), para o recomeço entrar no tempo. */
 export const TRACKS: Record<TrackId, MusicTrack> = {
+  // "Before the Great Journey", 90 BPM
+  menu: { file: '/assets/musicas/menu.mp3', volume: 0.185, loopAt: 173.33 },
   // "Before the Kingdom Wakes", 80 BPM
   abertura: { file: '/assets/musicas/abertura.mp3', volume: 0.2, loopAt: 180 },
   // "Harbor at Daybreak", 90 BPM

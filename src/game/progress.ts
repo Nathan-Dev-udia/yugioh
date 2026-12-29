@@ -173,6 +173,26 @@ export function resetProgress(): SaveData {
   return initial;
 }
 
+/** Apaga o progresso e o que ficou anotado desta visita; volumes e opções continuam. */
+export function startNewGame(): void {
+  resetProgress();
+  try {
+    window.sessionStorage.removeItem(MAP_RETURN_KEY);
+    window.sessionStorage.removeItem(DUEL_NOTE_KEY);
+  } catch {
+    // sem sessionStorage não há o que limpar
+  }
+}
+
+export const DUEL_DISK_FLAG = 'disco-duelo';
+
+/** Quem já estava na campanha antes de o disco existir fica com um. */
+export function hasDuelDisk(data: SaveData): boolean {
+  const flags = data.storyFlags;
+  const oldSave = flags.includes('intro-porto') && !flags.includes('primeira-manha');
+  return flags.includes(DUEL_DISK_FLAG) || data.defeatedNpcs.length > 0 || data.badges.length > 0 || oldSave;
+}
+
 export function addCardsToCollection(data: SaveData, cardIds: number[]): number[] {
   const newIds: number[] = [];
   for (const id of cardIds) {

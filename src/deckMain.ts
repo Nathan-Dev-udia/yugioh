@@ -91,9 +91,9 @@ let statusMsg: { text: string; kind: 'ok' | 'err' | 'info' } | null = null;
 const music = new MusicPlayer();
 
 const params = new URLSearchParams(window.location.search);
-/** Aberta pelo mapa: "Voltar" leva ao mapa, e a compra só aparece para quem falou com a Lina */
+/** Aberta pelo mapa: "Voltar" leva ao mapa. A compra só aparece para quem falou com a Lina */
 const fromMap = params.get('from') === 'mapa';
-const shopOpen = !fromMap || params.get('tab') !== null;
+const shopOpen = params.get('tab') !== null;
 
 function escapeHtml(text: string): string {
   return text

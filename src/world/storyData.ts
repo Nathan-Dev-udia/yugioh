@@ -3,7 +3,7 @@
  * Puro (sem DOM) — compatível com `node --experimental-strip-types`.
  */
 
-import type { SaveData } from '../game/progress.ts';
+import { hasDuelDisk, type SaveData } from '../game/progress.ts';
 
 export interface RelicFragmentDef {
   badgeId: string;
@@ -160,6 +160,10 @@ export const STORY_EVENTS: StoryEventDef[] = [
         tag: 'Ameaça',
         text: 'Rumores dizem que uma organização chamada Ordem das Sombras está roubando cartas raras pelas cidades. Siga ao norte pela Rota 1 até o Bosque da Lâmina!',
       },
+      {
+        speaker: 'Narrador',
+        text: 'Mas ninguém duela sem um Disco de Duelo no braço. A Lina separou um para você: passe antes na Loja de Cartas, a casa com o letreiro de três cartas.',
+      },
     ],
   },
   {
@@ -277,6 +281,13 @@ export function getCurrentObjective(save: SaveData): {
   detail: string;
   targetNodeId: string;
 } {
+  if (!hasDuelDisk(save)) {
+    return {
+      title: 'Pegue seu Disco de Duelo',
+      detail: 'A Lina separou um para você na Loja de Cartas da Vila Porto. Sem ele, ninguém aceita o seu desafio.',
+      targetNodeId: 'porto-inicial',
+    };
+  }
   if (save.defeatedNpcs.includes('campeao-orion')) {
     return {
       title: 'Campeão da Liga!',

@@ -4,7 +4,8 @@
  * - Interação com E / Espaço / Enter OU clique direto em NPCs, placas, loja e saídas
  */
 
-import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
+import { getNpcById } from '../duel/npcs.ts';
+import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
 import { NPC_APPEARANCES } from './npcAppearances.ts';
@@ -100,6 +101,7 @@ export class OverworldEngine {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly callbacks: OverworldCallbacks;
   private save: SaveData;
+  private playerDisk = false;
   private town: TownMapDef;
   /** Cenário LPC da cidade atual; `null` usa os tiles procedurais */
   private scene: TownScene | null = null;
@@ -144,8 +146,9 @@ export class OverworldEngine {
     this.spawnWalkers();
     this.loadScene();
 
-    this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE);
-    for (const [id, look] of Object.entries(NPC_APPEARANCES)) this.loadSheet(id, look);
+    this.playerDisk = hasDuelDisk(save);
+    this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE, this.playerDisk);
+    for (const [id, look] of Object.entries(NPC_APPEARANCES)) this.loadSheet(id, look, getNpcById(id) !== undefined);
 
     this.resize();
     this.bindEvents();
@@ -252,10 +255,10 @@ export class OverworldEngine {
     return Math.round(value * this.scale) / this.scale;
   }
 
-  private loadSheet(id: string, appearance: Appearance): void {
+  private loadSheet(id: string, appearance: Appearance, duelDisk: boolean): void {
     this.sheetsReady.set(
       id,
-      composeSheet(appearance)
+      composeSheet(appearance, duelDisk)
         .then((sheet) => void this.sheets.set(id, sheet))
         .catch((err: unknown) => console.warn(err)),
     );
@@ -327,6 +330,10 @@ export class OverworldEngine {
 
   public syncSave(save: SaveData): void {
     this.save = save;
+    if (hasDuelDisk(save) !== this.playerDisk) {
+      this.playerDisk = !this.playerDisk;
+      this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE, this.playerDisk);
+    }
   }
 
   public getActiveZoneId(): string {

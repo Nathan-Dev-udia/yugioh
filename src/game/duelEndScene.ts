@@ -178,9 +178,9 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
 
   const warn = (err: unknown): void => console.warn(err);
   if (town.scene) buildTownScene(town).then((built) => (scene = built)).catch(warn);
-  composeSheet(info.appearance ?? DEFAULT_APPEARANCE).then((sheet) => (playerSheet = sheet)).catch(warn);
+  composeSheet(info.appearance ?? DEFAULT_APPEARANCE, true).then((sheet) => (playerSheet = sheet)).catch(warn);
   if (info.npc && NPC_APPEARANCES[info.npc.id]) {
-    composeSheet(NPC_APPEARANCES[info.npc.id]).then((sheet) => (foeSheet = sheet)).catch(warn);
+    composeSheet(NPC_APPEARANCES[info.npc.id], true).then((sheet) => (foeSheet = sheet)).catch(warn);
   }
   raf = window.requestAnimationFrame(loop);
   return () => {

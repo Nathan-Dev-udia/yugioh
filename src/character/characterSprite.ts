@@ -3,6 +3,7 @@
  */
 import type { Facing } from '../world/pixelSprites.ts';
 import { getLayers, pieceFileName, type Appearance } from './appearance.ts';
+import { drawDiskOnSheet } from './duelDisk.ts';
 import { retouchPiece } from './spriteRetouch.ts';
 
 export const FRAME = 64;
@@ -74,7 +75,8 @@ async function tintPiece(path: string, tint: string | null, isSkin: boolean): Pr
   return canvas;
 }
 
-export async function composeSheet(appearance: Appearance): Promise<HTMLCanvasElement> {
+/** `duelDisk`: com o Disco de Duelo no braço esquerdo */
+export async function composeSheet(appearance: Appearance, duelDisk = false): Promise<HTMLCanvasElement> {
   const layers = await Promise.all(
     getLayers(appearance).map(({ path, tint, isSkin }) => {
       const key = `${path}|${tint}`;
@@ -94,7 +96,9 @@ export async function composeSheet(appearance: Appearance): Promise<HTMLCanvasEl
   sheet.width = COLS * FRAME;
   sheet.height = 4 * FRAME;
   const ctx = sheet.getContext('2d')!;
+  if (duelDisk) drawDiskOnSheet(ctx, 'atras');
   for (const layer of layers) ctx.drawImage(layer, 0, 0);
+  if (duelDisk) drawDiskOnSheet(ctx, 'frente');
   return sheet;
 }
 

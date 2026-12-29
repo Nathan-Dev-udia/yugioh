@@ -42,7 +42,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 ### Verifique no navegador (obrigatório para mudanças de UI)
 - Rode `npm run dev` e confira visualmente:
-  - `http://localhost:5173/`: hub de desenvolvimento
+  - `http://localhost:5173/`: menu principal
   - `http://localhost:5173/duelo.html`: bancada de duelo (status, zonas, artes PT-BR, prompts, log e inspetor)
   - `http://localhost:5173/duelo.html?bot=auto`: execução automática de teste na própria UI
 - Quando houver mudanças visuais ou de fluxo de prompt, valide via bot de teste e conferência visual, relatando honestamente qualquer bug encontrado.
@@ -55,7 +55,9 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 ## Estrutura
 
-- `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save e insígnias)
+- `index.html` + `src/main.ts`: menu principal (capa, lista, resumo do save e Novo jogo); fundo em `src/game/titleScene.ts`
+- `src/game/options.ts`: painel de opções do menu e do mapa; volumes em `src/duel/sound.ts` (`volumeGain`)
+- `src/character/duelDisk.ts`: Disco de Duelo no braço dos bonecos e o desenho do item
 - `inicio.html` + `src/inicioMain.ts`: abertura (falas em `src/world/introData.ts`) e criador de personagem (`?editar=1`)
 - `src/character/`: catálogo de peças LPC e cores (`appearance.ts`, sem DOM) e montagem dos sprites (`characterSprite.ts`)
 - `src/character/spriteRetouch.ts`: retoques do jogo sobre as peças LPC (rosto, calçados e largura do corpo), aplicados ao montar os sprites
@@ -69,7 +71,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/newsData.ts`: notícias do computador de casa, por progresso
 - `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
 - `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
-- `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no hub)
+- `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no menu)
 - `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
 - `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, Mapa da Região `[M]` e 14 NPCs da campanha
 - `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
