@@ -1,24 +1,93 @@
 # História do projeto
 
-> Última revisão: 27/12/2026.
+> Última revisão: 29/12/2026. Versão aprovada pelo Nathan, a partir da proposta em `historia.txt`.
+> **O jogo ainda usa a versão anterior** (Ordem das Sombras). A troca das falas está na issue #35.
 
-## Premissa oficial *(escolhida pelo Nathan em 27/12/2026)*
+## A Liga dos Duelos e as Relíquias Perdidas
 
-### A Liga dos Duelos e as Relíquias Perdidas *(Clássico + Místico)*
+**Em uma frase:** você sai de uma vila de pescadores para ser campeão da Liga e descobre que as cartas da sua coleção guardam uma história que o mundo esqueceu.
 
-- **Objetivo:** vencer os **8 Mestres de Arena** (os "ginásios", cada um focado em um atributo ou tipo, como Dragões, Magos ou Máquinas) para ganhar o direito de entrar no **Grande Torneio** na ilha central.
-- **Conflito (vilões):** uma organização sombria (estilo *Rare Hunters* ou *Equipe Rocket*) está roubando cartas raras e peças de um antigo artefato milenar espalhadas pelas cidades.
-- **Clímax:** ao derrotar os líderes e impedir os vilões em cada cidade, você reúne fragmentos que despertam uma **carta divina/lendária** no final do jogo, necessária para vencer o líder supremo da organização.
+### Tom
+- Aventura calma e curiosa. Ninguém ataca a vila e não há tragédia no começo.
+- O duelo faz parte da vida, mas não é a vida inteira: pescador é pescador, mesmo tendo um deck.
+- O mistério aparece aos poucos. Primeiro símbolos e boatos, só depois respostas.
+- Algumas perguntas ficam abertas até o fim, de propósito.
 
-### Encaixe com o restante do jogo
-- **Visual 3D estilo brinquedo (Fase 3):** cidades coloridas, ruínas e a ilha central do torneio combinam naturalmente com o estilo do `projeto-mago`.
-- **Progressão e pacotes:** cada região/cidade pode liberar ou dar desconto em pacotes temáticos e decks de NPCs ligados ao Mestre de Arena local.
+### O mundo
+Um continente de cidades independentes, cada uma com seus costumes. O nome ainda está **a definir**.
+
+Os monstros existem nas cartas e aparecem durante os duelos. Não andam soltos pelas florestas.
+
+Muito antes da Liga, um povo registrava criaturas em pedra e metal. Esse povo sumiu, e o que sobrou virou lenda. Quase ninguém liga para isso: há torneio para ganhar.
+
+## Personagens principais
+
+| Quem | Papel |
+|---|---|
+| **Jogador** | Começa querendo vencer a Liga. A curiosidade vem no caminho |
+| **Léo** | Amigo e rival, saiu da mesma vila. Ganha, perde, se frustra e cresce junto. Nunca vira vilão |
+| **Professor Aurel** | Pesquisador respeitado e gentil. Quer reabrir o Santuário para recuperar terras e proteger cidades. Erra ao achar que controla o que não entende |
+| **Vulto e Kael** | Contratados do Aurel para achar peças antigas. Passam dos limites, e ele finge não ver |
+| **Órion** | Campeão da Liga. Exigente e justo, é o último duelo da jornada e não tem ligação com o plano |
+| **Mestres de Arena** | Guardam os 8 Fragmentos por tradição. Cada um conhece só um pedaço da história |
+
+## O que o jogador só descobre depois
+1. **As criaturas não foram inventadas.** O povo antigo achou um jeito de chamar algo que já existia, usando símbolos e nomes.
+2. **As cartas de hoje são uma versão simples disso.** Por isso alguns desenhos antigos lembram cartas conhecidas.
+3. **O povo antigo quis deixar a passagem sempre aberta.** Perdeu o controle, e os últimos deles a fecharam, partindo a chave em oito.
+4. **Os 8 Fragmentos são essa chave.** A Liga nasceu para mantê-los separados, mas o motivo foi esquecido e só sobrou a tradição.
+5. **Ao vencer os Mestres, o jogador juntou a chave.** O Aurel sabia, e por isso torceu por ele desde o píer.
+
+As **Cartas Primordiais** são os registros mais antigos. Por enquanto existem só na história: ninguém as usa em duelo.
+
+> "Quando o último duelista esquecer nossos nomes, as portas permanecerão fechadas."
+
+A frase aparece em um registro e nenhum personagem a explica com certeza.
+
+## A trama por cidade
+
+| Ordem | Cidade | O que acontece | Tipo |
+|---|---|---|---|
+| 1 | **Vila Porto** | Primeiro deck, Disco de Duelo e duelo com o Léo. O Aurel está no píer, de passagem. Uma peça de metal na areia pode ser achada ou não | Trama, com peça opcional |
+| 2 | **Bosque da Lâmina** | Alguém escavou a mata de noite. Os símbolos da pedra são iguais aos da peça | Trama |
+| 3 | **Torre Arcana** | Vulto tenta levar documentos da biblioteca. A Helena mostra que os símbolos se repetem em lugares distantes | Trama |
+| 4 | **Pico dos Dragões** | História própria da montanha | Livre |
+| 5 | **Cidadela de Ferro** | Torneio grande. Descobre-se que quem paga as expedições é o Aurel, e ele não nega | Trama |
+| 6 | **Porto das Marés** | História própria do farol e do mar | Livre |
+| 7 | **Cratera Rubra** | História própria do vulcão. Kael aparece só como duelista no caminho | Livre |
+| 8 | **Ruínas Douradas** | O que aconteceu com o povo antigo. A Sofia pede que ninguém reabra o Santuário | Trama |
+| 9 | **Santuário do Eclipse** | O Aurel usa os Fragmentos e perde o controle. Duelo final com ele | Clímax do mistério |
+| 10 | **Ilha do Grande Torneio** | Semifinal com o Léo e final com o Órion | Clímax da jornada |
+
+**Fim do mistério:** o jogador interrompe o processo, mas o conhecimento é preservado. O Aurel responde pelo que fez e ajuda a organizar os registros. O saber antigo não é mau; o erro foi a pressa.
+
+**Depois do fim:** novos torneios, revanches, registros que faltam e uma descoberta menor em um lugar que antes estava fechado.
+
+## Como contar sem atrapalhar
+- **Obrigatório:** poucas cenas curtas, só nas cidades marcadas como Trama ou Clímax.
+- **Opcional:** peças, cavernas, casas e lendas contadas por moradores.
+- **Ambiente:** crianças brincando de duelo, preço de carta e boatos no café.
+- **Registros antigos:** documentos e tabuletas guardados no Diário, por região. Alguns se contradizem, porque foram escritos por povos diferentes.
+- Quem ignorar tudo o que é opcional ainda precisa entender a trama.
+- O Aurel aparece antes de virar suspeito, sempre útil e educado.
+
+As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_DE_MUNDO.md).
+
+## Em aberto
+- [ ] Nome do continente
+- [ ] Histórias próprias do Pico dos Dragões, do Porto das Marés e da Cratera Rubra
+- [ ] Deck e visual do Aurel
+- [ ] O Kuriboh continua falando nas cenas ou fica só na abertura
+- [ ] O que o jogador faz com a peça se não a entregar ao Aurel
 
 ---
 
-## Outras ideias descartadas / arquivo
+## Versões anteriores e ideias guardadas
 
-Mantidas apenas como registro de brainstorm:
+### Versão de 27/12/2026 — Ordem das Sombras *(ainda no jogo)*
+- **Objetivo:** vencer os **8 Mestres de Arena** (os "ginásios", cada um focado em um atributo ou tipo, como Dragões, Magos ou Máquinas) para ganhar o direito de entrar no **Grande Torneio** na ilha central.
+- **Conflito (vilões):** uma organização sombria (estilo *Rare Hunters* ou *Equipe Rocket*) está roubando cartas raras e peças de um antigo artefato milenar espalhadas pelas cidades.
+- **Clímax:** ao derrotar os líderes e impedir os vilões em cada cidade, você reúne fragmentos que despertam uma **carta divina/lendária** no final do jogo, necessária para vencer o líder supremo da organização.
 
 ### Opção 2 — A Academia de Duelos *(Progressão e Rivalidade)*
 - **Objetivo:** você é um calouro entrando na **Academia de Duelistas** (inspirado em *Yu-Gi-Oh! GX*), começando no dormitório mais baixo com um deck inicial básico. Para subir de patente e se formar, precisa derrotar os **8 Capitães de Clube/Professores** espalhados pelo campus e pela ilha.

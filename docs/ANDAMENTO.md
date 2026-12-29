@@ -141,6 +141,7 @@
 - ⏳ **#32** Mundo: uma atividade característica por cidade
 - ⏳ **#33** Mundo: transporte entre as regiões
 - ⏳ **#34** Mundo: estoque rotativo, coleta e casas de jogos
+- ⏳ **#35** História: trocar a Ordem das Sombras pela versão nova
 
 ## Próximas etapas
 1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
