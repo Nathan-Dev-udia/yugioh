@@ -1,7 +1,7 @@
 # História do projeto
 
-> Última revisão: 29/12/2026. Versão aprovada pelo Nathan, a partir da proposta em `historia.txt`.
-> **O jogo ainda usa a versão anterior** (Ordem das Sombras). A troca das falas está na issue #35.
+> Última revisão: 29/12/2026. Versão aprovada pelo Nathan.
+> **No jogo:** a Vila Porto já segue esta versão. As outras cidades ainda usam a anterior (Ordem das Sombras) e mudam quando forem refeitas (issue #35).
 
 ## A Liga dos Duelos e as Relíquias Perdidas
 
@@ -77,14 +77,16 @@ As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_D
 - [ ] Nome do continente
 - [ ] Histórias próprias do Pico dos Dragões, do Porto das Marés e da Cratera Rubra
 - [ ] Deck e visual do Aurel
-- [ ] O Kuriboh continua falando nas cenas ou fica só na abertura
-- [ ] O que o jogador faz com a peça se não a entregar ao Aurel
+
+## Decidido na Vila Porto
+- O Aurel só copia o desenho da peça e a devolve. O jogador continua com ela, e isso faz o professor parecer confiável.
+- O Kuriboh fala só na abertura. As cenas antigas das outras cidades perdem as falas dele quando forem refeitas.
 
 ---
 
 ## Versões anteriores e ideias guardadas
 
-### Versão de 27/12/2026 — Ordem das Sombras *(ainda no jogo)*
+### Versão de 27/12/2026 — Ordem das Sombras *(ainda nas outras cidades)*
 - **Objetivo:** vencer os **8 Mestres de Arena** (os "ginásios", cada um focado em um atributo ou tipo, como Dragões, Magos ou Máquinas) para ganhar o direito de entrar no **Grande Torneio** na ilha central.
 - **Conflito (vilões):** uma organização sombria (estilo *Rare Hunters* ou *Equipe Rocket*) está roubando cartas raras e peças de um antigo artefato milenar espalhadas pelas cidades.
 - **Clímax:** ao derrotar os líderes e impedir os vilões em cada cidade, você reúne fragmentos que despertam uma **carta divina/lendária** no final do jogo, necessária para vencer o líder supremo da organização.

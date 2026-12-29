@@ -146,19 +146,13 @@ export const STORY_EVENTS: StoryEventDef[] = [
     requiresBadges: 0,
     pages: [
       {
-        speaker: 'Kuriboh',
-        tag: 'Prólogo',
-        text: '“Kuri-kuri!” Hoje começa a nossa grande jornada na Liga dos Duelos!',
+        speaker: 'Narrador',
+        text: 'Manhã de sol na Vila Porto. Os barcos já voltaram, a praça está acordando e a Liga dos Duelos abriu as inscrições.',
       },
       {
         speaker: 'Narrador',
-        tag: 'A Liga das Relíquias',
-        text: 'Para entrar no Grande Torneio na Ilha Central, você precisa derrotar os 8 Mestres de Arena e reunir os 8 Fragmentos da Relíquia Milenar.',
-      },
-      {
-        speaker: 'Narrador',
-        tag: 'Ameaça',
-        text: 'Rumores dizem que uma organização chamada Ordem das Sombras está roubando cartas raras pelas cidades. Siga ao norte pela Rota 1 até o Bosque da Lâmina!',
+        tag: 'A Liga dos Duelos',
+        text: 'São oito Mestres de Arena, cada um em uma cidade. Quem vence um Mestre leva a insígnia e o Fragmento que ele guarda. Com os oito, você entra no Grande Torneio. O primeiro fica ao norte, no Bosque da Lâmina.',
       },
       {
         speaker: 'Narrador',

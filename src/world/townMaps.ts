@@ -263,6 +263,15 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Marinheiro',
         quote: 'O Tito, lá da Rota 1, diz que peixe bom é de lago. Ganhe dele num duelo e avise que o mar mandou lembranças.',
       },
+      {
+        id: 'professor-aurel',
+        x: 16,
+        y: 18,
+        facing: 'right',
+        name: 'Professor Aurel',
+        role: 'Pesquisador',
+        quote: 'Na maré baixa, esta praia vive mostrando coisas novas.',
+      },
     ],
     things: [
       { x: 16, y: 22, title: 'Luneta', text: 'Lá longe, no meio da água, dá para ver as luzes da Ilha do Grande Torneio.' },

@@ -565,6 +565,19 @@
   background: var(--paper-dark);
 }
 
+.quest-entry.record {
+  border-left: 6px solid #6f7f86;
+}
+
+.quest-entry.record small {
+  color: #6b5a4a;
+}
+
+.quest-entry.record p {
+  margin: 0.2rem 0 0;
+  font-size: 1.1rem;
+}
+
 .quest-entry ul {
   margin: 0.2rem 0 0;
   padding: 0;

@@ -4,6 +4,7 @@
  *
  * Uso: npm run test:mapas
  */
+import { LORE_TALKS, RECORDS, RELICS } from '../src/world/loreData.ts';
 import { QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
@@ -46,8 +47,9 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
     if (!tiles.some((x) => beside(x, t.y))) problems.push(`${id}: objeto inalcançável (${t.title})`);
     if (tiles.some((x) => !blocked(x, t.y))) problems.push(`${id}: objeto sem móvel embaixo (${t.title})`);
   }
-  for (const spot of QUESTS.flatMap((q) => q.tasks.flatMap((t) => t.find?.spots ?? [])).filter((s) => s.zone === id)) {
-    if (!seen.has(`${spot.x},${spot.y}`)) problems.push(`${id}: item de pedido inalcançável (${spot.x}, ${spot.y})`);
+  const spots = [...QUESTS.flatMap((q) => q.tasks.flatMap((t) => t.find?.spots ?? [])), ...RELICS.map((r) => r.spot)];
+  for (const spot of spots.filter((s) => s.zone === id)) {
+    if (!seen.has(`${spot.x},${spot.y}`)) problems.push(`${id}: item inalcançável (${spot.x}, ${spot.y})`);
   }
   for (const ex of town.exits) {
     if (!seen.has(`${ex.x},${ex.y}`)) problems.push(`${id}: saída inalcançável (${ex.x}, ${ex.y})`);
@@ -62,6 +64,12 @@ for (const q of QUESTS) {
   const people = [q.giverId, ...q.tasks.flatMap((t) => [t.talk?.personId, t.defeat])].filter((p) => p !== undefined);
   for (const p of people) if (!everyone.has(p)) problems.push(`pedido ${q.id}: ${p} não está em nenhum mapa`);
   for (const t of q.tasks) for (const s of t.find?.spots ?? []) if (!TOWN_MAPS[s.zone]) problems.push(`pedido ${q.id}: mapa ${s.zone} não existe`);
+}
+for (const t of LORE_TALKS) if (!everyone.has(t.personId)) problems.push(`história: ${t.personId} não está em nenhum mapa`);
+for (const r of RELICS) if (!TOWN_MAPS[r.spot.zone]) problems.push(`história: mapa ${r.spot.zone} não existe`);
+const loreFlags = new Set([...LORE_TALKS, ...RELICS].map((l) => l.flag));
+for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? [])]) {
+  if (!loreFlags.has(flag)) problems.push(`história: nada marca ${flag}`);
 }
 
 if (problems.length > 0) {

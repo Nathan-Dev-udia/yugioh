@@ -199,9 +199,11 @@ export interface QuestPickup {
   spot: QuestSpot;
   flag: string;
   itemName: string;
-  /** Quantas já terão sido achadas ao pegar esta */
-  count: number;
-  total: number;
+  /** Quantas já terão sido achadas ao pegar esta; sem isso, é um achado único */
+  count?: number;
+  total?: number;
+  /** Desenho no chão; sem isso, uma carta */
+  look?: 'metal';
 }
 
 /** O que está caído neste mapa, só para quem aceitou o pedido. */

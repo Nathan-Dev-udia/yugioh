@@ -23,6 +23,8 @@ export const NPC_APPEARANCES: Record<string, Appearance> = {
   'mestre-malik': look({ skin: 'marrom', hair: 'trancado', hairColor: 'preto', topColor: 'amarelo', jacket: 'jaqueta', jacketColor: 'roxo', legsColor: 'preto', shoes: 'botas', shoesColor: 'roxo' }),
   'campeao-orion': look({ skin: 'clara', hair: 'espetado', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marinho', legsColor: 'marinho', shoes: 'botas', shoesColor: 'amarelo' }),
 
+  'professor-aurel': look({ skin: 'clara', hair: 'cortina', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marrom', legsColor: 'cinza', shoes: 'botas', shoesColor: 'marrom', accessory: 'oculos' }),
+
   // Figurantes das cidades (id do morador em townMaps.ts)
   'folk-porto-1': look({ body: 'female', skin: 'marrom', hair: 'cachos-longos', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', legs: 'bermuda', legsColor: 'marinho', shoesColor: 'branco' }),
   'folk-porto-2': look({ skin: 'dourada', hair: 'baguncado', hairColor: 'preto', top: 'camiseta', topColor: 'vermelho', legs: 'bermuda', legsColor: 'azul', shoesColor: 'branco' }),

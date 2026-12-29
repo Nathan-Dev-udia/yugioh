@@ -68,6 +68,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/game/musicData.ts` + `music.ts`: trilha sonora (faixas, volumes e onde cada uma toca) e o tocador; MP3 em `public/assets/musicas/`
 - `src/game/packOpening.ts`: abertura de pacote em tela cheia (só apresentação; sorteio em `packs.ts`, compra em `deckMain.ts`)
 - `src/game/curtain.ts`: cortina entre as páginas; toda página nova precisa chamar `openCurtain()`, e troca de página por código usa `leaveTo()`
+- `src/world/loreData.ts`: mistério da história (achados, conversas da trama e registros do Diário); roteiro em `docs/HISTORIA.md`
 - `src/world/questData.ts`: pedidos dos moradores (etapas, falas e recompensas)
 - `src/duel/entrances.ts` + `summonScene.ts`: entrada e golpe de cada tipo de monstro (dados) e as cenas em canvas
 - `src/game/duelBackdrop.ts`: cenário do lugar atrás do tabuleiro e rostos do placar

@@ -33,6 +33,7 @@ import {
   RELIC_FRAGMENTS,
   type StoryEventDef,
 } from './world/storyData.ts';
+import { getLoreQuote, getLoreTalk, getRecords } from './world/loreData.ts';
 import { finishFlag, getQuestLog, getQuestQuote, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
@@ -223,6 +224,21 @@ function playLines(lines: { speaker: string; text: string }[], onEnd?: () => voi
   if (more) afterDialog = () => playLines(rest, onEnd);
 }
 
+/** Conversa da trama ou de um pedido, se a pessoa tiver algo novo a dizer. */
+function runSpecialTalk(personId: string): boolean {
+  const lore = getLoreTalk(personId, save);
+  if (lore) {
+    // Guarda antes de conversar: fechar no meio não repete tudo
+    save = markStoryFlag(lore.flag);
+    overworld.syncSave(save);
+    playLines(lore.lines);
+    return true;
+  }
+  const talk = getQuestTalk(personId, save);
+  if (talk) runQuestTalk(talk);
+  return talk !== null;
+}
+
 /** Aceitar, cumprir uma etapa ou encerrar o pedido de um morador. */
 function runQuestTalk(talk: QuestTalk): void {
   const { quest } = talk;
@@ -368,11 +384,7 @@ function handleInteraction(event: InteractionEvent): void {
         });
         return;
       }
-      const talk = getQuestTalk(npc.id, save);
-      if (talk) {
-        runQuestTalk(talk);
-        return;
-      }
+      if (runSpecialTalk(npc.id)) return;
       const defeated = save.defeatedNpcs.includes(npc.id);
       const reward = defeated ? npc.rewardDpRepeat : npc.rewardDpFirst;
       const tag = defeated
@@ -385,23 +397,19 @@ function handleInteraction(event: InteractionEvent): void {
       showDialog({
         title: `${npc.name} — ${npc.title}`,
         tag,
-        text: `“${defeated ? npc.quoteRematch : npc.quoteIntro}”`,
+        text: `“${defeated ? (getLoreQuote(npc.id, save) ?? npc.quoteRematch) : npc.quoteIntro}”`,
         primaryLabel: defeated ? 'Revanche!' : 'Desafiar para Duelo!',
         primaryHref: `/duelo.html?npc=${encodeURIComponent(npc.id)}&from=mapa`,
       });
       break;
     }
     case 'townsfolk': {
-      const talk = getQuestTalk(event.person.id, save);
-      if (talk) {
-        runQuestTalk(talk);
-        return;
-      }
+      if (runSpecialTalk(event.person.id)) return;
       playClick();
       showDialog({
         title: event.person.name,
         tag: event.person.role,
-        text: `“${getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
+        text: `“${getLoreQuote(event.person.id, save) ?? getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
       });
       break;
     }
@@ -456,8 +464,8 @@ function handleInteraction(event: InteractionEvent): void {
       playItemGet();
       showDialog({
         title: itemName,
-        tag: `${count} de ${total}`,
-        text: count === total ? `${spot.text} Era a última! Hora de devolver todas.` : spot.text,
+        tag: total ? `${count} de ${total}` : 'Guardada no Diário',
+        text: total && count === total ? `${spot.text} Era a última! Hora de devolver todas.` : spot.text,
       });
       break;
     }
@@ -609,6 +617,15 @@ function openJournalModal(): void {
     )
     .join('');
 
+  // Só aparece depois do primeiro achado, para não entregar o mistério
+  const records = getRecords(save);
+  const recordsHtml = records.length
+    ? `<h2 class="journal-title">Registros antigos</h2>
+        <div class="quest-list">${records
+          .map((r) => `<article class="quest-entry record"><h3>${escapeHtml(r.title)} <small>${escapeHtml(r.region)}</small></h3><p>${escapeHtml(r.text)}</p></article>`)
+          .join('')}</div>`
+    : '';
+
   modalLayer.innerHTML = `
     <div class="region-modal-backdrop" id="journal-backdrop">
       <div class="region-modal journal-modal">
@@ -625,6 +642,7 @@ function openJournalModal(): void {
         </div>
         <h2 class="journal-title">Pedidos dos moradores</h2>
         <div class="quest-list">${questsHtml || '<p>Nenhum pedido por enquanto. Procure quem tem um balão verde com uma carta.</p>'}</div>
+        ${recordsHtml}
         <h2 class="journal-title">Relíquias (${save.badges.length} de 8)</h2>
         <div class="relic-grid">${fragsHtml}</div>
       </div>

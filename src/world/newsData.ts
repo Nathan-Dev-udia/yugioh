@@ -24,8 +24,9 @@ const NEWS: NewsRule[] = [
   { section: 'Região', title: 'Encapuzados são vistos na Cratera Rubra', text: 'Moradores contam que o grupo perguntava por fragmentos. A Liga pede atenção nas estradas.', when: (s) => s.badges.length >= 5 },
   { section: 'Região', title: 'Mais cartas raras somem no interior', text: 'Já são três cidades com o mesmo relato. Quem tiver pistas deve procurar um Mestre de Arena.', when: (s) => s.badges.length >= 2 },
   { section: 'Liga', title: 'Mestre Renan entrega a Insígnia da Lâmina a {nome}', text: '“Técnica limpa”, resumiu o Mestre. É a primeira insígnia da temporada para a Vila Porto.', when: beat('mestre-renan') },
-  { section: 'Vila', title: 'Léo garante: “Eu estava só aquecendo”', text: 'Depois de perder para {nome}, o novato foi visto treinando sozinho perto da praça.', when: beat('novato-leo') },
+  { section: 'Vila', title: 'Léo garante: “Eu estava só aquecendo”', text: 'Depois de perder para {nome}, ele foi visto treinando sozinho perto da praça.', when: beat('novato-leo') },
   { section: 'Vila', title: 'Loja da Lina ganha mesa de duelo', text: 'O tapete é novo e a disputa pelas cadeiras já começou. Os pacotes ficam nas estantes da entrada.' },
+  { section: 'Vila', title: 'Pesquisador passa uns dias na Vila Porto', text: 'O Professor Aurel, conhecido por estudar ruínas, trocou os livros pelo píer. “Vim pelo mar e pelo peixe frito”, brincou.' },
   { section: 'Liga', title: 'Abertas as inscrições para a Liga dos Duelos', text: 'São oito Mestres e oito insígnias. O primeiro desafio fica no Bosque da Lâmina, ao norte pela Rota 1.' },
   { section: 'Tempo', title: 'Sol na Vila e vento bom no píer', text: 'Mar calmo o dia todo. Na Trilha da Brisa, leve água e um deck de confiança.' },
 ];

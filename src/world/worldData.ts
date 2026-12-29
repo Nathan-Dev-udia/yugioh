@@ -50,7 +50,7 @@ export const WORLD_NODES: WorldNodeDef[] = [
     landmark: 'village',
     requiresBadges: 0,
     hasShop: true,
-    description: 'Onde todo duelista começa sua jornada. Conta com Loja de Pacotes e o novato Léo para aquecer.',
+    description: 'Onde todo duelista começa sua jornada. Conta com Loja de Pacotes e o Léo, seu amigo e rival, para aquecer.',
   },
   {
     id: 'floresta-lamina',

@@ -9,6 +9,7 @@ import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts'
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
 import { NPC_APPEARANCES } from './npcAppearances.ts';
+import { getLoreTalk, getRelicPickups } from './loreData.ts';
 import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
@@ -195,11 +196,11 @@ export class OverworldEngine {
 
   private refreshQuests(): void {
     const { town, save } = this;
-    this.pickups = getPickups(town.nodeId, save);
+    this.pickups = [...getPickups(town.nodeId, save), ...getRelicPickups(town.nodeId, save)];
     this.wanted.clear();
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
     if (town.shopKeeper) ids.push(LINA_ID);
-    for (const id of ids) if (getQuestTalk(id, save)) this.wanted.add(id);
+    for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save)) this.wanted.add(id);
   }
 
   private spawnWalkers(): void {
@@ -327,18 +328,28 @@ export class OverworldEngine {
   }
 
   /** Carta caída no chão, com um brilho que chama a atenção. */
-  private drawPickup(tileX: number, tileY: number): void {
+  private drawPickup(tileX: number, tileY: number, look?: 'metal'): void {
     const ctx = this.ctx;
     const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(tileX * TILE_SIZE + dx / 2, tileY * TILE_SIZE + dy / 2, w / 2, h / 2);
     };
-    rect(10, 25, 14, 3, 'rgba(15, 25, 35, 0.3)');
-    rect(10, 9, 12, 17, '#2b2440');
-    rect(11, 10, 10, 15, '#e9a93c');
-    rect(12, 11, 8, 13, '#a8642f');
-    rect(14, 14, 4, 7, '#7a3f1d');
-    rect(15, 16, 2, 3, '#f2c14e');
+    if (look === 'metal') {
+      // Só uma ponta aparece; o resto está enterrado
+      rect(8, 23, 16, 3, 'rgba(90, 60, 25, 0.35)');
+      rect(11, 14, 10, 10, '#2b2440');
+      rect(12, 15, 8, 8, '#6f7f86');
+      rect(12, 15, 8, 2, '#a9bcc0');
+      rect(14, 18, 4, 4, '#3f4c55');
+      rect(10, 21, 12, 3, '#e2c48d');
+    } else {
+      rect(10, 25, 14, 3, 'rgba(15, 25, 35, 0.3)');
+      rect(10, 9, 12, 17, '#2b2440');
+      rect(11, 10, 10, 15, '#e9a93c');
+      rect(12, 11, 8, 13, '#a8642f');
+      rect(14, 14, 4, 7, '#7a3f1d');
+      rect(15, 16, 2, 3, '#f2c14e');
+    }
     const t = (this.elapsed * 1.4 + tileX * 0.37) % 1;
     const arm = [1, 3, 5, 3, 1, 0, 0, 0][Math.floor(t * 8)];
     if (arm === 0) return;
@@ -830,7 +841,7 @@ export class OverworldEngine {
       });
     }
 
-    for (const { spot } of this.pickups) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y) });
+    for (const { spot, look } of this.pickups) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y, look) });
 
     // Jogador
     entities.push({

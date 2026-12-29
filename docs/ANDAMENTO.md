@@ -106,6 +106,12 @@
 - **Ataque (tributo e emblemáticos):** a carta avança e solta corte, feixe ou rajada; o monstro destruído se parte em pedaços. No golpe final entra direto a tela de fim de duelo.
 - **Pular:** clique, Enter, Espaço ou Esc.
 
+### 18. História nova na Vila Porto (29/12/2026, parte da issue #35)
+- **Prólogo calmo**, sem a Ordem das Sombras, e o Léo como amigo e rival. Ele comenta quando o jogador volta com a insígnia do Renan.
+- **Professor Aurel** no píer e uma **peça de metal** na praia a oeste. Os dois são opcionais e têm conversa própria quando se juntam.
+- **Registros antigos** no Diário; a seção só aparece depois do primeiro achado.
+- Dados em `src/world/loreData.ts`; `npm run test:mapas` confere achados, pessoas e marcas do save.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*
