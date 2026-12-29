@@ -26,11 +26,27 @@ import {
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
 import { showBracket } from './game/bracket.ts';
+import { collectionRow, describeReward, showCollections, showTrade } from './game/tradePanel.ts';
 import { leaveTo, openCurtain } from './game/curtain.ts';
 import { startFishing } from './game/fishing.ts';
 import { openOptions } from './game/options.ts';
 import { MusicPlayer } from './game/music.ts';
 import { getSparkleReward, sparkleDay } from './world/sparkleData.ts';
+import {
+  claimCollection,
+  describeSwaps,
+  getCollections,
+  getSpareTrade,
+  getTrade,
+  makeSpareTrade,
+  makeTrade,
+  NICO_FLAG,
+  NICO_ID,
+  planTrade,
+  SPARES_NEEDED,
+  type CollectionDef,
+  type TradeDef,
+} from './world/tradeData.ts';
 import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { getNews, getStandings } from './world/newsData.ts';
@@ -321,6 +337,109 @@ function loadCatalog(): Promise<Record<number, CardDef>> {
   return catalog;
 }
 
+/** Catálogo para as conversas do mapa; `null` (com aviso) se não carregar. */
+async function cardsOrExcuse(speaker: string, excuse: string): Promise<Record<number, CardDef> | null> {
+  overworld.setPaused(true);
+  try {
+    return await loadCatalog();
+  } catch (err) {
+    console.warn(err);
+    showDialog({ title: speaker, text: `“${excuse}”` });
+    return null;
+  }
+}
+
+/** Abre um painel no lugar do mapa, como o jornal e a chave da copa. */
+function holdForPanel(): void {
+  regionOpen = false;
+  journalOpen = false;
+  newsOpen = true;
+  overworld.setPaused(true);
+}
+
+function afterTrade(next: SaveData | null, done: Parameters<typeof showDialog>[0]): void {
+  closeRegionModal();
+  if (!next) {
+    showDialog({ title: done.title, text: '“Ué, suas cartas mudaram. Fala comigo de novo?”' });
+    return;
+  }
+  save = next;
+  overworld.syncSave(save);
+  renderHud();
+  playItemGet();
+  showDialog(done);
+}
+
+/** Troca com um morador: mostra as duas cartas e o que muda nos decks. */
+async function openTrade(trade: TradeDef): Promise<void> {
+  const cards = await cardsOrExcuse(trade.personName, 'Onde foi que eu guardei a carta? Volta daqui a pouco!');
+  if (!cards) return;
+  const plan = planTrade(save, [trade.give], trade.get, cards);
+  const [give, get] = [cards[trade.give], cards[trade.get]];
+  const blocked = plan.ok
+    ? undefined
+    : plan.reason === 'falta'
+      ? `Falta ${give.name}. Procure nos pacotes da Lina e nos brilhos pelo chão.`
+      : `${give.name} está no seu deck da copa. Termine o torneio antes de trocar.`;
+  holdForPanel();
+  showTrade({
+    host: modalLayer,
+    title: `Troca com ${trade.personName}`,
+    ask: trade.ask,
+    give: [give],
+    get,
+    owned: (id) => save.collection[id] ?? 0,
+    blocked,
+    warning: plan.ok ? describeSwaps(plan.swaps, cards) || undefined : undefined,
+    onClose: closeRegionModal,
+    onTrade: () => afterTrade(makeTrade(trade, cards), { title: trade.personName, tag: `Recebeu ${get.name}`, text: `“${trade.thanks}”`, cardId: get.id }),
+  });
+}
+
+/** Nico: três repetidas por uma rara, uma vez por dia. */
+async function openSpareTrade(): Promise<void> {
+  const cards = await cardsOrExcuse('Colecionador Nico', 'Derrubei a minha caixa de repetidas… Me dá um minuto?');
+  if (!cards) return;
+  const offer = getSpareTrade(save, cards);
+  if (offer.done) {
+    showDialog({ title: 'Colecionador Nico', text: '“Por hoje chega de troca, senão a Lina me expulsa! Amanhã eu trago outra carta.”' });
+    return;
+  }
+  const get = cards[offer.get];
+  const missing = SPARES_NEEDED - offer.give.length;
+  holdForPanel();
+  showTrade({
+    host: modalLayer,
+    title: 'Repetidas do Nico',
+    ask: `Me dá ${SPARES_NEEDED} repetidas e leva a carta de hoje. Amanhã eu trago outra!`,
+    give: offer.give.map((id) => cards[id]),
+    get,
+    owned: (id) => save.collection[id] ?? 0,
+    blocked: missing > 0 ? `${missing === 1 ? 'Falta 1 repetida' : `Faltam ${missing} repetidas`}. Só valem cópias comuns e raras que nenhum deck usa.` : undefined,
+    onClose: closeRegionModal,
+    onTrade: () =>
+      afterTrade(makeSpareTrade(offer, cards), { title: 'Colecionador Nico', tag: `Recebeu ${get.name}`, text: '“Negócio fechado! Repetida para um é novidade para outro.”', cardId: get.id }),
+  });
+}
+
+async function openCollections(): Promise<void> {
+  const cards = await cardsOrExcuse('Colecionador Nico', 'Cadê o meu álbum? Estava aqui agora mesmo!');
+  if (!cards) return;
+  save = markStoryFlag(NICO_FLAG);
+  overworld.syncSave(save);
+  holdForPanel();
+  showCollections({
+    host: modalLayer,
+    list: getCollections(save, cards),
+    cards,
+    onClose: closeRegionModal,
+    onClaim: (def: CollectionDef) => {
+      afterTrade(claimCollection(def, cards), { title: 'Colecionador Nico', tag: describeReward(def, cards), text: `“${def.praise}”`, cardId: def.reward.cardId });
+      afterDialog = () => void openCollections();
+    },
+  });
+}
+
 /** Seu Otto: abre a chave em andamento ou oferece a inscrição. */
 async function talkAboutCup(): Promise<void> {
   playClick();
@@ -347,15 +466,8 @@ const listNames = (ids: number[], cards: Record<number, CardDef>): string => {
 
 /** Confere o deck antes de inscrever e explica o que não vale. */
 async function enterCup(cup: CupDef): Promise<void> {
-  overworld.setPaused(true);
-  let cards: Record<number, CardDef>;
-  try {
-    cards = await loadCatalog();
-  } catch (err) {
-    console.warn(err);
-    showDialog({ title: 'Seu Otto', text: '“Perdi o caderno de inscrições… Tente de novo daqui a pouco.”' });
-    return;
-  }
+  const cards = await cardsOrExcuse('Seu Otto', 'Perdi o caderno de inscrições… Tente de novo daqui a pouco.');
+  if (!cards) return;
   const start = (deck: number[]): void => {
     save = setTournament(createRun(cup, deck, cards));
     overworld.syncSave(save);
@@ -405,10 +517,7 @@ async function enterCup(cup: CupDef): Promise<void> {
 function openBracket(): void {
   const run = save.tournament;
   if (!run) return;
-  regionOpen = false;
-  journalOpen = false;
-  newsOpen = true;
-  overworld.setPaused(true);
+  holdForPanel();
   const end = (): void => {
     save = setTournament(null);
     overworld.syncSave(save);
@@ -643,13 +752,23 @@ function handleInteraction(event: InteractionEvent): void {
       }
       if (runSpecialTalk(event.person.id)) return;
       playClick();
+      const trade = getTrade(event.person.id, save);
       const bucket = getBucket(save);
       const sells = event.person.id === 'folk-porto-4' && bucket.count > 0;
       showDialog({
         title: event.person.name,
         tag: event.person.role,
         text: `“${getLoreQuote(event.person.id, save) ?? getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
-        extras: sells ? [{ label: `Vender ${bucket.count === 1 ? '1 peixe' : `${bucket.count} peixes`} (${bucket.dp} DP)`, main: true, onClick: sellBucket }] : undefined,
+        extras: [
+          ...(trade ? [{ label: 'Trocar cartas', main: !sells, onClick: () => void openTrade(trade) }] : []),
+          ...(event.person.id === NICO_ID
+            ? [
+                { label: 'Trocar repetidas', onClick: () => void openSpareTrade() },
+                { label: 'Ver coleções', main: true, onClick: () => void openCollections() },
+              ]
+            : []),
+          ...(sells ? [{ label: `Vender ${bucket.count === 1 ? '1 peixe' : `${bucket.count} peixes`} (${bucket.dp} DP)`, main: true, onClick: sellBucket }] : []),
+        ],
       });
       break;
     }
@@ -931,12 +1050,30 @@ function openJournalModal(): void {
         <h2 class="journal-title">Pedidos dos moradores</h2>
         <div class="quest-list">${questsHtml || '<p>Nenhum pedido por enquanto. Procure quem tem um balão verde com uma carta.</p>'}</div>
         ${fishHtml}
+        <div id="journal-albums"></div>
         ${recordsHtml}
         <h2 class="journal-title">Relíquias (${save.badges.length} de 8)</h2>
         <div class="relic-grid">${fragsHtml}</div>
       </div>
     </div>
   `;
+
+  // As coleções dependem do catálogo, que chega depois na primeira vez
+  const albums = modalLayer.querySelector<HTMLElement>('#journal-albums');
+  if (albums && save.storyFlags.includes(NICO_FLAG)) {
+    loadCatalog()
+      .then((cards) => {
+        const list = getCollections(save, cards);
+        const title = document.createElement('h2');
+        title.className = 'journal-title';
+        title.textContent = `Coleções do Nico (${list.filter((c) => c.claimed).length} de ${list.length})`;
+        const rows = document.createElement('div');
+        rows.className = 'quest-list';
+        rows.append(...list.map(collectionRow));
+        albums.replaceChildren(title, rows);
+      })
+      .catch((err: unknown) => console.warn(err));
+  }
 
   modalLayer.querySelector('#btn-close-journal')?.addEventListener('click', closeRegionModal);
   modalLayer.querySelector('#journal-backdrop')?.addEventListener('click', (e) => {

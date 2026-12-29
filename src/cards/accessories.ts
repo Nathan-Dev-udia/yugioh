@@ -83,7 +83,17 @@ export const CARD_SLEEVES: CardSleeveDef[] = [
     accentColor: '#8fe0e8',
     previewGradient: 'repeating-linear-gradient(0deg, #17476b 0 10px, #2a849b 10px 20px, #a9dcdf 20px 23px)',
     badgeIcon: '≈',
-    prizeOf: 'Copa dos Iniciantes',
+    prizeOf: 'da Copa dos Iniciantes, na quadra da vila',
+  },
+  {
+    id: 'pagina-de-album',
+    name: 'Página de Álbum',
+    description: 'Papel creme com cantoneiras de couro. O Nico só entrega a quem juntou meio álbum.',
+    priceDp: 0,
+    accentColor: '#b0673c',
+    previewGradient: 'repeating-linear-gradient(90deg, #f3e3c0 0 14px, #d9c08e 14px 16px)',
+    badgeIcon: '▣',
+    prizeOf: 'da coleção Meio álbum, do Nico',
   },
 ];
 
@@ -146,7 +156,7 @@ export const PLAYMATS: PlaymatDef[] = [
     accentColor: '#e8d3a6',
     previewGradient: 'linear-gradient(0deg, #8a5d36 0 48%, #fff6e2 48% 52%, #8a5d36 52% 100%)',
     badgeIcon: '◎',
-    prizeOf: 'Copa Peito Aberto',
+    prizeOf: 'da Copa Peito Aberto, na quadra da vila',
   },
 ];
 

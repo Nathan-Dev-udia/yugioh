@@ -44,6 +44,7 @@ npm run typecheck    # tsc --noEmit (obrigatório)
 npm run test:duel    # 40 partidas completas Bot vs Bot + validação dos pacotes + testes de regra
 npm run test:mapas   # confere se tudo em cada mapa é alcançável
 npm run test:torneio # confere os decks e as chaves das copas
+npm run test:trocas  # confere trocas de cartas e coleções
 npm run build        # tsc --noEmit + vite build
 ```
 

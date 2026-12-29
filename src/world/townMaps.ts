@@ -626,8 +626,8 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         y: 8,
         facing: 'up',
         name: 'Colecionador Nico',
-        role: 'Freguês',
-        quote: 'Quando a carta demora para virar, segura o coração: vem coisa rara aí!',
+        role: 'Colecionador',
+        quote: 'Tem repetida? Tem coleção? Então puxa uma cadeira! A Lina diz que eu já faço parte dos móveis.',
       },
     ],
     shopKeeper: {

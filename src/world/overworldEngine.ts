@@ -15,6 +15,7 @@ import { getWater } from './fishData.ts';
 import { drawStoneSlab } from './caveArt.ts';
 import { getLoreTalk, getRelicPickups } from './loreData.ts';
 import { getSparkles } from './sparkleData.ts';
+import { wantsToTrade } from './tradeData.ts';
 import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
@@ -219,7 +220,7 @@ export class OverworldEngine {
     this.wanted.clear();
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
     if (town.shopKeeper?.name === 'Lina') ids.push(LINA_ID);
-    for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save)) this.wanted.add(id);
+    for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save) || wantsToTrade(id, save)) this.wanted.add(id);
     if (ids.includes(CUP_HOST) && this.callsToCup()) this.wanted.add(CUP_HOST);
   }
 

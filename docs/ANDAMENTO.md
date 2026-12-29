@@ -143,6 +143,13 @@
 - **DP:** 100 na semifinal, 300 no título e 50 na derrota. Capa e tapete de prêmio aparecem na loja, mas não estão à venda.
 - Dados e regras em `src/duel/tournament.ts`, painel em `src/game/bracket.ts`. `npm run test:torneio` confere decks e chaves.
 
+### 23. Trocas e coleções (29/12/2026, issue #26)
+- **Trocas com moradores:** Duda, Dona Cida, Rosa, Juca, Seu Nilo e Campista Davi, 9 trocas ao todo, cada uma acontece uma vez. A primeira oferta dá uma carta rara; a melhor, uma super rara, só abre depois do pedido da pessoa. O balão verde aparece quando há cópia sobrando.
+- **Carta em deck salvo:** o painel avisa em qual deck ela está e o que entra no lugar (a recebida ou outra parecida). Um deck nunca fica com cartas que o jogador não tem. Carta do deck de uma copa em andamento não pode ser trocada.
+- **Colecionador Nico, na loja:** três repetidas por uma rara, uma vez por dia (só cópias que nenhum deck usa), e 7 coleções com prêmios. As cartas mostradas continuam com o jogador.
+- **Diário:** progresso das coleções, depois da primeira conversa sobre elas.
+- Dados e regras em `src/world/tradeData.ts`, painéis em `src/game/tradePanel.ts`. `npm run test:trocas` confere tudo.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

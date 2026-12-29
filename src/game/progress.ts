@@ -56,6 +56,8 @@ export interface SaveData {
   fish: Record<string, FishCount>;
   /** Brilhos já pegos hoje; em outro dia a lista recomeça */
   sparkles: { day: string; taken: string[] };
+  /** Dia da última troca de repetidas com o Nico */
+  spareTradeDay: string;
   /** Copa em andamento; `null` fora de um torneio */
   tournament: TournamentRun | null;
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
@@ -110,6 +112,7 @@ export function createDefaultSave(): SaveData {
     storyFlags: [],
     fish: {},
     sparkles: { day: '', taken: [] },
+    spareTradeDay: '',
     tournament: null,
     player: null,
   };
@@ -169,6 +172,7 @@ export function loadProgress(): SaveData {
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
       sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
+      spareTradeDay: typeof parsed.spareTradeDay === 'string' ? parsed.spareTradeDay : '',
       tournament: parsed.tournament && Array.isArray(parsed.tournament.deck) ? parsed.tournament : null,
       fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
       player: normalizeProfile(parsed.player),

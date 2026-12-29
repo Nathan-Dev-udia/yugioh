@@ -2191,6 +2191,16 @@ body.duel-body[data-sleeve='onda-do-pier'] .ply-row .mat-card-back {
   box-shadow: 0 2px 0 #8fe0e8, 0 4px 0 #2a849b, 0 6px 0 #17476b, 0 9px 14px rgba(0, 0, 0, 0.72);
 }
 
+body.duel-body[data-sleeve='pagina-de-album'] [data-pile='player_deck'] .pile-deck-card,
+body.duel-body[data-sleeve='pagina-de-album'] .ply-row .mat-card-back {
+  background-image: linear-gradient(#b0673c, #b0673c), repeating-linear-gradient(90deg, #f3e3c0 0 12px, #d9c08e 12px 14px);
+  background-size: 40% 24%, auto;
+  background-position: center;
+  background-repeat: no-repeat, repeat;
+  border-color: #b0673c;
+  box-shadow: 0 2px 0 #f3e3c0, 0 4px 0 #d9c08e, 0 6px 0 #b0673c, 0 9px 14px rgba(0, 0, 0, 0.72);
+}
+
 body.duel-body[data-playmat='quadra-da-vila'] {
   background: #4d6b34;
 }

@@ -48,7 +48,7 @@ export function sparkleDay(date: Date = new Date()): string {
 }
 
 /** Sorteio fixo de 0 a 1: o mesmo dia dá sempre o mesmo resultado. */
-function roll(text: string): number {
+export function roll(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822507);

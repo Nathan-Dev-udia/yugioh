@@ -868,3 +868,174 @@
     display: none;
   }
 }
+
+/* Trocas de cartas e coleções do Nico */
+.trade-panel .trade-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 1.1rem 1.2rem;
+}
+
+.trade-side h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+  font-weight: 400;
+  text-align: center;
+  color: #6b5a4a;
+}
+
+.trade-cards {
+  display: flex;
+  gap: 0.7rem;
+}
+
+.trade-card {
+  width: 150px;
+  margin: 0;
+  padding: 0.5rem;
+  background: #f0dfb9;
+  border: 4px solid #2b2440;
+}
+
+.trade-side.get .trade-card {
+  background: #bfe39a;
+}
+
+.trade-side.give .trade-card.missing img {
+  filter: grayscale(1);
+}
+
+.trade-card img {
+  display: block;
+  width: 100%;
+}
+
+.trade-card strong,
+.trade-card small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.trade-card strong {
+  margin-top: 0.4rem;
+  font-size: 1.15rem;
+}
+
+.trade-card small {
+  font-size: 1rem;
+  color: #5b4c40;
+}
+
+.trade-arrow {
+  font-size: 2.6rem;
+  line-height: 1;
+  color: #9a3150;
+}
+
+.cup-panel p.trade-warning {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  background: #ffe08a;
+  border: 4px solid #2b2440;
+}
+
+.album-panel .trade-body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.2rem;
+}
+
+.album-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 6.2rem;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  padding: 0.45rem 0.8rem 0.55rem;
+  background: #f0dfb9;
+  color: #2b2440;
+}
+
+.album-row.ready {
+  background: #ffe08a;
+}
+
+.album-row.claimed {
+  background: #bfe39a;
+}
+
+.album-row strong,
+.album-row small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.album-row strong {
+  font-size: 1.25rem;
+}
+
+.album-row small {
+  font-size: 1.05rem;
+  color: #5b4c40;
+}
+
+.album-bar {
+  height: 16px;
+  background: #fff6e2;
+  border: 3px solid #2b2440;
+}
+
+.album-bar i {
+  display: block;
+  height: 100%;
+  background: #4f9a4a;
+}
+
+.album-count {
+  text-align: right;
+  font-size: 1.15rem;
+}
+
+.album-row .album-reward {
+  grid-column: 1 / 3;
+}
+
+.album-row .btn {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+@media (max-width: 640px) {
+  .trade-panel .trade-body {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .trade-arrow {
+    transform: rotate(90deg);
+  }
+
+  .trade-card {
+    width: 104px;
+  }
+
+  .trade-card strong {
+    font-size: 1rem;
+  }
+
+  .album-row {
+    grid-template-columns: minmax(0, 1fr) 5.6rem;
+  }
+
+  .album-row .album-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .album-row .album-reward {
+    grid-column: 1 / -1;
+  }
+}

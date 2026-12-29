@@ -695,7 +695,7 @@ function renderShopFooter(): string {
       : canAfford
         ? `Comprar (${item.priceDp} DP)`
         : item.prizeOf
-          ? 'Só em torneio'
+          ? 'Só como prêmio'
           : 'DP insuficiente';
 
   const btnClass = isEquipped ? 'tf-buy-btn is-equipped' : isOwned ? 'tf-buy-btn is-equip' : 'tf-buy-btn';
@@ -1056,7 +1056,7 @@ function bindEvents(): void {
         : owned
           ? `Você já tem "${item.name}". Quer equipar agora?`
           : item.prizeOf
-            ? `"${item.name}" não está à venda. É o prêmio da ${item.prizeOf}, na quadra da vila!`
+            ? `"${item.name}" não está à venda. É o prêmio ${item.prizeOf}!`
             : `"${item.name}" — ${item.description} Sai por ${item.priceDp} DP.`;
       render();
     });
