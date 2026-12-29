@@ -84,6 +84,10 @@ As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_D
 
 - Embaixo da vila há uma câmara do povo antigo, na Gruta da Maré. A peça de metal é a chave dela. Alguém esteve lá há pouco tempo e deixou uma carta: **quem foi continua em aberto**.
 
+- No Mirante, alguém do povo antigo acendia fogo nas noites sem estrela, e uma luz respondia do mar. Combina com o bilhete da garrafa, e **o que era a luz continua em aberto**.
+- A Dona Cida (Aparecida) foi campeã do antigo torneio da vila e ficou trinta anos sem jogar.
+- O avô do Juca, também Juca, era pescador e desenhava mapas. O nome dele está em um livro da Torre Arcana.
+
 ## Decidido nas outras cidades
 - **A passagem segue o duelo de quem a abriu:** só fecha se o Aurel perder. Por isso a história se resolve com um duelo.
 - **Ordem do final:** Malik → Aurel (Santuário) → semifinal com o Léo → final com o Órion (Ilha). Cada um só aceita o duelo depois do anterior. Quem já era campeão em um save antigo continua campeão.

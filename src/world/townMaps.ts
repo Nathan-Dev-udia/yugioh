@@ -19,6 +19,8 @@
  * Porta com saída cadastrada em cima dela abre: é só andar para dentro.
  */
 
+import type { SaveData } from '../game/progress.ts';
+import { isJucaAway } from './loreData.ts';
 import type { BiomeId } from './pixelTiles.ts';
 import type { Facing } from './pixelSprites.ts';
 
@@ -44,6 +46,8 @@ export interface MapTownsfolk {
   /** Só aparece entre estas quantidades de insígnias (as duas inclusas) */
   minBadges?: number;
   maxBadges?: number;
+  /** Só aparece quando isto vale (além das insígnias) */
+  when?: (save: Pick<SaveData, 'storyFlags' | 'badges'>) => boolean;
   /** Passeia até esta distância (em tiles) do ponto de partida; sem isso, fica parado */
   wander?: number;
 }
@@ -82,8 +86,8 @@ export interface MapExit {
   y: number;
   targetNodeId: string;
   label: string;
-  /** Passagem fechada: abre (e marca `flag`) para quem tem `needs` */
-  seal?: { flag: string; needs: string; closed: string; opens: string };
+  /** Passagem fechada: abre (e marca `flag`) para quem tem `needs`, ou some sozinha com `needsBadges` insígnias */
+  seal?: { title: string; closed: string; look?: 'cavalete' } & ({ flag: string; needs: string; opens: string } | { needsBadges: number });
 }
 
 export interface MapChest {
@@ -190,6 +194,13 @@ export interface TownMapDef {
   chests?: MapChest[];
 }
 
+const MIRANTE_SEAL: MapExit['seal'] = {
+  title: 'Trilha em obras',
+  closed: 'Um cavalete fecha a trilha. O recado diz: “Mirante sem corrimão. Volto a abrir quando o ferro chegar do Bosque da Lâmina. Tonho.”',
+  look: 'cavalete',
+  needsBadges: 1,
+};
+
 export const TOWN_MAPS: Record<string, TownMapDef> = {
   'porto-inicial': {
     nodeId: 'porto-inicial',
@@ -232,8 +243,8 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       'Tt.hdhh...r.T..::...FFF..FFF..tT.......::...:.tT',
       'tT.r:::::::::::::.T...........Tt.f.....::::::.Tt',
       'Ttf............::..........ff.tT.......::...f.tT',
-      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaaaaaaoaaaoaaaaaaa',
+      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaE',
+      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaaaaaaoaaaoaaaaaaE',
       '~~~~~~aaaaaaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       '~~~~~~~~~~~~~~~BB~~~~~~~~~aaaaaaaaaaaaaaaaaaa~~~',
       '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~~~~aaaaaaaa~~~~~',
@@ -263,6 +274,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Morador',
         quote: 'Aposto uma corrida até o píer! Dica: segurando Shift você vai bem mais rápido.',
         wander: 3,
+        when: (save) => !isJucaAway(save),
       },
       {
         id: 'folk-porto-3',
@@ -311,6 +323,16 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Catadora de conchas',
         quote: 'Sai um vento gelado daquela gruta, sentiu? Meu irmão jura que lá dentro tem uma porta sem maçaneta.',
       },
+      {
+        id: 'folk-porto-7',
+        x: 45,
+        y: 17,
+        facing: 'left',
+        name: 'Tonho',
+        role: 'Carpinteiro',
+        quote: 'O barranco cedeu e levou o corrimão do Mirante. A madeira eu já tenho. Faltam os ganchos da Iara, lá do Bosque da Lâmina. Logo, logo eu abro!',
+        maxBadges: 0,
+      },
     ],
     things: [
       { x: 16, y: 22, title: 'Luneta', text: 'Lá longe, no meio da água, dá para ver as luzes da Ilha do Grande Torneio.' },
@@ -330,7 +352,76 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 7, y: 6, targetNodeId: 'casa-jogador', label: 'Sua casa' },
       { x: 4, y: 14, targetNodeId: 'casa-vizinha', label: 'Casa da Dona Cida' },
       { x: 44, y: 13, targetNodeId: 'gruta-mare', label: 'Gruta da Maré' },
+      ...[17, 18].map((y) => ({ x: 47, y, targetNodeId: 'mirante', label: 'Trilha do Mirante', seal: MIRANTE_SEAL })),
     ],
+  },
+
+  mirante: {
+    nodeId: 'mirante',
+    biome: 'grass',
+    displayName: 'Mirante do Vigia',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      props: [
+        { kind: 'pedrao', x: 17, y: 4 },
+        { kind: 'fogueira', x: 12, y: 6 },
+        { kind: 'toco', x: 10, y: 6 },
+        { kind: 'toco', x: 14, y: 6 },
+        { kind: 'luneta', x: 13, y: 10 },
+        { kind: 'poste', x: 7, y: 7 },
+        { kind: 'caixote', x: 4, y: 7 },
+        { kind: 'barril', x: 5, y: 7 },
+      ],
+    },
+    grid: [
+      'tTtTtTtTtTtTtTtTtTtTtTtT',
+      'TtTtTtTtTtTtTtTtTtTtTtTt',
+      'tT....f.....ff.......YtT',
+      'Tt..Y.....r....o..f...Tt',
+      'tT.......:::::::......tT',
+      'Tt......:::::::::::...Tt',
+      'tT.r....:::::::::::.f.tT',
+      'Tt......:::::::::::...Tt',
+      'EE::::::::::::::::....tT',
+      'EE::::::::::::::......Tt',
+      'Tt..f....::::::...r...tT',
+      'FFFFFFFFFFFFFFFFFFFFFFFF',
+      '########################',
+      '########################',
+      'aaaaaoaaaaaaaaaaaaoaaaaa',
+      '~~~~~~aaaa~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~',
+    ],
+    spawn: { x: 3, y: 8 },
+    npcs: [],
+    townsfolk: [
+      {
+        id: 'folk-mirante-1',
+        x: 16,
+        y: 9,
+        facing: 'down',
+        name: 'Tonho',
+        role: 'Carpinteiro',
+        quote: 'Pode encostar no corrimão, que agora ele aguenta! O ferro veio do Bosque; a teimosia é minha. Bonito daqui, não é?',
+      },
+    ],
+    signs: [],
+    things: [
+      { x: 13, y: 10, title: 'Luneta', text: 'Daqui dá para ver o píer inteiro, a praia e, bem no fundo, a Ilha do Grande Torneio com as bandeiras balançando.' },
+      { x: 12, y: 6, title: 'Fogueira', text: 'O Tonho acendeu para fazer café. Embaixo da lenha nova, a terra é preta de fogueiras muito antigas.' },
+      {
+        x: 17,
+        y: 4,
+        width: 2,
+        title: 'Pedra do vigia',
+        text: 'A pedra é lisa de tanta gente sentar. No lado do mar há letras miúdas e manchas de fuligem. Alguém fazia fogo aqui, noite após noite.',
+        flag: 'historia/mirante',
+      },
+    ],
+    chests: [{ id: 'chest-mirante-1', x: 20, y: 3, rewardDp: 150, label: 'Baú do Mirante' }],
+    exits: [8, 9].map((y) => ({ x: 0, y, targetNodeId: 'porto-inicial', label: 'Praia da Vila Porto' })),
   },
 
   'gruta-mare': {
@@ -380,6 +471,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         targetNodeId: 'camara-antiga',
         label: 'Câmara antiga',
         seal: {
+          title: 'Porta de pedra',
           flag: 'historia/porta-da-gruta',
           needs: 'historia/peca-da-areia',
           closed: 'Uma laje lisa, sem maçaneta. No meio há um encaixe do tamanho da palma da mão, com um dos lados quebrado.',
@@ -634,7 +726,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       x: 6,
       y: 4,
       name: 'Lina',
-      quote: 'Bem-vindo à Loja de Cartas! Quer montar seu deck ou abrir pacotes de reforço?',
+      quote: 'Olá! Esta é a Loja de Cartas. Quer montar seu deck ou abrir pacotes de reforço?',
     },
     signs: [],
     exits: [
@@ -902,6 +994,16 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         role: 'Estudiosa',
         quote: 'Um homem de roupa escura quer levar os livros mais velhos da biblioteca. A Mestra Helena disse não, e ele não foi embora.',
         spriteId: 'shop',
+      },
+      {
+        id: 'juca-torre',
+        x: 15,
+        y: 9,
+        facing: 'left',
+        name: 'Juca',
+        role: 'Morador da Vila Porto',
+        quote: 'Aqui tem livro que nem cabe na minha casa!',
+        when: isJucaAway,
       },
     ],
     signs: [

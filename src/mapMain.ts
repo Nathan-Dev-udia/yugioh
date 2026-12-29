@@ -1,6 +1,6 @@
 import './styles/base.css';
 import './styles/worldmap.css';
-import { getNpcById, isDuelLocked } from './duel/npcs.ts';
+import { getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { adaptDeck, createRun, CUP_HOST, getBannedCards, getOpenCup, titleFlag, type CupDef } from './duel/tournament.ts';
 import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
@@ -61,8 +61,9 @@ import {
 } from './world/storyData.ts';
 import { drawFish } from './world/fishArt.ts';
 import { BOTTLE_FLAG, FISH, getBucket, getWater, hasRod, RARITY, rollBottle, rollFish } from './world/fishData.ts';
-import { getLoreQuote, getLoreTalk, getRecords } from './world/loreData.ts';
-import { finishFlag, getQuestLog, getQuestQuote, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
+import { getPersonQuote, getReaction } from './world/reactionData.ts';
+import { getLoreTalk, getRecords } from './world/loreData.ts';
+import { finishFlag, getQuestLog, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
@@ -258,7 +259,7 @@ function runSpecialTalk(personId: string): boolean {
   const lore = getLoreTalk(personId, save);
   if (lore) {
     // Guarda antes de conversar: fechar no meio não repete tudo
-    save = markStoryFlag(lore.flag);
+    save = markStoryFlag(lore.flag, lore.gift?.cardId ? { cardIds: [lore.gift.cardId] } : undefined);
     overworld.syncSave(save);
     const { gift } = lore;
     playLines(
@@ -266,7 +267,7 @@ function runSpecialTalk(personId: string): boolean {
       gift &&
         (() => {
           playItemGet();
-          showDialog({ title: gift.title, tag: 'Item recebido', text: gift.text });
+          showDialog({ title: gift.title, tag: gift.cardId ? 'Carta recebida' : 'Item recebido', text: gift.text, cardId: gift.cardId });
         }),
     );
     return true;
@@ -693,7 +694,7 @@ function showDialog(opts: {
       <p class="ds-dialog-text">${escapeHtml(opts.text)}</p>
       <div class="ds-dialog-actions">
         <button type="button" class="btn btn-sm" id="btn-dialog-close">${escapeHtml(opts.secondaryLabel ?? 'Fechar')}</button>
-        ${(opts.extras ?? []).map((x, i) => (x.href ? `<a class="btn btn-sm" href="${escapeHtml(x.href)}">${escapeHtml(x.label)}</a>` : `<button type="button" class="btn ${x.main ? 'btn-primary ' : ''}btn-sm" data-extra="${i}">${escapeHtml(x.label)}</button>`)).join('')}
+        ${(opts.extras ?? []).map((x, i) => (x.href ? `<a class="btn ${x.main ? 'btn-primary ' : ''}btn-sm" href="${escapeHtml(x.href)}">${escapeHtml(x.label)}</a>` : `<button type="button" class="btn ${x.main ? 'btn-primary ' : ''}btn-sm" data-extra="${i}">${escapeHtml(x.label)}</button>`)).join('')}
         ${opts.primaryLabel && opts.primaryHref ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(opts.primaryHref)}">${escapeHtml(opts.primaryLabel)}</a>` : ''}
       </div>
     </div>
@@ -707,6 +708,8 @@ function showDialog(opts: {
   );
   focusDialogAction();
 }
+
+const duelHref = (npcId: string): string => `/duelo.html?npc=${encodeURIComponent(npcId)}&from=mapa`;
 
 function handleInteraction(event: InteractionEvent): void {
   switch (event.kind) {
@@ -739,9 +742,9 @@ function handleInteraction(event: InteractionEvent): void {
       showDialog({
         title: `${npc.name} — ${npc.title}`,
         tag,
-        text: `“${defeated ? (getLoreQuote(npc.id, save) ?? npc.quoteRematch) : npc.quoteIntro}”`,
+        text: `“${defeated ? (getPersonQuote(npc.id, save) ?? npc.quoteRematch) : npc.quoteIntro}”`,
         primaryLabel: defeated ? 'Revanche!' : 'Desafiar para Duelo!',
-        primaryHref: `/duelo.html?npc=${encodeURIComponent(npc.id)}&from=mapa`,
+        primaryHref: duelHref(npc.id),
       });
       break;
     }
@@ -753,14 +756,17 @@ function handleInteraction(event: InteractionEvent): void {
       if (runSpecialTalk(event.person.id)) return;
       playClick();
       const trade = getTrade(event.person.id, save);
+      const duel = getResidentDuel(event.person.id, save);
+      const beaten = duel !== null && save.defeatedNpcs.includes(duel.id);
       const bucket = getBucket(save);
       const sells = event.person.id === 'folk-porto-4' && bucket.count > 0;
       showDialog({
         title: event.person.name,
-        tag: event.person.role,
-        text: `“${getLoreQuote(event.person.id, save) ?? getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
+        tag: duel && !beaten ? `${duel.stage} • +${duel.rewardDpFirst} DP` : event.person.role,
+        text: `“${duel && !beaten ? duel.quoteIntro : (getPersonQuote(event.person.id, save) ?? duel?.quoteRematch ?? event.person.quote)}”`,
         extras: [
-          ...(trade ? [{ label: 'Trocar cartas', main: !sells, onClick: () => void openTrade(trade) }] : []),
+          ...(duel && beaten ? [{ label: 'Revanche!', href: duelHref(duel.id) }] : []),
+          ...(trade ? [{ label: 'Trocar cartas', main: !sells && (!duel || beaten), onClick: () => void openTrade(trade) }] : []),
           ...(event.person.id === NICO_ID
             ? [
                 { label: 'Trocar repetidas', onClick: () => void openSpareTrade() },
@@ -768,6 +774,7 @@ function handleInteraction(event: InteractionEvent): void {
               ]
             : []),
           ...(sells ? [{ label: `Vender ${bucket.count === 1 ? '1 peixe' : `${bucket.count} peixes`} (${bucket.dp} DP)`, main: true, onClick: sellBucket }] : []),
+          ...(duel && !beaten ? [{ label: 'Desafiar para Duelo!', main: true, href: duelHref(duel.id) }] : []),
         ],
       });
       break;
@@ -785,7 +792,7 @@ function handleInteraction(event: InteractionEvent): void {
       showDialog({
         title: event.shop.name,
         tag: 'Loja de Cartas',
-        text: `“${event.shop.quote}”`,
+        text: `“${(event.shop.name === 'Lina' ? getReaction(LINA_ID, save) : null) ?? event.shop.quote}”`,
         primaryLabel: 'Abrir Loja de Pacotes',
         primaryHref: SHOP_HREF,
       });
@@ -834,15 +841,15 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     case 'sealed_exit': {
       const { seal } = event;
-      const opens = save.storyFlags.includes(seal.needs);
-      if (opens) {
+      const opens = 'needs' in seal && save.storyFlags.includes(seal.needs) ? seal.opens : null;
+      if (opens && 'flag' in seal) {
         save = markStoryFlag(seal.flag);
         overworld.syncSave(save);
         playItemGet();
       } else {
         playClick();
       }
-      showDialog({ title: 'Porta de pedra', text: opens ? seal.opens : seal.closed });
+      showDialog({ title: seal.title, text: opens ?? seal.closed });
       break;
     }
     case 'pickup': {
@@ -1210,7 +1217,7 @@ function greetAfterDuel(): void {
   }
   const note = takeDuelNote();
   const npc = note ? getNpcById(note.npcId) : undefined;
-  if (!note || !npc || npc.nodeId !== overworld.getActiveZoneId()) {
+  if (!note || !npc || (npc.resident?.zone ?? npc.nodeId) !== overworld.getActiveZoneId()) {
     triggerPendingStory();
     return;
   }

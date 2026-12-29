@@ -4,7 +4,7 @@
  * - Interação com E / Espaço / Enter OU clique direto em NPCs, placas, loja e saídas
  */
 
-import { getNpcById, isDuelLocked } from '../duel/npcs.ts';
+import { getNpcById, getResidentDuel, isDuelLocked } from '../duel/npcs.ts';
 import { CUPS, CUP_HOST, titleFlag } from '../duel/tournament.ts';
 import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
@@ -12,7 +12,7 @@ import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSpri
 import { NPC_APPEARANCES } from './npcAppearances.ts';
 import type { LinePhase } from '../game/fishing.ts';
 import { getWater } from './fishData.ts';
-import { drawStoneSlab } from './caveArt.ts';
+import { drawRoadblock, drawStoneSlab } from './caveArt.ts';
 import { getLoreTalk, getRelicPickups } from './loreData.ts';
 import { getSparkles } from './sparkleData.ts';
 import { wantsToTrade } from './tradeData.ts';
@@ -168,7 +168,10 @@ export class OverworldEngine {
     this.refreshQuests();
     this.playerDisk = hasDuelDisk(save);
     this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE, this.playerDisk);
-    for (const [id, look] of Object.entries(NPC_APPEARANCES)) this.loadSheet(id, look, getNpcById(id) !== undefined);
+    for (const [id, look] of Object.entries(NPC_APPEARANCES)) {
+      const duelist = getNpcById(id);
+      this.loadSheet(id, look, duelist !== undefined && !duelist.resident);
+    }
 
     this.resize();
     this.bindEvents();
@@ -180,7 +183,8 @@ export class OverworldEngine {
   private townNow(nodeId: string): TownMapDef {
     const town = getTownMap(nodeId);
     const badges = this.save.badges.length;
-    const here = (p: { minBadges?: number; maxBadges?: number }): boolean => badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity);
+    const here = (p: Pick<MapTownsfolk, 'minBadges' | 'maxBadges' | 'when'>): boolean =>
+      badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity) && (p.when?.(this.save) ?? true);
     return { ...town, npcs: town.npcs.filter(here), townsfolk: town.townsfolk?.filter(here) };
   }
 
@@ -794,7 +798,9 @@ export class OverworldEngine {
   }
 
   private isSealed(exit: MapExit): boolean {
-    return exit.seal !== undefined && !this.save.storyFlags.includes(exit.seal.flag);
+    const { seal } = exit;
+    if (!seal) return false;
+    return 'needsBadges' in seal ? this.save.badges.length < seal.needsBadges : !this.save.storyFlags.includes(seal.flag);
   }
 
   private tryUseExit(targetNodeId: string): void {
@@ -960,10 +966,20 @@ export class OverworldEngine {
             ctx.save();
             ctx.translate(ex.x * TILE_SIZE, ex.y * TILE_SIZE);
             ctx.scale(0.5, 0.5);
-            drawStoneSlab(ctx);
+            if (ex.seal?.look === 'cavalete') drawRoadblock(ctx);
+            else drawStoneSlab(ctx);
             ctx.restore();
           },
         });
+        continue;
+      }
+      const side = !door && (ex.x === 0 || ex.x === this.cols - 1);
+      if (side) {
+        const left = ex.x === 0;
+        ctx.fillStyle = 'rgba(255, 224, 130, 0.92)';
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(left ? '◀' : '▶', ex.x * TILE_SIZE + TILE_SIZE / 2 + (left ? arrowBob : -arrowBob), ex.y * TILE_SIZE + 11);
         continue;
       }
       const up = door || ex.y === 0;
@@ -1057,7 +1073,9 @@ export class OverworldEngine {
           const half = WALK_FRAMES / 2;
           const frame = w.progress < 1 ? (w.toggle ? 0 : half) + Math.min(half - 1, Math.floor(w.progress * half)) : null;
           this.drawCharacter(folkSheet(w.person), w.facing, x, y, frame);
-          this.drawBalloon(x, y, this.wanted.has(w.person.id) ? 'pedido' : 'conversa');
+          const duel = getResidentDuel(w.person.id, this.save);
+          const challenge = duel !== null && !this.save.defeatedNpcs.includes(duel.id);
+          this.drawBalloon(x, y, this.wanted.has(w.person.id) ? 'pedido' : challenge ? 'desafio' : 'conversa');
         },
       });
     }

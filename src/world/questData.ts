@@ -215,6 +215,9 @@ export function getQuestTalk(personId: string, save: SaveData): QuestTalk | null
   return fresh ? { kind: 'offer', quest: fresh } : null;
 }
 
+/** Quem pediu ainda espera a ajuda. */
+export const isQuestRunning = (personId: string, save: SaveData): boolean => QUESTS.some((q) => q.giverId === personId && isRunning(q, save));
+
 /** Fala comum que muda com o pedido: esperando ou já resolvido. */
 export function getQuestQuote(personId: string, save: SaveData): string | null {
   const quest = QUESTS.find((q) => q.giverId === personId && isStarted(q, save));

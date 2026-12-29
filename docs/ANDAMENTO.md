@@ -150,6 +150,13 @@
 - **Diário:** progresso das coleções, depois da primeira conversa sobre elas.
 - Dados e regras em `src/world/tradeData.ts`, painéis em `src/game/tradePanel.ts`. `npm run test:trocas` confere tudo.
 
+### 24. O mundo reage ao jogador (29/12/2026, issue #28)
+- **Falas por etapa:** a cada Mestre vencido, e depois do título, alguém da Vila Porto e alguém da cidade do Mestre muda de assunto. Quem espera ajuda em um pedido continua dando a dica do pedido.
+- **Dona Cida volta a duelar:** depois da 1ª insígnia ela aceita duelo, na quadra. Moradores que duelam usam `resident` em `npcs.ts`.
+- **Juca na Torre Arcana:** com o tesouro achado, ele passa a 1ª e a 2ª insígnia lá, com uma carta de presente. Depois volta para a vila.
+- **Mirante do Vigia:** mapa novo a leste da praia, interditado até a 1ª insígnia (o ferro do corrimão vem do Bosque). Tem baú, brilhos e um registro antigo.
+- Falas em `src/world/reactionData.ts`. `npm run test:mapas` confere a jornada; com `-- --falas`, mostra o que cada morador diz em cada etapa.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

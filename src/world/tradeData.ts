@@ -116,8 +116,12 @@ export const TRADES: TradeDef[] = [
 const has = (save: SaveData, flag: string): boolean => save.storyFlags.includes(flag);
 export const tradeFlag = (t: TradeDef): string => `troca/${t.id}`;
 
+/** Quem está em outra cidade continua fazendo as mesmas trocas */
+const SAME_PERSON: Record<string, string> = { 'juca-torre': 'folk-porto-2' };
+
 /** Troca que a pessoa oferece agora. */
-export function getTrade(personId: string, save: SaveData): TradeDef | null {
+export function getTrade(id: string, save: SaveData): TradeDef | null {
+  const personId = SAME_PERSON[id] ?? id;
   return TRADES.find((t) => t.personId === personId && !has(save, tradeFlag(t)) && (!t.needs || has(save, t.needs))) ?? null;
 }
 

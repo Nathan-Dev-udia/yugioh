@@ -11,9 +11,10 @@ import { STORY_EVENTS } from '../src/world/storyData.ts';
 import fs from 'node:fs';
 import { getCardRarity } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
-import { createDefaultSave } from '../src/game/progress.ts';
+import { createDefaultSave, type SaveData } from '../src/game/progress.ts';
+import { CHAMPION_STAGE, getPersonQuote, REACTIONS } from '../src/world/reactionData.ts';
 import { getSparkleReward, getSparkles, SPARKLE_CARDS, SPARKLES } from '../src/world/sparkleData.ts';
-import { finishFlag, QUESTS } from '../src/world/questData.ts';
+import { finishFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
@@ -79,8 +80,8 @@ for (const q of QUESTS) {
 }
 for (const t of LORE_TALKS) if (!everyone.has(t.personId)) problems.push(`história: ${t.personId} não está em nenhum mapa`);
 for (const r of RELICS) if (!TOWN_MAPS[r.spot.zone]) problems.push(`história: mapa ${r.spot.zone} não existe`);
-const loreFlags = new Set([...[...LORE_TALKS, ...RELICS].map((l) => l.flag), ...QUESTS.map(finishFlag), ...STORY_EVENTS.map((e) => e.id), ...Object.values(TOWN_MAPS).flatMap((t) => [...(t.things ?? []).map((x) => x.flag ?? ''), ...t.exits.map((x) => x.seal?.flag ?? '')]), BOTTLE_FLAG]);
-for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? []), ...Object.values(TOWN_MAPS).flatMap((t) => t.exits.flatMap((x) => (x.seal ? [x.seal.needs] : [])))]) {
+const loreFlags = new Set([...[...LORE_TALKS, ...RELICS].map((l) => l.flag), ...QUESTS.map(finishFlag), ...STORY_EVENTS.map((e) => e.id), ...Object.values(TOWN_MAPS).flatMap((t) => [...(t.things ?? []).map((x) => x.flag ?? ''), ...t.exits.map((x) => (x.seal && 'flag' in x.seal ? x.seal.flag : ''))]), BOTTLE_FLAG]);
+for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? []), ...Object.values(TOWN_MAPS).flatMap((t) => t.exits.flatMap((x) => (x.seal && 'needs' in x.seal ? [x.seal.needs] : [])))]) {
   if (!loreFlags.has(flag)) problems.push(`história: nada marca ${flag}`);
 }
 
@@ -90,7 +91,8 @@ for (const e of STORY_EVENTS) {
 }
 if (new Set(STORY_EVENTS.map((e) => e.id)).size !== STORY_EVENTS.length) problems.push('cenas com id repetido');
 for (const n of ALL_NPCS) {
-  if (!TOWN_MAPS[n.nodeId]?.npcs.some((p) => p.id === n.id)) problems.push(`duelista ${n.id} não está em ${n.nodeId}`);
+  const place = n.resident ? TOWN_MAPS[n.resident.zone]?.townsfolk : TOWN_MAPS[n.nodeId]?.npcs;
+  if (!place?.some((p) => p.id === n.id)) problems.push(`duelista ${n.id} não está em ${n.nodeId}`);
   if (n.needs && !everyone.has(n.needs.npcId)) problems.push(`duelista ${n.id}: ${n.needs.npcId} não está em nenhum mapa`);
 }
 
@@ -119,6 +121,46 @@ for (const [zone, { perDay }] of Object.entries(SPARKLES)) {
   const first = getSparkles(zone, empty, 'x')[0].flag;
   if (getSparkles(zone, { ...empty, sparkles: { day: 'x', taken: [first] } }, 'x').some((p) => p.flag === first)) problems.push(`${zone}: brilho volta no mesmo dia`);
   if (getSparkleReward(first, 'x').title !== getSparkleReward(first, 'x').title) problems.push(`${zone}: prêmio muda no mesmo dia`);
+}
+
+// A jornada inteira, insígnia por insígnia: quem comenta o quê
+const MASTERS = ['renan', 'helena', 'kaio', 'bruno', 'marina', 'dante', 'sofia', 'malik'].map((m) => `mestre-${m}`);
+const saveAt = (stage: number): SaveData => ({
+  ...createDefaultSave(),
+  storyFlags: ['disco-duelo'],
+  badges: MASTERS.slice(0, stage).map((id) => ALL_NPCS.find((n) => n.id === id)!.badgeId!),
+  defeatedNpcs: ['novato-leo', ...MASTERS.slice(0, stage), ...(stage === CHAMPION_STAGE ? ['aurel-santuario', 'leo-semifinal', 'campeao-orion'] : [])],
+});
+const HOME = ['porto-inicial', 'loja-porto', 'casa-vizinha'];
+const residents = Object.entries(TOWN_MAPS).flatMap(([zone, t]) => [
+  ...[...t.npcs, ...(t.townsfolk ?? [])].map((p) => ({ zone, minBadges: 0, maxBadges: Infinity, when: undefined, quote: '', ...p })),
+  ...(t.shopKeeper?.name === 'Lina' ? [{ id: LINA_ID, zone, minBadges: 0, maxBadges: Infinity, when: undefined, quote: t.shopKeeper.quote }] : []),
+]);
+for (const r of REACTIONS) if (!residents.some((p) => p.id === r.personId)) problems.push(`fala: ${r.personId} não está em nenhum mapa`);
+for (let stage = 1; stage <= CHAMPION_STAGE; stage++) {
+  const [before, after] = [saveAt(stage - 1), saveAt(stage)];
+  const here = residents.filter((p) => after.badges.length >= p.minBadges && after.badges.length <= p.maxBadges && (p.when?.(after) ?? true));
+  const changed = here.filter((p) => getPersonQuote(p.id, after) !== null && getPersonQuote(p.id, after) !== getPersonQuote(p.id, before));
+  const zone = ALL_NPCS.find((n) => n.id === (MASTERS[stage - 1] ?? 'campeao-orion'))!.nodeId;
+  if (!changed.some((p) => HOME.includes(p.zone))) problems.push(`etapa ${stage}: ninguém na Vila Porto comenta`);
+  if (!changed.some((p) => p.zone === zone)) problems.push(`etapa ${stage}: ninguém em ${zone} comenta`);
+  if (process.argv.includes('--falas')) {
+    console.log(`\n## Etapa ${stage}`);
+    for (const p of here.filter((x) => HOME.includes(x.zone) || changed.includes(x))) console.log(`${changed.includes(p) ? '*' : ' '} ${p.id}: ${getPersonQuote(p.id, after) ?? p.quote}`);
+  }
+  // Ninguém fala de um Mestre como se ele já tivesse perdido antes da hora
+  for (const r of REACTIONS.filter((x) => x.from < stage && (x.to ?? x.from) < CHAMPION_STAGE)) {
+    const name = ALL_NPCS.find((n) => n.id === MASTERS[stage - 1])?.name;
+    if (name && r.text.includes(name)) problems.push(`fala de ${r.personId} na etapa ${r.from} já cita ${name}`);
+  }
+}
+// O Juca nunca está em dois lugares
+for (let stage = 0; stage <= CHAMPION_STAGE; stage++) {
+  for (const storyFlags of [[], ['pedido/mapa-do-juca/fim']]) {
+    const s = { ...saveAt(stage), storyFlags };
+    const seen = residents.filter((p) => ['folk-porto-2', 'juca-torre'].includes(p.id) && (p.when?.(s) ?? true)).length;
+    if (seen !== 1) problems.push(`etapa ${stage}: o Juca está em ${seen} lugares`);
+  }
 }
 
 if (problems.length > 0) {

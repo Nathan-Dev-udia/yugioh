@@ -19,6 +19,8 @@ export interface NpcDuelistDef {
   stage?: string;
   /** Só aceita o duelo depois que este outro for vencido */
   needs?: { npcId: string; quote: string };
+  /** Morador que passa a aceitar duelos: onde mora e a partir de quantas insígnias */
+  resident?: { zone: string; needsBadges: number };
   badgeId?: string;
   badgeName?: string;
   fragmentNumber?: number;
@@ -120,6 +122,29 @@ export const ALL_NPCS: NpcDuelistDef[] = [
       74131780, 2460565, 76922029, 7572887, 97017120, 97017120, 5053103, 76909279,
       86318356, 86318356, 10012614, 32807846, 55144522, 66788016, 55713623, 65169794,
       98045062, 4206964, 56120475, 12607053, 94192409, 17814387,
+    ],
+  },
+  {
+    id: 'folk-vizinha-1',
+    name: 'Dona Cida',
+    title: 'Campeã da Vila',
+    nodeId: 'porto-inicial',
+    avatarTag: 'DC',
+    isGymLeader: false,
+    stage: 'Duelo na quadra',
+    resident: { zone: 'casa-vizinha', needsBadges: 1 },
+    rewardDpFirst: 400,
+    rewardDpRepeat: 160,
+    quoteIntro: 'Ganhou do Renan? Então já aguenta uma partida comigo. Aquele troféu na estante não é enfeite. Pegue o disco e vamos para a quadra!',
+    quotePlayerWin: 'Ah, que saudade eu estava disto! Você jogou limpo e jogou bem. Agora me ajude com a cadeira.',
+    quotePlayerLose: 'Trinta anos sem jogar, e ainda ganho! Volte quando quiser. Eu faço um café.',
+    quoteReturn: 'Fazia trinta anos que eu não suava numa quadra. Não conte ao médico!',
+    quoteRematch: 'Limpei as cartas, troquei os óculos e dormi cedo. Hoje eu ganho! Vamos?',
+    deckCards: [
+      69140098, 69140098, 85639257, 85639257, 13039848, 13039848, 50930991, 50930991,
+      11091375, 11091375, 43096270, 78010363, 26202165, 31560081, 7572887, 18036057,
+      66788016, 72302403, 84257639, 83746708, 98045062, 4206964, 4206964, 56120475,
+      56120475, 12607053, 62279055, 44095762, 94192409, 29401950,
     ],
   },
   {
@@ -415,6 +440,12 @@ export function getNpcById(id: string): NpcDuelistDef | undefined {
 export function isDuelLocked(id: string, save: { defeatedNpcs: string[] }): boolean {
   const needs = getNpcById(id)?.needs;
   return needs !== undefined && !save.defeatedNpcs.includes(id) && !save.defeatedNpcs.includes(needs.npcId);
+}
+
+/** O duelo que este morador aceita agora, se já aceitar algum. */
+export function getResidentDuel(id: string, save: { badges: string[] }): NpcDuelistDef | null {
+  const npc = getNpcById(id);
+  return npc?.resident && save.badges.length >= npc.resident.needsBadges ? npc : null;
 }
 
 export function getNpcsByNode(nodeId: string): NpcDuelistDef[] {

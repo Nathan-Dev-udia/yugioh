@@ -28,6 +28,22 @@ export function drawStoneSlab(ctx: Ctx): void {
   rect(ctx, 18, 1, 2, 5, '#575169');
 }
 
+/** Cavalete listrado que fecha uma trilha em obras */
+export function drawRoadblock(ctx: Ctx): void {
+  rect(ctx, 1, 26, 30, 4, 'rgba(15, 25, 35, 0.3)');
+  for (const x of [4, 24]) {
+    rect(ctx, x, -2, 5, 31, '#2b1722');
+    rect(ctx, x + 1, -1, 3, 29, '#a8743f');
+    rect(ctx, x + 1, -1, 1, 29, '#cf9a5c');
+  }
+  for (const y of [2, 14]) {
+    rect(ctx, 0, y, 32, 9, '#2b1722');
+    rect(ctx, 1, y + 1, 30, 7, '#fff6e2');
+    // Listras inclinadas
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 7; k++) rect(ctx, 2 + i * 8 + (6 - k) / 2, y + 1 + k, i === 3 ? 3 : 4, 1, '#c8423c');
+  }
+}
+
 /** Criatura dentro de um retângulo: o desenho que se repete pelo mundo */
 export function drawWallMarks(ctx: Ctx): void {
   const ink = '#d9b88a';

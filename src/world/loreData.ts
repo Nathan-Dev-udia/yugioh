@@ -11,6 +11,7 @@ const AUREL = 'professor-aurel';
 const MET_AUREL = 'historia/aurel';
 const PIECE = 'historia/peca-da-areia';
 const PIECE_SHOWN = 'historia/peca-da-areia/mostrada';
+const JUCA_MET = 'historia/juca-na-torre';
 const STONE = 'historia/pedra-do-bosque';
 
 /** Coisas antigas caídas pelo mundo; não dependem de nenhum pedido. */
@@ -47,7 +48,7 @@ interface LoreTalk {
   needs?: string[];
   lines: QuestLine[];
   /** Item entregue no fim da conversa */
-  gift?: { title: string; text: string };
+  gift?: { title: string; text: string; cardId?: number };
 }
 
 /** Na ordem em que podem acontecer. */
@@ -81,6 +82,16 @@ export const LORE_TALKS: LoreTalk[] = [
     ],
   },
   {
+    personId: 'juca-torre',
+    flag: JUCA_MET,
+    needs: ['pedido/mapa-do-juca/fim'],
+    lines: [
+      { speaker: 'Juca', text: 'Você por aqui?! Vim atrás do meu avô. Quer dizer, do nome dele. A Sara disse que a biblioteca guarda até lista de barco!' },
+      { speaker: 'Juca', text: 'E achei! “Juca, pescador. Desenha mapas para quem pede com educação.” Uma página inteira só dele! Se você não tivesse cavado aquele buraco, eu nunca teria vindo.' },
+    ],
+    gift: { title: 'Sangan', cardId: 26202165, text: 'O Juca achou esta carta marcando a página do avô. A Sara deixou, e ele quer que fique com você.' },
+  },
+  {
     personId: 'aurel-cidadela',
     flag: PIECE_SHOWN,
     needs: [PIECE],
@@ -97,9 +108,17 @@ export function getLoreTalk(personId: string, save: SaveData): LoreTalk | null {
   return LORE_TALKS.find((t) => t.personId === personId && !has(save, t.flag) && (t.needs ?? []).every((f) => has(save, f))) ?? null;
 }
 
+/** Depois de achar o tesouro, o Juca passa um tempo na Torre Arcana. */
+export const isJucaAway = (s: Pick<SaveData, 'storyFlags' | 'badges'>): boolean =>
+  s.storyFlags.includes('pedido/mapa-do-juca/fim') && s.badges.length >= 1 && s.badges.length <= 2;
+
 /** Fala comum que muda com o que já aconteceu; a primeira que valer. */
 const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: string }[] = [
   { personId: AUREL, when: (s) => has(s, 'historia/camara'), text: 'Uma câmara embaixo da vila? E eu aqui, olhando para o mar! Não mexa em nada. Quer dizer… você já mexeu, não foi?' },
+  { personId: 'folk-porto-3', when: isJucaAway, text: 'O Juca foi atrás da história do avô, lá na Torre Arcana. Levou o mapa, dois sanduíches e esqueceu o sapato.' },
+  { personId: 'folk-porto-2', when: (s) => has(s, JUCA_MET), text: 'Copiei da biblioteca a página que fala do meu avô. Está na parede do quarto, do lado do mapa.' },
+  { personId: 'juca-torre', when: (s) => has(s, JUCA_MET), text: 'Vou ficar mais uns dias copiando a página. Minha letra é feia, então vai demorar.' },
+  { personId: 'folk-vizinha-2', when: (s) => s.defeatedNpcs.includes('folk-vizinha-1'), text: 'Você ganhou da vovó?! Ela passou o jantar inteiro refazendo a última jogada com as batatas.' },
   { personId: 'folk-vizinha-2', when: (s) => has(s, 'torneio/iniciantes'), text: 'Você ganhou a copa! Ano que vem eu treino com você e ganho de você. Combinado?' },
   { personId: 'folk-porto-3', when: (s) => has(s, 'torneio/iniciantes'), text: 'Eu vi a final da copa em pé no banco! Quase derrubei a barraca de flores.' },
   { personId: 'folk-porto-6', when: (s) => has(s, 'historia/porta-da-gruta'), text: 'A porta abriu?! Eu ouvi o barulho daqui! Vou ter que pedir desculpas para o meu irmão.' },
@@ -109,6 +128,7 @@ const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: strin
   { personId: 'folk-porto-4', when: (s) => has(s, ROD_FLAG), text: 'E aí, o mar está de bom humor hoje? Se o balde pesar, traz para cá que eu compro.' },
   { personId: 'folk-torre-1', when: (s) => s.defeatedNpcs.includes('cacador-vulto'), text: 'Os documentos voltaram para a estante, em ordem alfabética! Se quiser ler, é só lavar as mãos antes.' },
   { personId: 'folk-santuario-1', when: (s) => s.defeatedNpcs.includes('aurel-santuario'), text: 'Agora a gente sabe para que servem as oito marcas. E vai escrever bem grande, para ninguém esquecer de novo.' },
+  { personId: 'folk-santuario-1', when: (s) => s.badges.length >= 8, text: 'As oito marcas acenderam todas de uma vez! Eu só guardo a parede, não sei apagar isso. Ajude o Professor, por favor!' },
   { personId: 'novato-leo', when: (s) => has(s, 'torneio/iniciantes') && s.badges.length === 0, text: 'Campeão da quadra e ainda vem me procurar? Tá querendo humilhar! Bora, mais uma.' },
   { personId: 'novato-leo', when: (s) => s.badges.includes('lamina'), text: 'Você ganhou do Mestre Renan?! E veio me contar mesmo! Tá, agora eu preciso alcançar você. Mais um duelo, vai!' },
 ];
@@ -158,6 +178,12 @@ export const RECORDS: RecordDef[] = [
     region: 'Vila Porto',
     title: 'A pedra da câmara',
     text: 'Oito marcas no chão apontam para fora, como caminhos. Alguém abriu esta sala há pouco tempo, deixou uma carta e fechou tudo de novo.',
+  },
+  {
+    flag: 'historia/mirante',
+    region: 'Vila Porto',
+    title: 'A pedra do vigia',
+    text: '“Noite sem estrela, fogo aceso. Três vezes a luz respondeu, lá do mar. Na quarta, veio até a praia.” As marcas de fuligem são tão velhas quanto as letras.',
   },
   {
     flag: STONE,

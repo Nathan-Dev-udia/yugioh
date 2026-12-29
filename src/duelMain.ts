@@ -164,7 +164,7 @@ function scheduleEndScene(): void {
       won: won || watchMode,
       reason: watchMode ? `${s.players[s.winner!].name} venceu. ${s.winReason ?? ''}` : (s.winReason ?? ''),
       npc: activeNpc,
-      place: cupRun ? COURT_NPC : undefined,
+      place: cupRun || activeNpc?.resident ? COURT_NPC : undefined,
       prize: lastPrize,
       nodeId: save.currentNodeId,
       appearance: save.player?.appearance ?? null,
@@ -2048,7 +2048,7 @@ async function prepareArena(): Promise<void> {
   const look = activeNpc ? NPC_APPEARANCES[activeNpc.id] : undefined;
   const warn = (err: unknown): void => console.warn(err);
   await Promise.all([
-    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, cupRun ? COURT_NPC : activeNpc?.id).catch(warn),
+    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, cupRun || activeNpc?.resident ? COURT_NPC : activeNpc?.id).catch(warn),
     save.player ? drawFace(save.player.appearance).then((url) => void (faces.player = url)).catch(warn) : null,
     look ? drawFace(look).then((url) => void (faces.opponent = url)).catch(warn) : null,
   ]);

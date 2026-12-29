@@ -13,6 +13,7 @@ export const SPARKLES: Record<string, { perDay: number; spots: [number, number][
   },
   'rota-1': { perDay: 3, spots: [[25, 6], [9, 7], [22, 8], [2, 13], [24, 14], [8, 19], [3, 22], [24, 27], [10, 30]] },
   'floresta-lamina': { perDay: 3, spots: [[21, 11], [21, 5], [3, 10], [26, 12], [4, 18], [23, 20], [19, 23], [9, 27], [12, 24]] },
+  mirante: { perDay: 2, spots: [[3, 5], [9, 3], [21, 6], [14, 10], [18, 9], [6, 10]] },
   'gruta-mare': { perDay: 1, spots: [[4, 3], [15, 4], [12, 9], [9, 6]] },
 };
 

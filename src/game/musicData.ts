@@ -44,6 +44,7 @@ export const TRACKS: Record<TrackId, MusicTrack> = {
 const ZONE_MUSIC: Record<string, TrackId> = {
   'porto-inicial': 'vila-porto',
   'loja-porto': 'loja',
+  mirante: 'vila-porto',
   'casa-jogador': 'vila-porto',
   'casa-vizinha': 'vila-porto',
   'floresta-lamina': 'bosque-lamina',

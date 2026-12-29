@@ -9,6 +9,9 @@ const look = (parts: Partial<Appearance>): Appearance => ({ ...DEFAULT_APPEARANC
 const LEO = look({ skin: 'rosada', hair: 'baguncado', hairColor: 'castanho', top: 'camiseta', topColor: 'verde', legs: 'bermuda', legsColor: 'marrom', shoesColor: 'branco' });
 const AUREL = look({ skin: 'clara', hair: 'cortina', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marrom', legsColor: 'cinza', shoes: 'botas', shoesColor: 'marrom', accessory: 'oculos' });
 
+const JUCA = look({ skin: 'dourada', hair: 'baguncado', hairColor: 'preto', top: 'camiseta', topColor: 'vermelho', legs: 'bermuda', legsColor: 'azul', shoesColor: 'branco' });
+const TONHO = look({ skin: 'marrom', hair: 'cacheado', hairColor: 'cinza', top: 'camiseta', topColor: 'branco', jacket: 'colete', jacketColor: 'laranja', legsColor: 'azul', shoes: 'botas', shoesColor: 'marrom' });
+
 export const NPC_APPEARANCES: Record<string, Appearance> = {
   // Lina
   shop: look({ body: 'female', skin: 'clara', hair: 'chanel', hairColor: 'castanho', top: 'camisa', topColor: 'branco', jacket: 'colete', jacketColor: 'azul', legs: 'saia', legsColor: 'marinho', shoesColor: 'marrom' }),
@@ -34,7 +37,10 @@ export const NPC_APPEARANCES: Record<string, Appearance> = {
 
   // Figurantes das cidades (id do morador em townMaps.ts)
   'folk-porto-1': look({ body: 'female', skin: 'marrom', hair: 'cachos-longos', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', legs: 'bermuda', legsColor: 'marinho', shoesColor: 'branco' }),
-  'folk-porto-2': look({ skin: 'dourada', hair: 'baguncado', hairColor: 'preto', top: 'camiseta', topColor: 'vermelho', legs: 'bermuda', legsColor: 'azul', shoesColor: 'branco' }),
+  'folk-porto-2': JUCA,
+  'juca-torre': JUCA,
+  'folk-porto-7': TONHO,
+  'folk-mirante-1': TONHO,
   'folk-porto-3': look({ body: 'female', skin: 'morena', hair: 'rabo', hairColor: 'castanho', top: 'camisa', topColor: 'branco', jacket: 'colete', jacketColor: 'verde', legs: 'dobrada', legsColor: 'marrom', shoes: 'botas', shoesColor: 'marrom', accessory: 'bandana', accessoryColor: 'amarelo' }),
   'folk-porto-4': look({ skin: 'marrom', hair: 'raspado', hairColor: 'prata', top: 'manga-longa', topColor: 'marinho', legs: 'dobrada', legsColor: 'cinza', shoes: 'botas', shoesColor: 'preto' }),
   'folk-porto-5': look({ skin: 'dourada', hair: 'raspado', hairColor: 'prata', top: 'camisa', topColor: 'verde', legsColor: 'marrom', shoes: 'botas', shoesColor: 'preto' }),
