@@ -92,4 +92,4 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `public/data/cards-fase1.json`: catálogo gerado 100% PT-BR
 - `public/cards/` *(ignorado no git)*: cache local de miniaturas das cartas
 - `arq/` *(ignorado no git)*: referências visuais adicionadas pelo Nathan
-- `docs/`: visão, dados de cartas, história e andamento
+- `docs/`: visão, dados de cartas, história, andamento e ideias de mundo (`IDEIAS_DE_MUNDO.md`)

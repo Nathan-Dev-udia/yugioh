@@ -130,6 +130,17 @@
 - ⏳ **#21** Deckbuilder: UX de seleção, diferenciação entre Coleção e Deck Principal e destaque do deck ativo
 - ⏳ **#22** Modo online: duelos entre jogadores
 - ⏳ **#23** Arte: duelistas em estilo Mugen nos duelos
+- ⏳ **#24** Mundo: pescaria, começando pela Vila Porto
+- ⏳ **#25** Mundo: brilhos no chão, áreas secretas e caça ao tesouro
+- ⏳ **#26** Mundo: troca de cartas e colecionadores
+- ⏳ **#27** Mundo: torneios locais
+- ⏳ **#28** Mundo: cidades que reagem ao que o jogador fez
+- ⏳ **#29** Mundo: vida nas cidades (pedidos, cafés, casas e horários)
+- ⏳ **#30** Duelo: desafios de quebra-cabeça
+- ⏳ **#31** Mundo: arqueologia nas Ruínas Douradas
+- ⏳ **#32** Mundo: uma atividade característica por cidade
+- ⏳ **#33** Mundo: transporte entre as regiões
+- ⏳ **#34** Mundo: estoque rotativo, coleta e casas de jogos
 
 ## Próximas etapas
 1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
