@@ -27,7 +27,6 @@
 ### 4. Correção de regras do motor (28/12/2026)
 - **Corrigido em `src/duel/engine.ts`:** ativação de Magia de Campo baixada, limite de 6 cartas na mão na Fase Final, resposta a qualquer invocação (inclusive revividos, recrutados e invocações com efeito), D.D. Lady Guerreira depois do cálculo de dano e replay de ataque.
 - **`scripts/test-regras.ts`** (`npm run test:regras`, incluído no `npm run test:duel`): um cenário por regra. Toda correção de regra nova deve ganhar o seu.
-- **Pendências da revisão:** `node scripts/criar-issues.mjs` cria as issues no GitHub (requer `gh auth login`); depois disso o script pode ser apagado.
 
 ### 5. Abertura + criador de personagem (28/12/2026)
 - **`/inicio.html`**: conversa curta com a Lina e o Kuriboh, nome (até 12 letras), menino/menina e criador (pele, cabelo, roupa, calçado, acessórios e cores). O perfil fica em `player` no save; quem já tinha save mantém tudo e cria o personagem ao entrar no mapa pelo hub.
@@ -51,7 +50,7 @@
 - **Peças novas do cenário:** água doce (`scene.rio`), barranco (`#`), escada (`=`) e os objetos de `PROP_WIDTH`.
 - **Posição guardada:** voltar de um duelo ou da loja deixa o jogador onde estava (`sessionStorage`), inclusive nas rotas.
 - **Deck inicial:** no fim da abertura a Lina oferece Mago, Dragão ou Guerreiros (`STARTER_DECKS` em `introData.ts`), com chances parecidas contra o Renan. Quem já tinha progresso não passa pela escolha e mantém as cartas.
-- **Faltam:** as 9 cidades restantes e as 9 rotas, que seguem no visual antigo.
+- **Faltam:** as 8 cidades e 8 rotas restantes (`rota-2`..`rota-9`), que seguem no visual antigo.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
@@ -61,7 +60,23 @@
 - ✅ **#5** Mundo Aberto: NPCs figurantes, dicas de duelo e baús nas 10 cidades *(fechada)*
 - ⏳ **#6** Campo de Batalha: Fundo dinâmico por bioma da cidade e retratos dos duelistas
 - ✅ **#7** Animações 2.5D de Invocação de Monstros Chefes + Splash DUELO! *(fechada)*
+- ⏳ **#8** Duelo: corrigir efeitos incompletos de cartas e o empate
+- ⏳ **#9** Duelo: permitir resposta à ativação de cartas (corrente simples)
+- ⏳ **#10** Decks: definir tamanho e lista de cartas limitadas
+- ⏳ **#11** Cartas: alinhar texto exibido e efeito executado
+- ⏳ **#12** Campanha: balanceamento dos decks iniciais e curva de dificuldade
+- ⏳ **#13** Docs: remover informações antigas e contraditórias
+- ⏳ **#14** Mundo Aberto: converter as 8 cidades e 8 rotas restantes para o cenário LPC
+- ⏳ **#15** Áudio: adicionar trilha sonora das 8 cidades restantes e da loja
+- ⏳ **#16** Arte: gerar retratos pixelados 96×96 dos NPCs para diálogos e duelo
+- ⏳ **#17** Loja: liberar cartas/pacotes de Líderes e Chefes ao derrotá-los
+- ⏳ **#18** Loja: animação e efeitos na abertura de pacotes (destaque para Super/Ultra Rara)
+- ⏳ **#19** Abertura: escolha de deck inicial para saves antigos e opção de Novo Jogo
+- ⏳ **#20** Loja: inspetor completo ao clicar em cartas reveladas no pacote
+- ⏳ **#21** Deckbuilder: UX de seleção, diferenciação entre Coleção e Deck Principal e destaque do deck ativo
 
 ## Próximas etapas
-1. **Nathan testar** as rotas `rota-1`..`rota-9`, os figurantes, baús, eventos de história e o Diário das Relíquias (`[J]`) em `/mapa.html`.
-2. **Issues abertas restantes:** **#3** (interiores jogáveis de Loja e Arenas) e **#6** (fundo dinâmico por bioma da cidade e retratos dos duelistas no HUD do duelo).
+1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
+2. **Pendências de playtest:** registradas em [docs/PENDENCIAS.md](PENDENCIAS.md) (13 itens levantados nos testes de 28/12/2026).
+3. **Issues abertas restantes:** **#3**, **#6** e **#8** a **#21** (regras/efeitos de duelo, formato de deck, alinhamento de texto de cartas, balanceamento pós-Fase 1, docs, 16 mapas LPC, trilhas, retratos 96×96, melhorias da loja/deckbuilder e fluxo de abertura/Novo Jogo).
+4. *(Opcional)* Remover `scripts/criar-issues.mjs`, já substituído pelas issues criadas no GitHub.
