@@ -28,7 +28,7 @@ import {
   type TutorialStepInfo,
 } from './duel/tutorial.ts';
 import { NPC_APPEARANCES } from './world/npcAppearances.ts';
-import type { DuelPrompt, DuelPromptKind, PlayerId } from './duel/types.ts';
+import type { DuelAction, DuelPrompt, DuelPromptKind, PlayerId } from './duel/types.ts';
 import {
   isValidCustomDeck,
   loadProgress,
@@ -446,11 +446,21 @@ function runBatchBotTest(games = 12): void {
   render();
 }
 
+/** Quando perguntar se o jogador quer responder à ativação de uma carta */
+const CHAIN_ASK_KEY = 'yugi_perguntar_respostas';
+let askEveryChain = window.localStorage.getItem(CHAIN_ASK_KEY) === 'sempre';
+
+/** Ativação que não atinge o jogador, com o aviso em "só se me afeta": passa sozinho. */
+function isQuietChain(): boolean {
+  const prompt = engine?.state.pendingPrompt;
+  return !askEveryChain && prompt?.player === 'player' && prompt.context.type === 'CHAIN_RESPONSE' && !prompt.context.threat;
+}
+
 function getActorNeedingBot(): PlayerId | null {
   if (!engine || engine.state.winner || tutorialSelectOpen) return null;
   const s = engine.state;
   const actor = s.pendingPrompt ? s.pendingPrompt.player : s.activePlayer;
-  if (watchMode) return actor;
+  if (watchMode || isQuietChain()) return actor;
   return actor === 'opponent' ? 'opponent' : null;
 }
 
@@ -458,7 +468,7 @@ function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): voi
   stopBotTimer();
   const botActor = getActorNeedingBot();
   if (!botActor) return;
-  const delay = watchMode ? Math.max(180, extraDelayMs) : Math.max(turnJustChanged ? 1550 : 780, extraDelayMs);
+  const delay = !watchMode && isQuietChain() ? Math.max(120, extraDelayMs) : watchMode ? Math.max(180, extraDelayMs) : Math.max(turnJustChanged ? 1550 : 780, extraDelayMs);
   botTimer = window.setTimeout(() => {
     botTimer = null;
     if (!engine) return;
@@ -467,7 +477,7 @@ function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): voi
     const prevTurn = engine.state.turn;
     const prevActive = engine.state.activePlayer;
     const snap = captureBoardSnapshot(app!, engine.state);
-    const act = chooseAiAction(engine, actorNow);
+    const act: DuelAction = !watchMode && isQuietChain() ? { type: 'PROMPT_SUBMIT', optionIds: ['PASS'] } : chooseAiAction(engine, actorNow);
     const res = engine.dispatch(act);
     if (!res.ok) {
       uiError = `Erro da IA (${actorNow}): ${res.error}`;
@@ -1456,7 +1466,7 @@ function findPromptSourceCard(prompt: DuelPrompt): CardDef | null {
 
 function renderPromptPanel(): string {
   const prompt = engine?.state.pendingPrompt;
-  if (!prompt || isBoardTargetPrompt(prompt)) return '';
+  if (!prompt || isBoardTargetPrompt(prompt) || (!watchMode && isQuietChain())) return '';
 
   if (prompt.player === 'opponent' && !watchMode) {
     return `
@@ -1500,7 +1510,7 @@ function renderPromptPanel(): string {
   return `
     <section class="arena-prompt">
       <div class="prompt-header-row">
-        <span class="prompt-owner-pill ${isPlayerPrompt ? 'player' : 'opponent'}">${isPlayerPrompt ? 'SEU EFEITO' : 'OPONENTE'}</span>
+        <span class="prompt-owner-pill ${isPlayerPrompt ? 'player' : 'opponent'}">${!isPlayerPrompt ? 'OPONENTE' : prompt.kind === 'RESPONSE_WINDOW' ? 'SUA RESPOSTA' : 'SEU EFEITO'}</span>
         ${
           sourceCard
             ? `<button type="button" class="prompt-source-chip" data-inspect-id="${sourceCard.id}" title="Clique para ler esta carta no Inspetor">
@@ -1727,6 +1737,7 @@ function render(): void {
           ${tutorialMode || activeNpc || puzzle ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
+          <button type="button" class="btn btn-sm" id="btn-chain-ask" title="Quando o oponente ativa uma carta, perguntar se você quer responder">Responder: ${askEveryChain ? 'sempre' : 'quando me afeta'}</button>
           <button type="button" class="btn btn-sm" id="btn-sound-toggle" title="Ativar/Desativar sons">${muted ? '🔇 Mudo' : '🔊 Som'}</button>
           <span class="dp-pill">${save.dp} DP</span>
           <a class="btn btn-sm" href="/mapa.html">Mapa</a>
@@ -1857,6 +1868,14 @@ function bindEvents(): void {
   app!.querySelector('#btn-sound-toggle')?.addEventListener('click', () => {
     toggleSoundMuted();
     render();
+  });
+
+  app!.querySelector('#btn-chain-ask')?.addEventListener('click', () => {
+    playClick();
+    askEveryChain = !askEveryChain;
+    window.localStorage.setItem(CHAIN_ASK_KEY, askEveryChain ? 'sempre' : 'afeta');
+    render();
+    scheduleBotStepIfNeeded();
   });
 
   app!.querySelector('#btn-new-duel')?.addEventListener('click', () => {

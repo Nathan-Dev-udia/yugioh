@@ -26,6 +26,7 @@ import type {
   DuelEventLog,
   DuelPrompt,
   DuelPromptKind,
+  PromptContext,
   DuelResult,
   DuelState,
   MonsterSlot,
@@ -74,8 +75,81 @@ interface PendingBattleEnd {
   bounceAttacker: boolean;
 }
 
+type ResponseContext = Extract<PromptContext, { type: 'SUMMON_RESPONSE' | 'ATTACK_RESPONSE' }>;
+
+/** Efeito já ativado, esperando a resposta do oponente para resolver. Só dados, para poder ser copiado. */
+type HeldEffect =
+  /** Alvo já escolhido: a escolha é executada depois */
+  | { kind: 'choice'; prompt: DuelPrompt; optionIds: string[] }
+  /** Magia ou Armadilha Normal sem alvo, já no Cemitério */
+  | { kind: 'normal'; caster: PlayerId; cardId: number; uid: string; resumeBattle: boolean }
+  /** Carta que precisa continuar em campo para valer */
+  | { kind: 'field'; caster: PlayerId; uid: string }
+  /** Armadilha usada contra um ataque ou uma invocação */
+  | { kind: 'trap'; cardId: number; ctx: ResponseContext }
+  | { kind: 'burn'; caster: PlayerId; cardId: number; amount: number };
+
+/** Efeitos sem alvo que atingem o campo ou os LP do oponente */
+const HITS_OPPONENT = new Set([
+  'destroy_all_monsters',
+  'destroy_opp_monsters',
+  'destroy_lowest_atk_opp_monster',
+  'destroy_highest_def_opp_monster',
+  'destroy_all_spell_traps',
+  'card_destruction',
+  'swords_of_revealing_light',
+  'mirror_force',
+  'magic_cylinder',
+  'sakuretsu_armor',
+  'trap_hole',
+  'bottomless_trap_hole',
+  'torrential_tribute',
+]);
+
+/** Escolhas que são o alvo de um efeito: a janela de resposta abre depois delas */
+const TARGET_CHOICES = new Set<PromptContext['type']>([
+  'EQUIP_TARGET',
+  'DESTROY_MONSTER_TARGET',
+  'RING_OF_DESTRUCTION_TARGET',
+  'BOUNCE_MONSTER_TARGET',
+  'BOOK_OF_MOON_TARGET',
+  'ENEMY_CONTROLLER_TARGET',
+  'ENEMY_CONTROLLER_TAKE',
+  'TEMP_ATK_TARGET',
+  'TEMP_DEF_TARGET',
+  'HALVE_ATK_TARGET',
+  'CHANGE_OF_HEART_TARGET',
+  'NOBLEMAN_TARGET',
+  'DESTROY_ST_TARGET',
+  'REBORN_SELECT_GY',
+  'RECOVER_SPELL_GY',
+]);
+
+/** Magias e Armadilhas Normais que escolhem alvo ao serem ativadas */
+const CHOOSES_TARGET = new Set([
+  'nobleman_of_crossout',
+  'change_of_heart',
+  'reborn_any_gy_monster',
+  'destroy_spell_trap',
+  'book_of_moon',
+  'enemy_controller',
+  'temp_atk_boost',
+  'temp_def_boost',
+  'halve_atk_until_end',
+  'ring_of_destruction',
+  'bounce_monster',
+  'discard_destroy_monster',
+]);
+
+/** Armadilhas que só existem como resposta a um ataque ou invocação */
+const RESPONSE_TRAPS = new Set([
+  'mirror_force', 'magic_cylinder', 'sakuretsu_armor', 'negate_attack', 'waboku', 'trap_hole', 'bottomless_trap_hole', 'torrential_tribute',
+]);
+const TARGETING_TRAPS = new Set(['magic_cylinder', 'sakuretsu_armor', 'trap_hole']);
+
 export const HAND_LIMIT = 6;
 const RING_ID = 83555666;
+const CANNON_ID = 11384280;
 /** LP pagos para a Nuzzler Maléfica voltar ao Deck */
 const NUZZLER_COST = 500;
 
@@ -181,6 +255,10 @@ export class DuelEngine implements CardLookup {
   private pendingTriggers: PendingTrigger[] = [];
   private pendingBattle: PendingBattle | null = null;
   private pendingBattleEnd: PendingBattleEnd | null = null;
+  private held: HeldEffect | null = null;
+  /** Invocação feita durante a resposta: a janela dela espera o efeito original resolver */
+  private lateSummon: { uid: string; kind: 'normal' | 'flip' | 'special' } | null = null;
+  private activeSource: number | null = null;
   public readonly state: DuelState;
 
   constructor(options: {
@@ -577,6 +655,21 @@ export class DuelEngine implements CardLookup {
           }
         }
       }
+      // Magias Rápidas e Armadilhas livres também valem entre um ataque e outro
+      for (const inst of ps.hand) {
+        if (isQuickPlaySpell(this.getCard(inst.cardId)) && this.canActivateSpell(player, inst.uid, true)) {
+          empty.canActivateSpellHand.push(inst.uid);
+        }
+      }
+      for (let i = 0; i < 5; i++) {
+        const st = ps.spellsTraps[i];
+        if (!st || st.faceUp || st.setTurn >= this.state.turn) continue;
+        const def = this.getCard(st.card.cardId);
+        const usable = isTrapCard(def)
+          ? !this.isTrapNegated() && this.canActivateFreeTrap(player, def)
+          : isQuickPlaySpell(def) && this.canActivateSpell(player, st.card.uid, false);
+        if (usable) empty.canActivateSetST.push(i);
+      }
       empty.canToMain2 = true;
       empty.canEndTurn = true;
     }
@@ -773,9 +866,10 @@ export class DuelEngine implements CardLookup {
     });
   }
 
-  private setPrompt(prompt: Omit<DuelPrompt, 'id'>): void {
+  private setPrompt(prompt: Omit<DuelPrompt, 'id' | 'sourceId'>): void {
     this.state.pendingPrompt = {
       ...prompt,
+      sourceId: this.activeSource,
       id: `p${this.promptCounter++}`,
     };
     this.state.promptHistory[prompt.kind] += 1;
@@ -807,6 +901,8 @@ export class DuelEngine implements CardLookup {
     this.pendingTriggers = [];
     this.pendingBattle = null;
     this.pendingBattleEnd = null;
+    this.held = null;
+    this.lateSummon = null;
     const outcome = winner === 'draw' ? 'Empate' : `Vitória de ${this.state.players[winner].name}`;
     this.addLog(`FIM DE DUELO! ${outcome} — ${reason}`, 'end');
   }
@@ -1266,6 +1362,7 @@ export class DuelEngine implements CardLookup {
     const slot = this.state.players[player].monsters[slotIndex];
     if (!slot) return { ok: false, error: 'Monstro não encontrado.' };
     const def = this.getCard(slot.card.cardId);
+    this.activeSource = def.id;
 
     if (def.effectId === 'breaker_magical_warrior') {
       if (slot.counters <= 0) return { ok: false, error: 'Sem Contadores Mágicos.' };
@@ -1323,9 +1420,15 @@ export class DuelEngine implements CardLookup {
     summonedSlot: MonsterSlot,
     slotIndex: number,
     summonKind: 'normal' | 'flip' | 'special',
+    responder = getOpponent(summoner),
   ): void {
     if (this.state.winner || this.state.pendingPrompt) return;
-    const responder = getOpponent(summoner);
+    if (this.held) {
+      this.lateSummon = { uid: summonedSlot.card.uid, kind: summonKind };
+      return;
+    }
+    // Quem invocou só tem o Tributo Torrencial: as outras respostas são contra invocações do oponente
+    const isOwn = responder === summoner;
     const rs = this.state.players[responder];
     const trapsNegated = this.isTrapNegated();
     const atk = this.getEffectiveAtk(summonedSlot);
@@ -1337,6 +1440,7 @@ export class DuelEngine implements CardLookup {
       const stDef = this.getCard(st.card.cardId);
 
       if (isTrapCard(stDef) && trapsNegated) continue;
+      if (isOwn && stDef.effectId !== 'torrential_tribute') continue;
 
       if (stDef.effectId === 'trap_hole' && (summonKind === 'normal' || summonKind === 'flip') && atk >= 1000) {
         options.push({
@@ -1389,7 +1493,10 @@ export class DuelEngine implements CardLookup {
       }
     }
 
-    if (options.length === 0) return;
+    if (options.length === 0) {
+      if (!isOwn) this.maybeOpenSummonResponse(summoner, summonedSlot, slotIndex, summonKind, summoner);
+      return;
+    }
 
     const sDef = this.getCard(summonedSlot.card.cardId);
     options.push({
@@ -1417,6 +1524,139 @@ export class DuelEngine implements CardLookup {
         summonKind,
       },
     });
+  }
+
+  /** O que o jogador pode usar em resposta: Magias Rápidas e Armadilhas que não dependem de ataque ou invocação. */
+  private getChainOptions(responder: PlayerId): PromptOption[] {
+    const rs = this.state.players[responder];
+    const options: PromptOption[] = [];
+    const add = (card: CardInstance, where: string, source: 'field_st' | 'hand', zoneIndex?: number): void => {
+      const def = this.getCard(card.cardId);
+      options.push({
+        id: card.uid,
+        label: `Ativar ${def.name} (${where})`,
+        detail: def.desc.slice(0, 68),
+        cardId: def.id,
+        uid: card.uid,
+        owner: responder,
+        zoneIndex,
+        source,
+      });
+    };
+    rs.spellsTraps.forEach((st, i) => {
+      if (!st || st.faceUp || st.setTurn >= this.state.turn) return;
+      const def = this.getCard(st.card.cardId);
+      const usable = isTrapCard(def)
+        ? !this.isTrapNegated() &&
+          (def.effectId === 'waboku' ||
+            (def.effectId === 'ring_of_destruction' ? this.getRingTargets(responder).length > 0 : this.canActivateFreeTrap(responder, def)))
+        : isQuickPlaySpell(def) && this.canActivateSpell(responder, st.card.uid, false);
+      if (usable) add(st.card, `S${i + 1}`, 'field_st', i);
+    });
+    // Da mão, só no próprio turno
+    if (this.state.activePlayer === responder) {
+      for (const c of rs.hand) {
+        if (isQuickPlaySpell(this.getCard(c.cardId)) && this.canActivateSpell(responder, c.uid, true)) add(c, 'mão', 'hand');
+      }
+    }
+    return options;
+  }
+
+  /** Nome de uma carta como `viewer` a enxerga. */
+  private describeTarget(uid: string, viewer: PlayerId): string | null {
+    const monster = this.findMonsterByUid(uid);
+    if (monster) return monster.slot.position === 'SET' && monster.owner !== viewer ? 'um monstro baixado' : this.getCard(monster.slot.card.cardId).name;
+    const st = this.findSpellTrapByUid(uid);
+    if (st) return !st.slot.faceUp && st.owner !== viewer ? 'uma carta baixada' : this.getCard(st.slot.card.cardId).name;
+    const inGy = [...this.state.players.player.graveyard, ...this.state.players.opponent.graveyard].find((c) => c.uid === uid);
+    return inGy ? `${this.getCard(inGy.cardId).name}, no Cemitério` : null;
+  }
+
+  /**
+   * Oferece uma resposta ao oponente de quem ativou. Uma só por ativação: a própria resposta não abre outra janela.
+   * Devolve `true` se o efeito ficou esperando; ele resolve em `resolveHeld`.
+   */
+  private openChainWindow(activator: PlayerId, sourceId: number, targetUids: string[], held: HeldEffect): boolean {
+    if (this.held || this.state.winner) return false;
+    const responder = getOpponent(activator);
+    const options = this.getChainOptions(responder);
+    if (options.length === 0) return false;
+    const def = this.getCard(sourceId);
+    const targets = targetUids.flatMap((uid) => this.describeTarget(uid, responder) ?? []);
+    const aimed = targetUids.some((uid) => (this.findMonsterByUid(uid) ?? this.findSpellTrapByUid(uid))?.owner === responder);
+    this.held = held;
+    this.setPrompt({
+      kind: 'RESPONSE_WINDOW',
+      player: responder,
+      title: 'Responder à ativação?',
+      description: `${this.state.players[activator].name} ativou ${def.name}.${targets.length > 0 ? ` Alvo: ${targets.join(' e ')}.` : ''} Sua resposta resolve antes.`,
+      minSelect: 1,
+      maxSelect: 1,
+      options: [...options, { id: 'PASS', label: 'Não responder', detail: 'Deixa o efeito acontecer', isPass: true }],
+      canCancel: false,
+      context: {
+        type: 'CHAIN_RESPONSE',
+        responder,
+        sourceId,
+        targetUids,
+        threat: aimed || HITS_OPPONENT.has(def.effectId ?? ''),
+      },
+    });
+    return true;
+  }
+
+  /** Janela para um efeito cujo alvo acabou de ser escolhido. */
+  private holdChoice(prompt: DuelPrompt, optionIds: string[]): boolean {
+    const ctx = prompt.context;
+    if (!TARGET_CHOICES.has(ctx.type) || prompt.sourceId === null || optionIds.length === 0) return false;
+    if (ctx.type === 'DESTROY_MONSTER_TARGET' && (ctx.reason === 'newdoria' || ctx.reason.endsWith('_tie'))) return false;
+    // Monstro virado por um ataque: o efeito acontece na Etapa de Dano, onde estas respostas não cabem
+    if (this.state.phase === 'BATTLE' && this.isFlipEffect(this.getCard(prompt.sourceId))) return false;
+    return this.openChainWindow(prompt.player, prompt.sourceId, optionIds, { kind: 'choice', prompt, optionIds });
+  }
+
+  private resolveHeld(): void {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    if (held.kind === 'choice') {
+      this.activeSource = held.prompt.sourceId;
+      this.runPrompt(held.prompt, held.optionIds);
+    } else if (held.kind === 'normal') {
+      this.activeSource = held.cardId;
+      this.resolveNormalEffect(held.caster, this.getCard(held.cardId), held.uid, held.resumeBattle);
+    } else if (held.kind === 'trap') {
+      this.resolveResponseTrap(this.getCard(held.cardId), held.ctx);
+    } else if (held.kind === 'burn') {
+      this.burnOpponent(held.caster, held.amount, this.getCard(held.cardId).name);
+    } else {
+      const found = this.findSpellTrapByUid(held.uid);
+      if (found) this.resolveFieldCard(held.caster, found.slot);
+      else this.addLog('A carta saiu do campo antes de resolver e não teve efeito.', 'info');
+    }
+  }
+
+  /** Parte das cartas que ficam em campo que só acontece quando elas resolvem. */
+  private resolveFieldCard(caster: PlayerId, slot: SpellTrapSlot): void {
+    if (this.getCard(slot.card.cardId).effectId !== 'swords_of_revealing_light') return;
+    const opp = getOpponent(caster);
+    for (const m of this.state.players[opp].monsters) {
+      if (!m || m.position !== 'SET') continue;
+      m.position = 'DEF';
+      const mDef = this.getCard(m.card.cardId);
+      this.addLog(`${mDef.name} foi revelado por Espadas da Luz Reveladora!`, 'spell');
+      if (this.isFlipEffect(mDef)) {
+        this.pendingTriggers.push({ type: 'FLIP', owner: opp, cardId: mDef.id, cardUid: m.card.uid });
+      }
+    }
+    this.drainPendingTriggers();
+  }
+
+  private burnOpponent(caster: PlayerId, amount: number, source: string): void {
+    const rival = this.state.players[getOpponent(caster)];
+    rival.lp = Math.max(0, rival.lp - amount);
+    this.addLog(`${source} causou ${amount} de dano em ${rival.name}! LP: ${rival.lp}`, 'damage');
+    this.checkLpWinner();
   }
 
   private canActivateFreeTrap(player: PlayerId, def: CardDef): boolean {
@@ -1575,6 +1815,7 @@ export class DuelEngine implements CardLookup {
       const [card] = ps.hand.splice(handIdx, 1);
       ps.fieldSpell = { card, faceUp: true, setTurn: this.state.turn };
       this.addLog(`${ps.name} ativou a Magia de Campo: ${def.name}!`, 'spell');
+      this.openChainWindow(player, def.id, [], { kind: 'field', caster: player, uid: card.uid });
       return { ok: true };
     }
 
@@ -1599,6 +1840,7 @@ export class DuelEngine implements CardLookup {
         `${this.state.players[player].name} ativou a Magia de Campo: ${this.getCard(field.card.cardId).name}!`,
         'spell',
       );
+      this.openChainWindow(player, field.card.cardId, [], { kind: 'field', caster: player, uid: field.card.uid });
       return { ok: true };
     }
     const st = this.state.players[player].spellsTraps[slotIndex];
@@ -1610,36 +1852,21 @@ export class DuelEngine implements CardLookup {
 
   private resolveSpellOrTrapEffect(caster: PlayerId, slotIndex: number, resumeBattle: boolean): void {
     const ps = this.state.players[caster];
-    const opp = getOpponent(caster);
     const slot = ps.spellsTraps[slotIndex];
     if (!slot) return;
     const def = this.getCard(slot.card.cardId);
 
+    this.activeSource = def.id;
     this.addLog(`${ps.name} ativou ${def.name}!`, isTrapCard(def) ? 'trap' : 'spell');
 
     if (def.effectId === 'swords_of_revealing_light') {
       slot.turnsRemaining = 3;
-      for (let i = 0; i < 5; i++) {
-        const m = this.state.players[opp].monsters[i];
-        if (m && m.position === 'SET') {
-          m.position = 'DEF';
-          const mDef = this.getCard(m.card.cardId);
-          this.addLog(`${mDef.name} foi revelado por Espadas da Luz Reveladora!`, 'spell');
-          if (this.isFlipEffect(mDef)) {
-            this.pendingTriggers.push({
-              type: 'FLIP',
-              owner: opp,
-              cardId: mDef.id,
-              cardUid: m.card.uid,
-            });
-          }
-        }
-      }
-      this.drainPendingTriggers();
+      if (!this.openChainWindow(caster, def.id, [], { kind: 'field', caster, uid: slot.card.uid })) this.resolveFieldCard(caster, slot);
       return;
     }
 
     if (isContinuousSpell(def) || def.effectId === 'banner_of_courage') {
+      this.openChainWindow(caster, def.id, [], { kind: 'field', caster, uid: slot.card.uid });
       return;
     }
 
@@ -1714,6 +1941,17 @@ export class DuelEngine implements CardLookup {
     ps.spellsTraps[slotIndex] = null;
     ps.graveyard.push(slot.card);
 
+    // Com alvo, a janela abre depois da escolha (ver holdChoice); sem alvo, abre já
+    if (!CHOOSES_TARGET.has(def.effectId ?? '')) {
+      const held: HeldEffect = { kind: 'normal', caster, cardId: def.id, uid: spellUid, resumeBattle };
+      if (this.openChainWindow(caster, def.id, [], held)) return;
+    }
+    this.resolveNormalEffect(caster, def, spellUid, resumeBattle);
+  }
+
+  private resolveNormalEffect(caster: PlayerId, def: CardDef, spellUid: string, resumeBattle: boolean): void {
+    const ps = this.state.players[caster];
+    const opp = getOpponent(caster);
     switch (def.effectId) {
       case 'draw_cards': {
         const count = Number(def.effectParams?.count ?? 1);
@@ -2533,7 +2771,7 @@ export class DuelEngine implements CardLookup {
   }
 
   private resumePendingBattleIfAny(): void {
-    if (!this.pendingBattle) return;
+    if (!this.pendingBattle || this.held) return;
     if (this.state.pendingPrompt || this.state.winner) return;
     const battle = this.pendingBattle;
     this.pendingBattle = null;
@@ -2798,9 +3036,18 @@ export class DuelEngine implements CardLookup {
   }
 
   private drainPendingTriggers(): void {
+    // Primeiro o efeito que esperava a resposta; os desencadeados por ela vêm depois
+    if (this.held && !this.state.pendingPrompt && !this.state.winner) this.resolveHeld();
+    if (this.lateSummon && !this.held && !this.state.pendingPrompt && !this.state.winner) {
+      const { uid, kind } = this.lateSummon;
+      this.lateSummon = null;
+      const found = this.findMonsterByUid(uid);
+      if (found && found.slot.position !== 'SET') this.maybeOpenSummonResponse(found.owner, found.slot, found.slotIndex, kind);
+    }
     while (this.pendingTriggers.length > 0 && !this.state.pendingPrompt && !this.state.winner) {
       const trig = this.pendingTriggers.shift()!;
       const def = this.getCard(trig.cardId);
+      this.activeSource = def.id;
       const owner = this.state.players[trig.owner];
       if (this.isLocked(trig.owner, trig.cardId)) {
         this.addLog(`${def.name} foi buscado neste turno e não pode usar seu efeito.`, 'info');
@@ -3053,10 +3300,36 @@ export class DuelEngine implements CardLookup {
       }
     }
 
-    const ctx = prompt.context;
     this.state.pendingPrompt = null;
+    if (this.holdChoice(prompt, unique)) return { ok: true };
+    return this.runPrompt(prompt, unique);
+  }
 
+  /** Executa uma escolha já validada. */
+  private runPrompt(prompt: DuelPrompt, unique: string[]): { ok: boolean; error?: string } {
+    const ctx = prompt.context;
     switch (ctx.type) {
+      case 'CHAIN_RESPONSE': {
+        const rs = this.state.players[ctx.responder];
+        if (unique[0] === 'PASS') {
+          this.addLog(`${rs.name} não respondeu.`, 'info');
+        } else {
+          this.addLog(`${rs.name} respondeu a ${this.getCard(ctx.sourceId).name}!`, 'info');
+          const st = this.findSpellTrapByUid(unique[0]);
+          if (!st) {
+            this.activateSpellFromHand(ctx.responder, unique[0]);
+          } else if (this.getCard(st.slot.card.cardId).effectId === 'waboku') {
+            this.sendSTToGraveyard(st.owner, st.slotIndex, 'ativada');
+            rs.wabokuActive = true;
+            this.addLog(`${rs.name} ativou Waboku!`, 'trap');
+          } else {
+            st.slot.faceUp = true;
+            this.resolveSpellOrTrapEffect(st.owner, st.slotIndex, false);
+          }
+        }
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
       case 'NORMAL_SUMMON_TRIBUTE': {
         this.completeNormalSummon(prompt.player, ctx.handUid, ctx.position, unique, ctx.slotIndex);
         return { ok: true };
@@ -3065,10 +3338,10 @@ export class DuelEngine implements CardLookup {
         const target = this.findMonsterByUid(unique[0]);
         if (target && target.owner === ctx.caster) {
           this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Soldado Canhão', 'tribute');
-          const opp = getOpponent(ctx.caster);
-          this.state.players[opp].lp = Math.max(0, this.state.players[opp].lp - ctx.amount);
-          this.addLog(`Soldado Canhão causou ${ctx.amount} de dano em ${this.state.players[opp].name}! LP: ${this.state.players[opp].lp}`, 'damage');
-          this.checkLpWinner();
+          const burn = { kind: 'burn', caster: ctx.caster, cardId: CANNON_ID, amount: ctx.amount } as const;
+          if (!this.state.winner && !this.openChainWindow(ctx.caster, CANNON_ID, [], burn)) {
+            this.burnOpponent(ctx.caster, ctx.amount, 'Soldado Canhão');
+          }
         }
         this.drainPendingTriggers();
         return { ok: true };
@@ -3076,7 +3349,9 @@ export class DuelEngine implements CardLookup {
       case 'EQUIP_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
         const st = this.state.players[ctx.caster].spellsTraps[ctx.spellSlotIndex];
-        if (target && st && st.card.uid === ctx.spellUid) {
+        if (st && st.card.uid === ctx.spellUid && (!target || target.slot.position === 'SET')) {
+          this.sendSTToGraveyard(ctx.caster, ctx.spellSlotIndex, 'ficou sem alvo');
+        } else if (target && st && st.card.uid === ctx.spellUid) {
           st.equippedToUid = target.slot.card.uid;
           target.slot.equippedUids.push(st.card.uid);
           const eqDef = this.getCard(st.card.cardId);
@@ -3132,7 +3407,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'RING_OF_DESTRUCTION_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target && target.slot.position !== 'SET') {
           const dmg = this.getCard(target.slot.card.cardId).atk ?? 0;
           this.sendMonsterToGraveyard(target.owner, target.slotIndex, 'Anel da Destruição');
           // Um de cada vez: quem ativou sofre primeiro e pode perder antes de o oponente sofrer
@@ -3162,7 +3437,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'BOOK_OF_MOON_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target && target.slot.position !== 'SET') {
           const mDef = this.getCard(target.slot.card.cardId);
           this.addLog(`Livro da Lua colocou ${mDef.name} em Defesa (Baixada).`, 'spell');
           this.turnFaceDown(target.slot);
@@ -3199,7 +3474,7 @@ export class DuelEngine implements CardLookup {
         return { ok: true };
       }
       case 'ENEMY_CONTROLLER_TAKE': {
-        this.takeControl(ctx.caster, unique[0]);
+        if (this.findMonsterByUid(unique[0])?.slot.position !== 'SET') this.takeControl(ctx.caster, unique[0]);
         this.stopAttackOf(unique[0]);
         this.destroyTargetedReaper(unique[0]);
         if (ctx.resumeBattle) this.resumePendingBattleIfAny();
@@ -3221,7 +3496,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'TEMP_ATK_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target && target.slot.position !== 'SET') {
           target.slot.tempAtkMod += ctx.amount;
           this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} ATK (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
           this.destroyTargetedReaper(target.slot.card.uid);
@@ -3232,7 +3507,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'TEMP_DEF_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target && target.slot.position !== 'SET') {
           target.slot.tempDefMod += ctx.amount;
           this.addLog(`${ctx.label}: ${this.getCard(target.slot.card.cardId).name} ganhou +${ctx.amount} DEF (DEF ${this.getEffectiveDef(target.slot)}).`, 'spell');
           this.destroyTargetedReaper(target.slot.card.uid);
@@ -3243,7 +3518,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'HALVE_ATK_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target && target.slot.position !== 'SET') {
           target.slot.halveOriginalAtkUntilEnd = true;
           this.addLog(`${ctx.label}: ATK original de ${this.getCard(target.slot.card.cardId).name} caiu pela metade (ATK ${this.getEffectiveAtk(target.slot)}).`, 'spell');
           this.destroyTargetedReaper(target.slot.card.uid);
@@ -3260,7 +3535,7 @@ export class DuelEngine implements CardLookup {
       }
       case 'NOBLEMAN_TARGET': {
         const target = this.findMonsterByUid(unique[0]);
-        if (target) {
+        if (target?.slot.position === 'SET') {
           const def = this.getCard(target.slot.card.cardId);
           this.banishMonster(target.owner, target.slotIndex, 'O Nobre de Crossout');
           if (def.type.startsWith('Flip')) this.banishCopiesFromDecks(def);
@@ -3444,33 +3719,14 @@ export class DuelEngine implements CardLookup {
       case 'SUMMON_RESPONSE': {
         if (unique[0] === 'PASS') {
           this.addLog(`${this.state.players[ctx.responder].name} deixou a invocação acontecer.`, 'info');
+          const summoned = this.findMonsterByUid(ctx.summonedUid);
+          if (summoned && ctx.responder !== ctx.summonedOwner) {
+            this.maybeOpenSummonResponse(ctx.summonedOwner, summoned.slot, summoned.slotIndex, ctx.summonKind, ctx.summonedOwner);
+          }
           this.drainPendingTriggers();
           return { ok: true };
         }
-        const stFound = this.findSpellTrapByUid(unique[0]);
-        if (stFound) {
-          const stDef = this.getCard(stFound.slot.card.cardId);
-          if (stDef.effectId === 'trap_hole') {
-            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-            const summoned = this.findMonsterByUid(ctx.summonedUid);
-            if (summoned) this.sendMonsterToGraveyard(summoned.owner, summoned.slotIndex, stDef.name);
-          } else if (stDef.effectId === 'bottomless_trap_hole') {
-            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-            const summoned = this.findMonsterByUid(ctx.summonedUid);
-            if (summoned) this.banishMonster(summoned.owner, summoned.slotIndex, stDef.name, true);
-          } else if (stDef.effectId === 'torrential_tribute') {
-            this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-            this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-            for (const m of this.getAllMonsters()) {
-              this.sendMonsterToGraveyard(m.owner, m.slotIndex, stDef.name);
-            }
-          } else {
-            stFound.slot.faceUp = true;
-            this.resolveSpellOrTrapEffect(stFound.owner, stFound.slotIndex, false);
-          }
-        }
+        this.activateResponse(unique[0], ctx);
         this.drainPendingTriggers();
         return { ok: true };
       }
@@ -3495,67 +3751,78 @@ export class DuelEngine implements CardLookup {
           return { ok: true };
         }
 
-        const stFound = this.findSpellTrapByUid(unique[0]);
-        if (!stFound) {
-          this.resumePendingBattleIfAny();
-          return { ok: true };
-        }
-        const stDef = this.getCard(stFound.slot.card.cardId);
-
-        if (stDef.effectId === 'mirror_force') {
-          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-          const atkOwner = ctx.attackerOwner;
-          for (let i = 0; i < 5; i++) {
-            const m = this.state.players[atkOwner].monsters[i];
-            if (m && m.position === 'ATK') {
-              this.sendMonsterToGraveyard(atkOwner, i, stDef.name);
-            }
-          }
-          this.pendingBattle = null;
-          this.drainPendingTriggers();
-        } else if (stDef.effectId === 'magic_cylinder') {
-          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-          const atk = this.findMonsterByUid(ctx.attackerUid);
-          if (atk) {
-            const dmg = this.getEffectiveAtk(atk.slot);
-            this.state.players[ctx.attackerOwner].lp = Math.max(0, this.state.players[ctx.attackerOwner].lp - dmg);
-            this.addLog(`${stDef.name} refletiu ${dmg} de dano em ${this.state.players[ctx.attackerOwner].name}! LP: ${this.state.players[ctx.attackerOwner].lp}`, 'damage');
-          }
-          this.pendingBattle = null;
-          this.checkLpWinner();
-          if (!this.state.winner) this.destroyTargetedReaper(ctx.attackerUid);
-          this.drainPendingTriggers();
-        } else if (stDef.effectId === 'sakuretsu_armor') {
-          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-          const atk = this.findMonsterByUid(ctx.attackerUid);
-          if (atk) {
-            this.sendMonsterToGraveyard(atk.owner, atk.slotIndex, stDef.name);
-          }
-          this.pendingBattle = null;
-          this.drainPendingTriggers();
-        } else if (stDef.effectId === 'negate_attack') {
-          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}! Fase de Batalha encerrada.`, 'trap');
-          this.pendingBattle = null;
-          this.destroyTargetedReaper(ctx.attackerUid);
-          this.finishBattlePhase();
-          this.state.phase = 'MAIN2';
-          this.drainPendingTriggers();
-        } else if (stDef.effectId === 'waboku') {
-          this.sendSTToGraveyard(stFound.owner, stFound.slotIndex, 'ativada');
-          this.addLog(`${this.state.players[ctx.responder].name} ativou ${stDef.name}!`, 'trap');
-          this.state.players[ctx.responder].wabokuActive = true;
-          this.resumePendingBattleIfAny();
-        } else {
-          stFound.slot.faceUp = true;
-          this.resolveSpellOrTrapEffect(stFound.owner, stFound.slotIndex, true);
-        }
+        this.activateResponse(unique[0], ctx);
+        this.drainPendingTriggers();
         return { ok: true };
       }
     }
+  }
+
+  /** Carta baixada usada contra um ataque ou uma invocação. */
+  private activateResponse(uid: string, ctx: ResponseContext): void {
+    const found = this.findSpellTrapByUid(uid);
+    if (!found) return;
+    const def = this.getCard(found.slot.card.cardId);
+    if (!RESPONSE_TRAPS.has(def.effectId ?? '')) {
+      found.slot.faceUp = true;
+      this.resolveSpellOrTrapEffect(found.owner, found.slotIndex, ctx.type === 'ATTACK_RESPONSE');
+      return;
+    }
+    this.sendSTToGraveyard(found.owner, found.slotIndex, 'ativada');
+    this.addLog(`${this.state.players[ctx.responder].name} ativou ${def.name}!`, 'trap');
+    const aimed = TARGETING_TRAPS.has(def.effectId ?? '') ? [ctx.type === 'ATTACK_RESPONSE' ? ctx.attackerUid : ctx.summonedUid] : [];
+    // Armadilha de Resposta: nada aqui é rápido o bastante para responder a ela
+    if (def.race !== 'Counter' && this.openChainWindow(ctx.responder, def.id, aimed, { kind: 'trap', cardId: def.id, ctx })) return;
+    this.resolveResponseTrap(def, ctx);
+  }
+
+  private resolveResponseTrap(def: CardDef, ctx: ResponseContext): void {
+    if (ctx.type === 'SUMMON_RESPONSE') {
+      const summoned = this.findMonsterByUid(ctx.summonedUid);
+      if (def.effectId === 'trap_hole') {
+        if (summoned) this.sendMonsterToGraveyard(summoned.owner, summoned.slotIndex, def.name);
+      } else if (def.effectId === 'bottomless_trap_hole') {
+        if (summoned && summoned.slot.position !== 'SET') this.banishMonster(summoned.owner, summoned.slotIndex, def.name, true);
+      } else {
+        for (const m of this.getAllMonsters()) this.sendMonsterToGraveyard(m.owner, m.slotIndex, def.name);
+      }
+      this.drainPendingTriggers();
+      return;
+    }
+
+    const attacker = this.findMonsterByUid(ctx.attackerUid);
+    if (def.effectId === 'waboku') {
+      this.state.players[ctx.responder].wabokuActive = true;
+      this.drainPendingTriggers();
+      return;
+    }
+    if (def.effectId === 'mirror_force') {
+      this.state.players[ctx.attackerOwner].monsters.forEach((m, i) => {
+        if (m?.position === 'ATK') this.sendMonsterToGraveyard(ctx.attackerOwner, i, def.name);
+      });
+      this.pendingBattle = null;
+    } else if (def.effectId === 'sakuretsu_armor') {
+      if (attacker) this.sendMonsterToGraveyard(attacker.owner, attacker.slotIndex, def.name);
+      this.pendingBattle = null;
+    } else if (def.effectId === 'magic_cylinder') {
+      // Sem ataque para negar, não há dano
+      if (attacker && this.pendingBattle && attacker.slot.position === 'ATK') {
+        const dmg = this.getEffectiveAtk(attacker.slot);
+        const hurt = this.state.players[ctx.attackerOwner];
+        hurt.lp = Math.max(0, hurt.lp - dmg);
+        this.addLog(`${def.name} refletiu ${dmg} de dano em ${hurt.name}! LP: ${hurt.lp}`, 'damage');
+        this.checkLpWinner();
+        if (!this.state.winner) this.destroyTargetedReaper(ctx.attackerUid);
+      }
+      this.pendingBattle = null;
+    } else {
+      this.addLog('Fase de Batalha encerrada.', 'trap');
+      this.pendingBattle = null;
+      this.destroyTargetedReaper(ctx.attackerUid);
+      this.finishBattlePhase();
+      this.state.phase = 'MAIN2';
+    }
+    this.drainPendingTriggers();
   }
 
   private completeSpecialSummonFromGy(
@@ -3568,16 +3835,21 @@ export class DuelEngine implements CardLookup {
     const gy = this.state.players[targetOwner].graveyard;
     const idx = gy.findIndex((c) => c.uid === targetUid);
     const slotIndex = this.findEmptyMonsterSlot(caster);
-    if (idx === -1 || slotIndex === -1) return;
+    const link = linkUid ? this.findSpellTrapByUid(linkUid) : null;
+    if (linkUid && !link) {
+      this.addLog('A carta saiu do campo antes de resolver: ninguém foi revivido.', 'info');
+      return;
+    }
+    if (idx === -1 || slotIndex === -1) {
+      if (link && isEquipSpell(this.getCard(link.slot.card.cardId))) this.sendSTToGraveyard(link.owner, link.slotIndex, 'ficou sem alvo');
+      return;
+    }
 
     const [card] = gy.splice(idx, 1);
     const slot = createEmptyMonsterSlot(card, position, this.state.turn);
     if (linkUid) {
       slot.linkedTrapUid = linkUid;
-      const linkFound = this.findSpellTrapByUid(linkUid);
-      if (linkFound) {
-        linkFound.slot.linkedMonsterUid = card.uid;
-      }
+      if (link) link.slot.linkedMonsterUid = card.uid;
     }
     this.state.players[caster].monsters[slotIndex] = slot;
     const def = this.getCard(card.cardId);

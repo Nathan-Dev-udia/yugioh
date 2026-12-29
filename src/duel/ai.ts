@@ -35,6 +35,43 @@ function chooseDiscardOrder(engine: DuelEngine, options: DuelPrompt['options']):
   });
 }
 
+/** O monstro mais forte que ainda pode atacar neste turno, durante a própria Fase de Batalha. */
+function getReadyAttacker(engine: DuelEngine, player: PlayerId): { uid: string; atk: number } | null {
+  if (engine.state.phase !== 'BATTLE' || engine.state.activePlayer !== player) return null;
+  const ready = engine.state.players[player].monsters.flatMap((m) =>
+    m && m.position === 'ATK' && !m.hasAttacked ? [{ uid: m.card.uid, atk: engine.getEffectiveAtk(m) }] : [],
+  );
+  return ready.sort((a, b) => b.atk - a.atk)[0] ?? null;
+}
+
+/** Vale a pena usar esta carta agora, já que ela seria perdida ou o momento pede? */
+function isUsefulResponse(engine: DuelEngine, player: PlayerId, effectId: string | undefined): boolean {
+  const opp = getOpponent(player);
+  const rival = engine.state.players[opp];
+  const hasMonster = rival.monsters.some((m) => m !== null);
+  const hasFaceUp = rival.monsters.some((m) => m !== null && m.position !== 'SET');
+  switch (effectId) {
+    case 'draw_cards':
+    case 'call_of_the_haunted':
+    case 'burn_per_opp_monster':
+      return true;
+    case 'destroy_spell_trap':
+      return rival.fieldSpell !== null || rival.spellsTraps.some((s) => s !== null);
+    case 'bounce_monster':
+      return hasMonster;
+    case 'book_of_moon':
+    case 'enemy_controller':
+    case 'halve_atk_until_end':
+      return hasFaceUp;
+    case 'waboku':
+      return engine.state.activePlayer === opp && hasMonster;
+    case 'ring_of_destruction':
+      return rival.monsters.every((m) => !m || (engine.getCard(m.card.cardId).atk ?? 0) < engine.state.players[player].lp);
+    default:
+      return false;
+  }
+}
+
 function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: PlayerId): DuelAction {
   const opp = getOpponent(player);
   const ctx = prompt.context;
@@ -145,6 +182,10 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
 
     case 'TEMP_ATK_TARGET':
     case 'TEMP_DEF_TARGET': {
+      const ready = getReadyAttacker(engine, player);
+      if (ready && ctx.type === 'TEMP_ATK_TARGET' && prompt.options.some((o) => o.id === ready.uid)) {
+        return { type: 'PROMPT_SUBMIT', optionIds: [ready.uid] };
+      }
       const own = prompt.options.filter((o) => o.owner === player);
       const pool = own.length > 0 ? own : prompt.options;
       return {
@@ -305,11 +346,33 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
         const match = prompt.options.find((o) => o.cardId && engine.getCard(o.cardId).effectId === eff);
         if (match) return { type: 'PROMPT_SUBMIT', optionIds: [match.id] };
       }
-      if (oppCount > myCount) {
+      // Na própria invocação, só vale se limpar bem mais do lado de lá
+      if (oppCount > myCount + (ctx.responder === ctx.summonedOwner ? 1 : 0)) {
         const tor = prompt.options.find((o) => o.cardId && engine.getCard(o.cardId).effectId === 'torrential_tribute');
         if (tor) return { type: 'PROMPT_SUBMIT', optionIds: [tor.id] };
       }
       return { type: 'PROMPT_SUBMIT', optionIds: ['PASS'] };
+    }
+
+    case 'CHAIN_RESPONSE': {
+      const pass: DuelAction = { type: 'PROMPT_SUBMIT', optionIds: ['PASS'] };
+      const effectOf = (cardId?: number): string | undefined => (cardId ? engine.getCard(cardId).effectId : undefined);
+      const useful = prompt.options.filter((o) => !o.isPass && isUsefulResponse(engine, player, effectOf(o.cardId)));
+      if (useful.length === 0) return pass;
+      const source = engine.getCard(ctx.sourceId);
+      // A carta baixada vai ser destruída: melhor gastá-la
+      const doomed =
+        source.effectId === 'destroy_all_spell_traps'
+          ? useful.find((o) => o.source === 'field_st')
+          : useful.find((o) => ctx.targetUids.includes(o.id));
+      if (doomed) return { type: 'PROMPT_SUBMIT', optionIds: [doomed.id] };
+      // Equipamento no monstro do oponente: tirar o monstro de cena leva o equipamento junto
+      const aimsAtRival = ctx.targetUids.some((uid) => engine.state.players[opp].monsters.some((m) => m?.card.uid === uid));
+      if (source.race === 'Equip' && aimsAtRival) {
+        const answer = useful.find((o) => ['bounce_monster', 'book_of_moon'].includes(effectOf(o.cardId) ?? ''));
+        if (answer) return { type: 'PROMPT_SUBMIT', optionIds: [answer.id] };
+      }
+      return pass;
     }
 
     case 'ATTACK_RESPONSE': {
@@ -605,6 +668,21 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
     if (canBeatSomething) {
       return { type: 'DECLARE_ATTACK', slotIndex: idx };
     }
+  }
+
+  // Ninguém ganha a luta do jeito que está: um reforço agora resolve?
+  const ready = getReadyAttacker(engine, player);
+  const walls = engine.getAttackTargets(player).filter(({ slot }) => slot.position !== 'SET');
+  if (ready && avail.canAttack.length > 0 && walls.length > 0) {
+    const weakest = Math.min(...walls.map(({ slot }) => (slot.position === 'ATK' ? engine.getEffectiveAtk(slot) : engine.getEffectiveDef(slot))));
+    const helps = (cardId: number): boolean => {
+      const def = engine.getCard(cardId);
+      return def.effectId === 'temp_atk_boost' && ready.atk + Number(def.effectParams?.atk ?? 0) > weakest;
+    };
+    const inHand = avail.canActivateSpellHand.find((uid) => helps(ps.hand.find((c) => c.uid === uid)!.cardId));
+    if (inHand) return { type: 'ACTIVATE_SPELL_HAND', handUid: inHand };
+    const set = avail.canActivateSetST.find((i) => i >= 0 && helps(ps.spellsTraps[i]!.card.cardId));
+    if (set !== undefined) return { type: 'ACTIVATE_SET_ST', slotIndex: set };
   }
 
   if (avail.canToMain2) {

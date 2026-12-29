@@ -117,6 +117,8 @@ export interface DuelPrompt {
   maxSelect: number;
   options: PromptOption[];
   canCancel: boolean;
+  /** Carta cujo efeito abriu a escolha */
+  sourceId: number | null;
   /** Contexto interno para a retomada do motor */
   context: PromptContext;
 }
@@ -289,6 +291,15 @@ export type PromptContext =
       summonedOwner: PlayerId;
       summonedSlot: number;
       summonKind: 'normal' | 'flip' | 'special';
+    }
+  | {
+      /** Resposta à ativação de uma carta; ela resolve depois da resposta */
+      type: 'CHAIN_RESPONSE';
+      responder: PlayerId;
+      sourceId: number;
+      targetUids: string[];
+      /** O efeito mira ou atinge cartas de quem responde */
+      threat: boolean;
     }
   | {
       type: 'ATTACK_RESPONSE';

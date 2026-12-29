@@ -207,7 +207,21 @@ Issue #11. As 93 cartas de efeito foram comparadas, uma a uma, com o motor.
 - **Dano causado na defesa** também ativa Parshath, Feiticeiro Mascarado e Dom Zaloog.
 - **Kuriboh** vale só para a batalha em que foi descartado.
 - **Chamado dos Assombrados** fica em campo, sem efeito, se o monstro sai sem ser destruído.
-- **Diferenças que ficaram:** o Tributo Torrencial ainda não responde a invocações do próprio dono (depende da #9), e Dragão Cibernético e Capitão Saqueador sempre invocam em Ataque, sem deixar escolher Defesa.
+- **Diferenças que ficaram:** Dragão Cibernético e Capitão Saqueador sempre invocam em Ataque, sem deixar escolher Defesa.
+
+## 29. Resposta à ativação de cartas (29/12/2026)
+
+Issue #9. Quando uma Magia, Armadilha ou efeito com alvo é ativado, o outro jogador pode responder.
+
+- **Alcance:** uma resposta por ativação, sem corrente completa. Quem responde já vê o alvo; a resposta resolve primeiro e o efeito original depois.
+- **O que serve de resposta:** Magias Rápidas e Armadilhas livres baixadas em turno anterior. No próprio turno, também Magias Rápidas da mão.
+- **Alvo que mudou:** o efeito original confere o alvo de novo ao resolver. Carta que fica em campo e é destruída antes de resolver não faz nada; Equipamento sem alvo vai para o Cemitério.
+- **Sem janela:** Armadilhas de Resposta (Negativação de Ataque), a própria resposta, monstros virados por um ataque e efeitos sem alvo que buscam ou invocam (Sangan, recrutadores).
+- **Tributo Torrencial** responde também à invocação do próprio dono, depois que o oponente passa.
+- **Fase de Batalha:** o jogador do turno pode usar Magias Rápidas e Armadilhas livres entre os ataques.
+- **IA:** gasta a carta que seria destruída, tira de cena o monstro que receberia um Equipamento e usa Impulso Precipitado quando ele vira uma luta.
+- **Interface:** o botão "Responder" na barra do duelo alterna entre "quando me afeta" (padrão) e "sempre". No padrão, ativações que não atingem o jogador passam sozinhas.
+- **No motor:** o efeito em espera fica em `held`, só com dados, para o buscador dos desafios poder copiar a partida.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

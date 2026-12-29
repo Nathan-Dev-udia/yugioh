@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { CardCatalog } from '../src/cards/types.ts';
+import { chooseAiAction } from '../src/duel/ai.ts';
 import { DuelEngine } from '../src/duel/engine.ts';
 import type { DuelAction, MonsterPosition, PlayerId } from '../src/duel/types.ts';
 
@@ -56,6 +57,11 @@ const CHIFRE = 64047146;
 const TUFAO = 5318639;
 const WABOKU = 12607053;
 const PARSHATH = 18036057;
+const JARRA = 83968380;
+const POTE = 55144522;
+const ESPADAS = 72302403;
+const TEMPESTADE = 19613556;
+const FORCA_ESPELHO = 44095762;
 
 let uid = 0;
 
@@ -658,6 +664,188 @@ const testes: [string, (c: Cenario) => void][] = [
       assert.equal(jogo.lado('player').spellsTraps[0] !== null, sobra);
     }
     assert.equal(c.prompt(), null);
+  }],
+  ['Resposta: carta baixada alvo do Tufão pode ser ativada antes de sair', (c) => {
+    const jarra = c.baixada('opponent', 0, JARRA);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(jarra);
+    assert.equal(c.prompt(), 'CHAIN_RESPONSE');
+    assert.equal(c.engine.state.pendingPrompt?.player, 'opponent');
+    c.responde(jarra);
+    assert.equal(c.lado('opponent').hand.length, 1);
+    assert.equal(c.lado('opponent').spellsTraps[0], null);
+    assert.equal(c.prompt(), null);
+  }],
+  ['Resposta: deixar passar mantém o efeito original', (c) => {
+    const jarra = c.baixada('opponent', 0, JARRA);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(jarra);
+    c.responde('PASS');
+    assert.equal(c.lado('opponent').hand.length, 0);
+    assert.equal(c.lado('opponent').spellsTraps[0], null);
+  }],
+  ['Resposta: sem carta utilizável não há pergunta', (c) => {
+    const cilindro = c.baixada('opponent', 0, CILINDRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(cilindro);
+    assert.equal(c.prompt(), null);
+    assert.equal(c.lado('opponent').spellsTraps[0], null);
+  }],
+  ['Resposta: carta baixada neste turno não responde', (c) => {
+    const jarra = c.baixada('opponent', 0, JARRA);
+    c.lado('opponent').spellsTraps[0]!.setTurn = 5;
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(jarra);
+    assert.equal(c.prompt(), null);
+  }],
+  ['Resposta: uma só por ativação', (c) => {
+    c.baixada('player', 0, JARRA);
+    c.baixada('opponent', 1, JARRA);
+    const jarra = c.baixada('opponent', 0, JARRA);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', POTE) });
+    assert.equal(c.prompt(), 'CHAIN_RESPONSE');
+    c.responde(jarra);
+    assert.equal(c.prompt(), null);
+    assert.equal(c.lado('player').hand.length, 2);
+    assert.equal(c.lado('opponent').hand.length, 1);
+  }],
+  ['Resposta: Waboku ativado contra o Tufão protege o turno', (c) => {
+    c.monstro('player', 0, ELFOS);
+    const waboku = c.baixada('opponent', 0, WABOKU);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+    c.responde(waboku);
+    c.responde(waboku);
+    c.ataca(0);
+    assert.equal(c.lado('opponent').lp, 8000);
+  }],
+  ['Resposta: Tufão no Chamado dos Assombrados impede a volta do monstro', (c) => {
+    const morto = c.cemiterio('player', ELFOS);
+    const chamado = c.baixada('player', 0, CHAMADO);
+    const tufao = c.baixada('opponent', 0, TUFAO);
+    c.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 0 });
+    c.responde(morto);
+    c.responde(tufao);
+    c.responde(chamado);
+    assert.deepEqual(c.campo('player'), []);
+    assert.ok(c.lado('player').graveyard.some((g) => g.uid === morto));
+  }],
+  ['Resposta: Livro da Lua deixa o Equipamento sem alvo', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    const livro = c.baixada('opponent', 0, LIVRO);
+    const machado = c.mao('player', MACHADO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: machado });
+    c.responde(elfos);
+    c.responde(livro);
+    c.responde(elfos);
+    assert.equal(c.lado('player').monsters[0]?.position, 'SET');
+    assert.ok(c.lado('player').graveyard.some((g) => g.uid === machado));
+    assert.deepEqual(c.lado('player').spellsTraps.filter(Boolean), []);
+  }],
+  ['Resposta: Cilindro Mágico não causa dano se o atacante sai de cena', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    const livro = c.mao('player', LIVRO);
+    const cilindro = c.baixada('opponent', 0, CILINDRO);
+    c.ataca(0);
+    c.responde(cilindro);
+    assert.equal(c.engine.state.pendingPrompt?.player, 'player');
+    c.responde(livro);
+    c.responde(elfos);
+    assert.equal(c.lado('player').lp, 8000);
+    assert.equal(c.lado('opponent').lp, 8000);
+    assert.equal(c.lado('player').monsters[0]?.position, 'SET');
+  }],
+  ['Resposta: Força do Espelho não pega o monstro virado para baixo', (c) => {
+    c.monstro('player', 0, ELFOS);
+    const outro = c.monstro('player', 1, GUARDIAO);
+    const livro = c.mao('player', LIVRO);
+    const forca = c.baixada('opponent', 0, FORCA_ESPELHO);
+    c.ataca(0);
+    c.responde(forca);
+    c.responde(livro);
+    c.responde(outro);
+    assert.deepEqual(c.campo('player'), [GUARDIAO]);
+  }],
+  ['Resposta: Armadilha de Resposta não abre janela', (c) => {
+    c.monstro('player', 0, ELFOS);
+    c.mao('player', LIVRO);
+    const negativa = c.baixada('opponent', 0, NEGATIVACAO);
+    c.ataca(0);
+    c.responde(negativa);
+    assert.equal(c.prompt(), null);
+    assert.equal(c.engine.state.phase, 'MAIN2');
+  }],
+  ['Resposta: Espadas destruídas antes de resolver não revelam ninguém', (c) => {
+    c.monstro('opponent', 0, SANGAN, 'SET');
+    const tufao = c.baixada('opponent', 0, TUFAO);
+    const espadas = c.mao('player', ESPADAS);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: espadas });
+    c.responde(tufao);
+    if (c.prompt()) c.responde(espadas);
+    assert.equal(c.lado('opponent').monsters[0]?.position, 'SET');
+    assert.ok(c.lado('player').graveyard.some((g) => g.uid === espadas));
+  }],
+  ['Resposta: carta usada contra a Tempestade Pesada não se perde à toa', (c) => {
+    const jarra = c.baixada('opponent', 0, JARRA);
+    c.baixada('opponent', 1, CILINDRO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TEMPESTADE) });
+    c.responde(jarra);
+    assert.equal(c.lado('opponent').hand.length, 1);
+    assert.deepEqual(c.lado('opponent').spellsTraps.filter(Boolean), []);
+  }],
+  ['Resposta: monstro revivido no meio abre a janela de invocação só depois do efeito', (c) => {
+    const morto = c.cemiterio('opponent', ELFOS);
+    const chamado = c.baixada('opponent', 0, CHAMADO);
+    const buraco = c.baixada('player', 0, SEM_FUNDO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', POTE) });
+    c.responde(chamado);
+    c.responde(morto);
+    assert.equal(c.lado('player').hand.length, 2);
+    assert.equal(c.prompt(), 'SUMMON_RESPONSE');
+    c.responde(buraco);
+    assert.deepEqual(c.campo('opponent'), []);
+  }],
+  ['Tributo Torrencial responde à própria invocação', (c) => {
+    c.monstro('opponent', 0, ELFOS);
+    c.monstro('opponent', 1, ELFOS);
+    const tributo = c.baixada('player', 0, TORRENCIAL);
+    c.baixada('player', 1, SEM_FUNDO);
+    c.faz({ type: 'NORMAL_SUMMON', handUid: c.mao('player', ELFOS) });
+    assert.equal(c.engine.state.pendingPrompt?.player, 'player');
+    assert.deepEqual(c.engine.state.pendingPrompt?.options.filter((o) => !o.isPass).map((o) => o.id), [tributo]);
+    c.responde(tributo);
+    assert.deepEqual([...c.campo('player'), ...c.campo('opponent')], []);
+  }],
+  ['Fase de Batalha: Magia Rápida e Armadilha livre valem no próprio turno', (c) => {
+    const elfos = c.monstro('player', 0, ELFOS);
+    c.baixada('player', 0, JARRA);
+    const impulso = c.mao('player', IMPULSO);
+    const pote = c.mao('player', POTE);
+    c.faz({ type: 'TO_BATTLE' });
+    const pode = c.engine.getAvailableActions('player');
+    assert.ok(pode.canActivateSpellHand.includes(impulso) && !pode.canActivateSpellHand.includes(pote));
+    assert.deepEqual(pode.canActivateSetST, [0]);
+    c.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 0 });
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: impulso });
+    c.responde(elfos);
+    c.faz({ type: 'DECLARE_ATTACK', slotIndex: 0 });
+    assert.equal(c.lado('opponent').lp, 8000 - 2600);
+  }],
+  ['IA: gasta a carta que vai ser destruída, e só ela', (c) => {
+    const jarra = c.baixada('opponent', 0, JARRA);
+    const cilindro = c.baixada('opponent', 1, CILINDRO);
+    for (const [alvo, esperado] of [[cilindro, 'PASS'], [jarra, jarra]]) {
+      c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', TUFAO) });
+      c.responde(alvo);
+      assert.deepEqual(chooseAiAction(c.engine, 'opponent'), { type: 'PROMPT_SUBMIT', optionIds: [esperado] });
+      c.responde('PASS');
+    }
+  }],
+  ['IA: usa Impulso Imprudente na batalha quando ele vira a luta', (c) => {
+    c.monstro('player', 0, GUARDIAO);
+    c.monstro('opponent', 0, ELFOS);
+    const impulso = c.mao('player', IMPULSO);
+    c.faz({ type: 'TO_BATTLE' });
+    assert.deepEqual(chooseAiAction(c.engine, 'player'), { type: 'ACTIVATE_SPELL_HAND', handUid: impulso });
   }],
 ];
 
