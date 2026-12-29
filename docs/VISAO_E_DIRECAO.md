@@ -49,13 +49,13 @@ A bancada `/duelo.html` da Fase 1 existe para provar que:
 
 ### Decisão #3 — Visual do mapa RPG (Fase 3): **2D Pixel Art estilo Pokémon HeartGold/SoulSilver (DS)**
 - Atualizada em 27/12/2026 após feedback visual do Nathan sobre o protótipo 3D (substituído pelas referências de Pokémon DS em `arq/`).
-- Implementado em **Canvas 2D puro** (zero Three.js, muito mais leve): 10 cidades/biomas em tiles `22×15`, sprite pixel art do duelista em 4 direções, **Kuriboh parceiro** seguindo atrás com balão de emoção, caixa de diálogo estilo DS e **Mapa da Região 2D (`[M]`)** inspirado em `arq/map.jfif`.
+- Implementado em **Canvas 2D puro** (zero Three.js, muito mais leve): 10 cidades/biomas em tiles `22×15`, sprite pixel art do duelista em 4 direções, caixa de diálogo estilo DS e **Mapa da Região 2D (`[M]`)** inspirado em `arq/map.jfif`.
 
 ---
 
 ## 4. Fora de escopo por enquanto
 
-- Multiplayer online.
+- Multiplayer online (planejado para depois: issue #22).
 - Mecânicas modernas complexas (Pêndulo, Link, Chains múltiplas em cascata profunda).
 - Animações 3D cinematográficas de monstros saindo das cartas.
 - Construir mapa, loja, diálogos ou história antes de fechar o ciclo de duelo e deckbuilder.

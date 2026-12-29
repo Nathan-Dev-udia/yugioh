@@ -3,6 +3,7 @@
  */
 import type { Facing } from '../world/pixelSprites.ts';
 import { getLayers, pieceFileName, type Appearance } from './appearance.ts';
+import { retouchPiece } from './spriteRetouch.ts';
 
 export const FRAME = 64;
 export const WALK_FRAMES = 8;
@@ -79,7 +80,10 @@ export async function composeSheet(appearance: Appearance): Promise<HTMLCanvasEl
       const key = `${path}|${tint}`;
       let promise = tinted.get(key);
       if (!promise) {
-        promise = tintPiece(path, tint, isSkin);
+        promise = tintPiece(path, tint, isSkin).then((canvas) => {
+          retouchPiece(canvas.getContext('2d')!, path);
+          return canvas;
+        });
         promise.catch(() => tinted.delete(key));
         tinted.set(key, promise);
       }

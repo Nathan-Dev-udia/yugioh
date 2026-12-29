@@ -30,6 +30,20 @@ export const SCENE_SHEETS = {
   bigorna: 'Objects/Furniture/Smithing/Anvils.png',
   rebolo: 'Objects/Furniture/Smithing/Grindstone.png',
   bancada: 'Objects/Furniture/Smithing/Workbench, Smith.png',
+  // Interiores
+  piso: 'Structure/Floor/Wood Floor A.png',
+  papel: 'Structure/Walls/Striped Wallpaper A.png',
+  lambri: 'Structure/Walls/Half-Wall Paneling A.png',
+  janela: 'Structure/Windows/Ornamental Windows A.png',
+  armario: 'Objects/Furniture/Cabinet.png',
+  balcao: 'Objects/Furniture/Countertop.png',
+  mesa: 'Objects/Furniture/Table, Card.png',
+  cadeira: 'Objects/Furniture/Seating/Chair, Dining A.png',
+  vaso: 'Objects/Furniture/Planter.png',
+  tapete: 'Objects/Furniture/Rugs/Diamond Rug, tiling.png',
+  'tapete-ramos': 'Objects/Furniture/Rugs/Swirling Vine Rug.png',
+  arandela: 'Objects/Wall Items/Lighting, Wall.png',
+  caixas: 'Objects/Small Items/Boxes.png',
 } as const;
 
 export type SceneSheet = keyof typeof SCENE_SHEETS;

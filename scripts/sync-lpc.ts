@@ -20,6 +20,7 @@ const REPO_MAPA = 'https://raw.githubusercontent.com/ElizaWy/LPC/f07f7f5892e67c9
 const PASTAS_MAPA = [
   'Terrain',
   'Structure/Structures',
+  'Structure/Floor',
   'Structure/Walls',
   'Structure/Roofing',
   'Structure/Windows',
@@ -30,9 +31,12 @@ const PASTAS_MAPA = [
   'Structure/Bridges',
   'Objects/Furniture',
   'Objects/Furniture/Smithing',
+  'Objects/Furniture/Seating',
+  'Objects/Furniture/Rugs',
   'Objects/Small Items',
+  'Objects/Wall Items',
 ];
-const LICENCA_LIVRE = /^(OGA-BY|CC0|CC-BY(?!-))/;
+const LICENCA_LIVRE = /^(OGA-BY|CC0|CC-BY(?!-))/i;
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -124,7 +128,7 @@ await fs.writeFile(
 <p><a href="/">← Voltar ao menu</a></p>
 <h1>Créditos da arte</h1>
 <h2>Personagens</h2>
-<p>Sprites do projeto <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">Liberated Pixel Cup (LPC)</a>, recoloridos pelo jogo. Licenças: <a href="https://static.opengameart.org/OGA-BY-3.0.txt">OGA-BY 3.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY</a> e <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>; algumas peças também estão disponíveis em outras licenças, listadas abaixo.</p>
+<p>Sprites do projeto <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">Liberated Pixel Cup (LPC)</a>, recoloridos e retocados pelo jogo (rosto, calçados e largura do corpo). Licenças: <a href="https://static.opengameart.org/OGA-BY-3.0.txt">OGA-BY 3.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY</a> e <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>; algumas peças também estão disponíveis em outras licenças, listadas abaixo.</p>
 <p>Fonte Jersey 15, sob a <a href="/assets/fontes/OFL.txt">SIL Open Font License 1.1</a>.</p>
 <ul>
 ${items.join('\n')}

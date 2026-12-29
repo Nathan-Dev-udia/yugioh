@@ -261,98 +261,6 @@ body {
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
-.pack-stage {
-  margin-top: 1rem;
-  background: radial-gradient(circle at center, #1b2d45 0%, #0d131c 72%);
-  border: 1px solid #39557a;
-  border-radius: 12px;
-  padding: 1.1rem;
-}
-
-.reveal-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.9rem;
-  margin: 1rem 0;
-}
-
-.reveal-slot {
-  width: 152px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-family: inherit;
-  cursor: pointer;
-  padding: 0;
-}
-
-.reveal-card-face {
-  width: 150px;
-  height: 218px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 2px solid #4c5d75;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.16s ease, box-shadow 0.2s ease;
-}
-
-.reveal-slot:hover .reveal-card-face {
-  transform: translateY(-4px) scale(1.02);
-}
-
-.reveal-back {
-  background: linear-gradient(145deg, #5d3d28, #28170d 65%, #462c1c);
-  border-color: #c4962c;
-  color: #f3d289;
-  font-weight: 700;
-  font-size: 0.85rem;
-  text-align: center;
-  padding: 0.5rem;
-}
-
-.reveal-face-rara {
-  border-color: #4aa3ff;
-  box-shadow: 0 0 12px rgba(74, 163, 255, 0.55);
-}
-
-.reveal-face-super {
-  border-color: #c77dff;
-  box-shadow: 0 0 16px rgba(199, 125, 255, 0.65);
-}
-
-.reveal-face-ultra {
-  border-color: #ffd166;
-  box-shadow: 0 0 22px rgba(255, 209, 102, 0.8);
-}
-
-.reveal-card-face img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.badge-new {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  background: #e63946;
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 0.1rem 0.35rem;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-}
-
 /* ============================================================
    Loja estilo Tag Force GX (arq/yug/lojapacotes.png & maisloja.png)
    ============================================================ */
@@ -542,9 +450,10 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: center 36%;
   display: block;
-  transform: scale(1.06);
+  /* Só a ilustração, sem o título em inglês da moldura */
+  transform: scale(1.45);
 }
 
 .tf-booster-sheen {
@@ -1578,4 +1487,15 @@ body {
   .gtb-right {
     justify-content: flex-start;
   }
+}
+
+.gtb-sound {
+  border: 0;
+  background: none;
+  color: #dcebff;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

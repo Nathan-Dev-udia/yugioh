@@ -5,8 +5,9 @@
  * A arte tem 32 px por tile. O chão usa a grade "dupla": cada peça é desenhada
  * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
  */
+import { buildInteriorGround, drawCounterTop, drawPlaymat, drawRug, fillShelves } from './interiorArt.ts';
 import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
-import type { TownMapDef } from './townMaps.ts';
+import { PROP_WIDTH, type TownMapDef } from './townMaps.ts';
 
 /** Pixels de arte por tile */
 const ART = 32;
@@ -264,6 +265,19 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
         ctx.drawImage(sheets[sheet], sx, sy, w, h, x * TILE_WORLD + dx / 2, y * TILE_WORLD + dy / 2, w / 2, h / 2),
     });
   };
+  /** Desenho em pixels de arte, com a origem no canto do tile */
+  const paint = (x: number, y: number, depth: number, draw: (ctx: CanvasRenderingContext2D) => void): void => {
+    objects.push({
+      y: depth,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.translate(x * TILE_WORLD, y * TILE_WORLD);
+        ctx.scale(0.5, 0.5);
+        draw(ctx);
+        ctx.restore();
+      },
+    });
+  };
   const isFence = (x: number, y: number): boolean => grid[y]?.[x] === 'F';
 
   grid.forEach((row, y) => {
@@ -428,6 +442,64 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
       case 'caixote':
         add('caixote', [0, 0, 32, 32], x, y, 0, -4);
         break;
+
+      // Interiores: o que fica no chão ou na parede vai por baixo de tudo
+      case 'estante':
+        add('armario', [0, 101, 32, 69], x, y, 0, -40);
+        paint(x, y, y, (ctx) => fillShelves(ctx, 0, -29, 3, 'pacotes', x));
+        break;
+      case 'estante-baixa':
+        add('armario', [192, 69, 32, 43], x, y, 0, -14);
+        paint(x, y, y, (ctx) => fillShelves(ctx, 0, -3, 2, 'pacotes', x + y));
+        break;
+      case 'vitrine':
+        add('armario', [0, 101, 32, 69], x, y, 0, -40);
+        paint(x, y, y, (ctx) => fillShelves(ctx, 0, -29, 3, 'cartas', x));
+        add('armario', [2, 208, 28, 56], x, y, 2, -29);
+        break;
+      case 'balcao':
+        for (let i = 0; i < PROP_WIDTH.balcao; i++) {
+          const part = i === 0 ? 0 : i === PROP_WIDTH.balcao - 1 ? 2 : 1;
+          add('balcao', [96 + part * ART, 139, 32, 51], x + i, y, 0, -14);
+        }
+        paint(x, y, y, (ctx) => drawCounterTop(ctx, 0, -12));
+        break;
+      case 'mesa-duelo':
+        add('mesa', [32, 11, 64, 41], x, y, 0, -8);
+        paint(x, y, y, (ctx) => drawPlaymat(ctx, 0, -5));
+        break;
+      case 'cadeira-esquerda':
+        add('cadeira', [32, 32, 32, 32], x, y, 4, -4);
+        break;
+      case 'cadeira-direita':
+        add('cadeira', [128, 32, 32, 32], x, y, -4, -4);
+        break;
+      case 'arvorezinha':
+        add('vaso', [64, 0, 32, 84], x, y, 0, -54);
+        break;
+      case 'samambaia':
+        add('vaso', [128, 32, 32, 52], x, y, 0, -22);
+        break;
+      case 'caixas':
+        add('caixas', [32, 32, 32, 32], x, y, 0, -14);
+        add('caixas', [32, 0, 32, 32], x, y, 0, 0);
+        break;
+      case 'passadeira':
+        paint(x, y, -1, (ctx) => drawRug(ctx, sheets, 0, 0, 2, 4));
+        break;
+      case 'tapete-ramos':
+        add('tapete-ramos', [0, 64, 160, 64], x, y, 0, 12, -1);
+        break;
+      case 'janela':
+        add('janela', [32, 18, 32, 40], x, y, 0, 4, -1);
+        add('janela', [32, 98, 32, 12], x, y, 0, 44, -1);
+        break;
+      case 'arandela':
+        add('arandela', [0, 0, 32, 32], x, y, 0, 12, -1);
+        break;
+      case 'letreiro':
+        objects.push({ y: -1, draw: (ctx) => drawShopBoard(ctx, x * TILE_WORLD, y * TILE_WORLD + 9) });
+        break;
     }
   }
   return objects;
@@ -435,8 +507,9 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
 
 export async function buildTownScene(town: TownMapDef): Promise<TownScene> {
   const sheets = await loadSheets();
+  const interior = town.scene?.interior ? buildInteriorGround(town.grid, sheets, hash) : null;
   return {
-    ground: TIDE.map((_, frame) => buildGround(town, sheets, frame)),
+    ground: interior ? TIDE.map(() => interior) : TIDE.map((_, frame) => buildGround(town, sheets, frame)),
     objects: buildObjects(town, sheets),
     drawChest: (ctx, x, y, opened) =>
       ctx.drawImage(sheets.bau, 64, opened ? 64 : 0, 32, 32, x * TILE_WORLD, y * TILE_WORLD, TILE_WORLD, TILE_WORLD),

@@ -15,7 +15,7 @@ export interface MusicTrack {
 }
 
 export type TrackId =
-  | 'abertura' | 'vila-porto' | 'rota' | 'bosque-lamina' | 'duelo-mundo' | 'duelo-campeonato' | 'duelo-final' | 'vitoria';
+  | 'abertura' | 'vila-porto' | 'rota' | 'bosque-lamina' | 'duelo-mundo' | 'duelo-campeonato' | 'duelo-final' | 'vitoria' | 'loja';
 
 /** `loopAt` cai em compasso inteiro (medido pelo BPM), para o recomeço entrar no tempo. */
 export const TRACKS: Record<TrackId, MusicTrack> = {
@@ -35,10 +35,13 @@ export const TRACKS: Record<TrackId, MusicTrack> = {
   'duelo-final': { file: '/assets/musicas/duelo-final.mp3', volume: 0.18, loopAt: 167.99 },
   // "Crown of the Victor", 1 min com final próprio
   vitoria: { file: '/assets/musicas/vitoria.mp3', volume: 0.2, once: true },
+  // "The Cardboard Counter", 105,1 BPM: recomeça junto com o acorde final
+  loja: { file: '/assets/musicas/loja.mp3', volume: 0.18, loopAt: 173.55 },
 };
 
 const ZONE_MUSIC: Record<string, TrackId> = {
   'porto-inicial': 'vila-porto',
+  'loja-porto': 'loja',
   'floresta-lamina': 'bosque-lamina',
 };
 

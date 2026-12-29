@@ -149,7 +149,7 @@ function renderHud(): void {
     <button type="button" class="btn btn-sm" id="btn-map-sound" title="Ativar/Desativar sons">${muted ? '🔇' : '🔊'}</button>
     <button type="button" class="btn btn-sm" id="btn-open-journal" title="Diário da Liga [J]">Relíquias [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
-    <a class="btn btn-sm" href="/deck.html?tab=shop">Loja</a>
+    <a class="btn btn-sm" href="/deck.html?from=mapa">Deck</a>
     <a class="btn btn-sm" href="/duelo.html">Duelo Livre</a>
     <a class="btn btn-sm" href="/">← Menu</a>
   `;
@@ -274,7 +274,7 @@ function handleInteraction(event: InteractionEvent): void {
         tag: 'Loja de Cartas',
         text: `“${event.shop.quote}”`,
         primaryLabel: 'Abrir Loja de Pacotes',
-        primaryHref: '/deck.html?tab=shop',
+        primaryHref: '/deck.html?tab=shop&from=mapa',
       });
       break;
     }
@@ -319,15 +319,6 @@ function handleInteraction(event: InteractionEvent): void {
     }
     case 'enter_exit': {
       travelToTown(event.targetNodeId, event.fromZoneId);
-      break;
-    }
-    case 'kuriboh': {
-      playClick();
-      showDialog({
-        title: 'Kuriboh',
-        tag: 'Parceiro',
-        text: '“Kuri-kuri!” Ele parece animado para o próximo duelo!',
-      });
       break;
     }
   }

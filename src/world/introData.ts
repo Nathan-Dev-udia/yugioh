@@ -17,7 +17,7 @@ export const STARTER_DECKS: { deckId: string; ace: number; aceName: string; titl
 export const INTRO_STEPS: IntroStep[] = [
   { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Oi! Chegou na hora certa. Eu sou a Lina, da Loja de Cartas.' },
   { kind: 'fala', speaker: 'Kuriboh', portrait: 'kuriboh', text: 'Kuri-kuriii!' },
-  { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Ei, volta aqui! Esse é o Kuriboh. Pelo jeito, ele já escolheu com quem quer viajar.' },
+  { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Ouviu isso? É a carta do Kuriboh! Pelo jeito, ela já escolheu com quem quer viajar.' },
   { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Por aqui, tudo se resolve no duelo. Você invoca monstros, usa magias e prepara armadilhas até zerar os 8000 Pontos de Vida do rival.' },
   { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Quem duela ganha DP, abre pacotes e deixa o deck cada vez mais forte.' },
   { kind: 'fala', speaker: 'Lina', portrait: 'lina', text: 'Mas me conta: como você se chama?' },

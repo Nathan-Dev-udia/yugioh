@@ -19,10 +19,12 @@ import {
   PACKS,
   RARITY_LABEL_PT,
   type BoosterPackDef,
-  type DrawnPackCard,
 } from './cards/packs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { ALL_DECKS } from './duel/decks.ts';
+import { isSoundMuted, toggleSoundMuted } from './duel/sound.ts';
+import { MusicPlayer } from './game/music.ts';
+import { closePackOpening, showPackOpening } from './game/packOpening.ts';
 import {
   addCardsToCollection,
   buyAccessory,
@@ -82,10 +84,15 @@ let onlyOwned = true;
 // Renomeação inline de deck
 let renamingDeck = false;
 
-// Feedback e abertura de pacotes
+// Feedback
 let statusMsg: { text: string; kind: 'ok' | 'err' | 'info' } | null = null;
-let lastPack: BoosterPackDef | null = null;
-let drawnCards: (DrawnPackCard & { revealed: boolean; isNew: boolean })[] = [];
+
+const music = new MusicPlayer();
+
+const params = new URLSearchParams(window.location.search);
+/** Aberta pelo mapa: "Voltar" leva ao mapa, e a compra só aparece para quem falou com a Lina */
+const fromMap = params.get('from') === 'mapa';
+const shopOpen = !fromMap || params.get('tab') !== null;
 
 function escapeHtml(text: string): string {
   return text
@@ -232,16 +239,29 @@ function buyPack(pack: BoosterPackDef): void {
   const newIds = new Set(addCardsToCollection(save, drawn.map((d) => d.cardId)));
   saveProgress(save);
 
-  lastPack = pack;
   selectedPackId = pack.id;
-  drawnCards = drawn.map((d) => ({
-    ...d,
-    revealed: false,
-    isNew: newIds.has(d.cardId),
-  }));
-  linaSpeech = `Boa sorte! Seu pacote "${pack.name}" chegou — clique nas cartas abaixo para revelar cada uma!`;
-  statusMsg = { text: `Pacote "${pack.name}" aberto! Clique nas cartas para revelar.`, kind: 'info' };
+  linaSpeech = 'E aí, gostou do que veio? Dá para montar um deck novo em "Meus Decks"!';
+  statusMsg = null;
   render();
+
+  const cover = catalog[PACK_COVER_CARD[pack.id]] ?? catalog[pack.cardIds[0]];
+  showPackOpening({
+    pack,
+    coverImage: cover?.images.small ?? '',
+    cards: drawn.map((d) => ({
+      card: catalog[d.cardId],
+      rarity: d.rarity,
+      isNew: newIds.has(d.cardId),
+      owned: save.collection[d.cardId] ?? 0,
+    })),
+    sleeve: getCardSleeveById(save.equippedSleeve),
+    canOpenAnother: save.dp >= pack.priceDp,
+    onAnother: () => buyPack(pack),
+    onClose: () => {
+      closePackOpening();
+      app!.querySelector<HTMLElement>('.tf-buy-btn')?.focus({ preventScroll: true });
+    },
+  });
 }
 
 function handleAccessoryAction(kind: 'sleeve' | 'playmat', id: string): void {
@@ -703,52 +723,6 @@ function renderShopFooter(): string {
 }
 
 function renderShopTab(): string {
-  const revealStage =
-    lastPack && drawnCards.length > 0
-      ? `
-        <section class="pack-stage">
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
-            <h2 style="margin:0;">${escapeHtml(lastPack.name)} — Clique nas cartas para revelar</h2>
-            <div style="display:flex; gap:0.45rem;">
-              <button type="button" class="btn btn-ok btn-sm" id="btn-reveal-all">Revelar Todas</button>
-              <button type="button" class="btn btn-primary btn-sm" data-buy-pack="${lastPack.id}" ${save.dp >= lastPack.priceDp ? '' : 'disabled'}>Abrir Outro (${lastPack.priceDp} DP)</button>
-            </div>
-          </div>
-          <div class="reveal-row">
-            ${drawnCards
-              .map((entry, idx) => {
-                const c = catalog[entry.cardId];
-                if (!entry.revealed) {
-                  const sl = getCardSleeveById(save.equippedSleeve);
-                  return `
-                    <button type="button" class="reveal-slot" data-reveal-idx="${idx}">
-                      <div class="reveal-card-face reveal-back" style="background:${sl.previewGradient}; border-color:${sl.accentColor};">
-                        <div>
-                          <div>${sl.badgeIcon} YUGI</div>
-                          <div style="font-size:0.68rem; margin-top:0.3rem; opacity:0.88;">Clique p/ revelar</div>
-                        </div>
-                      </div>
-                      <span class="badge">Carta #${idx + 1}</span>
-                    </button>
-                  `;
-                }
-                return `
-                  <button type="button" class="reveal-slot" data-inspect-only="${c.id}">
-                    <div class="reveal-card-face reveal-face-${entry.rarity}">
-                      <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="150" height="218" />
-                      ${entry.isNew ? '<span class="badge-new">NOVA!</span>' : ''}
-                    </div>
-                    <strong style="font-size:0.8rem;">${escapeHtml(c.name)}</strong>
-                    <span class="badge">${RARITY_LABEL_PT[entry.rarity]}</span>
-                  </button>
-                `;
-              })
-              .join('')}
-          </div>
-        </section>
-      `
-      : '';
-
   const showcaseBody =
     shopSubTab === 'packs'
       ? `
@@ -827,7 +801,6 @@ function renderShopTab(): string {
 
       ${renderShopFooter()}
     </section>
-    ${revealStage}
   `;
 }
 
@@ -842,7 +815,7 @@ function render(): void {
     <div class="deck-shell">
       <header class="game-topbar">
         <div class="gtb-left">
-          <a class="gtb-back-btn" href="/" title="Voltar ao Menu Principal">
+          <a class="gtb-back-btn" href="${fromMap ? '/mapa.html' : '/'}" title="${fromMap ? 'Voltar ao mapa' : 'Voltar ao Menu Principal'}">
             <span class="gtb-back-icon" aria-hidden="true">↩</span>
             <span>Voltar</span>
           </a>
@@ -851,7 +824,7 @@ function render(): void {
 
         <nav class="gtb-center" aria-label="Navegação Deck e Loja">
           <div class="gtb-tab-switch">
-            <button type="button" class="gtb-tab ${activeTab === 'shop' ? 'active' : ''}" id="tab-shop">Loja</button>
+            ${shopOpen ? `<button type="button" class="gtb-tab ${activeTab === 'shop' ? 'active' : ''}" id="tab-shop">Loja</button>` : ''}
             <button type="button" class="gtb-tab ${activeTab === 'builder' ? 'active' : ''}" id="tab-builder">Meus Decks</button>
           </div>
           <div class="gtb-dp-bar" title="Seus Duel Points">
@@ -861,6 +834,7 @@ function render(): void {
         </nav>
 
         <div class="gtb-right">
+          <button type="button" class="gtb-sound" id="btn-sound">${isSoundMuted() ? 'Som desligado' : 'Som ligado'}</button>
           ${
             activeTab === 'builder'
               ? `<button type="button" class="gtb-gold-btn" id="btn-save-deck">Salvar</button>`
@@ -904,6 +878,10 @@ function bindEvents(): void {
   });
   app!.querySelector('#trunk-tab-templates')?.addEventListener('click', () => {
     trunkTab = 'templates';
+    render();
+  });
+  app!.querySelector('#btn-sound')?.addEventListener('click', () => {
+    toggleSoundMuted();
     render();
   });
   app!.querySelector('#btn-close-msg')?.addEventListener('click', () => {
@@ -1091,44 +1069,6 @@ function bindEvents(): void {
       if (pack) buyPack(pack);
     });
   });
-  app!.querySelectorAll<HTMLButtonElement>('[data-reveal-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.revealIdx);
-      if (drawnCards[idx]) {
-        drawnCards[idx].revealed = true;
-        const card = catalog[drawnCards[idx].cardId];
-        inspectedId = drawnCards[idx].cardId;
-        if (card) {
-          linaSpeech =
-            drawnCards[idx].rarity === 'ultra'
-              ? `UAU! Você tirou uma ULTRA RARA: "${card.name}"!`
-              : drawnCards[idx].rarity === 'super'
-                ? `Incrível! "${card.name}" é uma Super Rara!`
-                : `Você revelou "${card.name}" (${RARITY_LABEL_PT[drawnCards[idx].rarity]})!`;
-        }
-        render();
-      }
-    });
-  });
-  app!.querySelectorAll<HTMLButtonElement>('[data-inspect-only]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = Number(btn.dataset.inspectOnly);
-      const card = catalog[id];
-      if (!card) return;
-      inspectedId = id;
-      linaSpeech = `"${card.name}": ${card.desc.slice(0, 125)}${card.desc.length > 125 ? '…' : ''}`;
-      render();
-    });
-  });
-  app!.querySelector('#btn-reveal-all')?.addEventListener('click', () => {
-    for (const d of drawnCards) d.revealed = true;
-    const ultraCount = drawnCards.filter((d) => d.rarity === 'ultra').length;
-    linaSpeech =
-      ultraCount > 0
-        ? `Que sorte absurda! Veio ${ultraCount} Ultra Rara neste pacote!`
-        : 'Todas as cartas foram reveladas! Confira os destaques e monte seu deck.';
-    render();
-  });
 }
 
 async function bootstrap(): Promise<void> {
@@ -1142,7 +1082,8 @@ async function bootstrap(): Promise<void> {
     editingDeckId = save.activeDeckId;
     draftDeck = [...save.customDeck];
     inspectedId = draftDeck[0] ?? 46986415;
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    music.play('loja');
+    const tabParam = params.get('tab');
     if (tabParam === 'shop') {
       activeTab = 'shop';
     } else if (tabParam === 'accessories') {

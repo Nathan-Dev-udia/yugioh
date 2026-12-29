@@ -58,14 +58,18 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `index.html` + `src/main.ts`: hub de desenvolvimento (com resumo vivo do save e insígnias)
 - `inicio.html` + `src/inicioMain.ts`: abertura (falas em `src/world/introData.ts`) e criador de personagem (`?editar=1`)
 - `src/character/`: catálogo de peças LPC e cores (`appearance.ts`, sem DOM) e montagem dos sprites (`characterSprite.ts`)
+- `src/character/spriteRetouch.ts`: retoques do jogo sobre as peças LPC (rosto, calçados e largura do corpo), aplicados ao montar os sprites
 - `src/world/npcAppearances.ts`: visual LPC dos NPCs e figurantes
 - `src/world/townScene.ts` + `sceneAssets.ts`: cenário LPC (chão com transições automáticas, casas, árvores) das cidades com `scene` em `townMaps.ts`; as demais ainda usam `pixelTiles.ts`
+- `src/world/interiorArt.ts`: chão, paredes e miudezas dos interiores (mapas com `scene.interior`, como `loja-porto`)
 - `src/world/ambientSound.ts`: som ambiente gerado por código (vento, água, pássaros e passos por tipo de chão; volumes em `VOLUME`)
 - `src/game/musicData.ts` + `music.ts`: trilha sonora (faixas, volumes e onde cada uma toca) e o tocador; MP3 em `public/assets/musicas/`
+- `src/game/packOpening.ts`: abertura de pacote em tela cheia (só apresentação; sorteio em `packs.ts`, compra em `deckMain.ts`)
+- `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
 - `scripts/test-mapas.ts`: confere se tudo em cada mapa é alcançável (`npm run test:mapas`, rodar ao mexer em `townMaps.ts`)
 - `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no hub)
 - `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
-- `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, parceiro Kuriboh, Mapa da Região `[M]` e 14 NPCs da campanha
+- `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, Mapa da Região `[M]` e 14 NPCs da campanha
 - `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
 - `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes estilo Millennium Duels (Fase 2)
 - `src/world/`: dados das regiões (`worldData.ts`), tiles pixel art (`pixelTiles.ts`), sprites (`pixelSprites.ts`), 10 cidades (`townMaps.ts`), mapa regional (`regionMapCanvas.ts`) e engine 2D (`overworldEngine.ts`)

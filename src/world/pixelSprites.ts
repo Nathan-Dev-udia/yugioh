@@ -1,7 +1,7 @@
 /**
  * Gerador procedural de sprites Pixel Art estilo Pokémon HeartGold/SoulSilver (DS).
  * - Duelista jogador (4 direções × 3 frames)
- * - Parceiro Kuriboh (2 frames fofos seguindo o jogador, igual ao Pokémon parceiro no HGSS)
+ * - Kuriboh (2 frames), usado nos diálogos
  * - NPCs (novato, vendedora da loja, Caçadores das Sombras, 8 Mestres de Arena e Campeão)
  */
 
@@ -236,14 +236,14 @@ export function getKuribohSprite(frame: 0 | 1): HTMLCanvasElement {
     }
   }
 
-  // Olhos grandes
-  for (const [x, inner] of [[8, 3], [18, 1]] as const) {
+  // Olhos grandes: iguais nos dois lados, para o olhar ficar reto
+  for (const x of [8, 18]) {
     px(ctx, x, 12 + top, 6, 7, OUTLINE);
     px(ctx, x + 1, 11 + top, 4, 9, OUTLINE);
     px(ctx, x + 1, 12 + top, 4, 7, '#f7f3d8');
-    px(ctx, x + inner - 1, 14 + top, 3, 4, '#7b4fb5');
-    px(ctx, x + inner, 15 + top, 1, 3, OUTLINE);
-    px(ctx, x + inner - 1, 14 + top, 1, 1, '#ffffff');
+    px(ctx, x + 1, 14 + top, 4, 4, '#7b4fb5');
+    px(ctx, x + 2, 14 + top, 2, 4, OUTLINE);
+    px(ctx, x + 2, 14 + top, 1, 1, '#ffffff');
   }
 
   // Mãozinhas

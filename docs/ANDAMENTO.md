@@ -52,10 +52,32 @@
 - **Deck inicial:** no fim da abertura a Lina oferece Mago, Dragão ou Guerreiros (`STARTER_DECKS` em `introData.ts`), com chances parecidas contra o Renan. Quem já tinha progresso não passa pela escolha e mantém as cartas.
 - **Faltam:** as 8 cidades e 8 rotas restantes (`rota-2`..`rota-9`), que seguem no visual antigo.
 
+### 8. Fim de duelo refeito (29/12/2026)
+- **`src/game/duelEndScene.ts` + `src/styles/duelEnd.css`:** vitória e derrota acontecem no lugar do mapa onde o NPC fica, com o jogador e o oponente em cena, fala do NPC, DP somando no total e insígnia nova. Duelo livre usa o último mapa visitado.
+- **Removido** o botão "Abrir Loja" do fim de duelo (item 4 de [PENDENCIAS](PENDENCIAS.md)) e também o atalho da barra superior do duelo (seção 12).
+
+### 9. Abertura de pacotes (29/12/2026, issues #18 e #20)
+- **`src/game/packOpening.ts` + `src/styles/packOpening.css`:** tela cheia no balcão da Lina. Rasgar arrastando (ou clique/Enter), virar uma a uma ou todas, suspense e efeitos na Super e na Ultra Rara, e leitura completa da carta em PT-BR com Anterior/Próxima.
+- **Sons por código** em `src/duel/sound.ts` (`playPackTear`, `playCardFlip`, `playRarityCharge`, `playRarityReveal`); respeita o mudo e `prefers-reduced-motion`.
+- **Música na Loja:** "The Cardboard Counter" (faixa `loja` em `musicData.ts`); botão de som no topo.
+
+### 10. Bonecos retocados (29/12/2026)
+- **`src/character/spriteRetouch.ts`:** olhos novos (o LPC deixava as pupilas para fora), boca, tênis com sola e cadarço, botas com sola e corpo mais estreito. Vale para o jogador e todos os NPCs, em todos os quadros; as peças originais continuam intactas.
+- **Corrigido:** botões do mapa ficavam ilegíveis com o mouse em cima.
+
+### 11. Kuriboh fora do mapa (29/12/2026)
+- **Ninguém mais segue o jogador:** monstros existem nas cartas, não andando pelo mundo. O Kuriboh continua nos diálogos como a voz da carta, e a fala da abertura foi ajustada.
+
+### 12. Interior da Loja da Lina (29/12/2026, parte da issue #3)
+- **Loja da Vila Porto por dentro** (mapa `loja-porto` em `townMaps.ts`): entra andando pela porta; a Lina atende por cima do balcão; a freguesia ganhou o Colecionador Nico. A música da loja toca lá dentro, com passos de madeira e sem vento nem pássaros.
+- **Modelo para os próximos interiores:** `scene.interior` liga o chão e as paredes de `src/world/interiorArt.ts`; os móveis são `props` como os da rua. Uma saída cadastrada em cima da porta (`b`, `d` ou `D`) faz a porta abrir.
+- **Sem atalhos no jogo:** saiu o botão "Loja" do mapa e do duelo. No mapa entrou "Deck", que abre só o editor (`/deck.html?from=mapa`, sem a aba Loja). O "Voltar" leva ao mapa, no mesmo lugar. O cartão "Loja" do menu inicial continua.
+- **Falta na #3:** as arenas dos Mestres e as lojas das outras cidades (nelas a vendedora ainda atende na rua).
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*
-- ⏳ **#3** Mundo Aberto: Interiores jogáveis (Loja de Cartas e Arenas dos Mestres)
+- ⏳ **#3** Mundo Aberto: Interiores jogáveis (Loja de Cartas e Arenas dos Mestres) *(loja da Vila Porto pronta)*
 - ✅ **#4** Mundo Aberto: História principal — A Liga dos Duelos e as Relíquias Perdidas *(fechada)*
 - ✅ **#5** Mundo Aberto: NPCs figurantes, dicas de duelo e baús nas 10 cidades *(fechada)*
 - ⏳ **#6** Campo de Batalha: Fundo dinâmico por bioma da cidade e retratos dos duelistas
@@ -74,9 +96,10 @@
 - ⏳ **#19** Abertura: escolha de deck inicial para saves antigos e opção de Novo Jogo
 - ⏳ **#20** Loja: inspetor completo ao clicar em cartas reveladas no pacote
 - ⏳ **#21** Deckbuilder: UX de seleção, diferenciação entre Coleção e Deck Principal e destaque do deck ativo
+- ⏳ **#22** Modo online: duelos entre jogadores
 
 ## Próximas etapas
 1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
 2. **Pendências de playtest:** registradas em [docs/PENDENCIAS.md](PENDENCIAS.md) (13 itens levantados nos testes de 28/12/2026).
-3. **Issues abertas restantes:** **#3**, **#6** e **#8** a **#21** (regras/efeitos de duelo, formato de deck, alinhamento de texto de cartas, balanceamento pós-Fase 1, docs, 16 mapas LPC, trilhas, retratos 96×96, melhorias da loja/deckbuilder e fluxo de abertura/Novo Jogo).
+3. **Issues abertas restantes:** **#3**, **#6** e **#8** a **#22** (regras/efeitos de duelo, formato de deck, alinhamento de texto de cartas, balanceamento pós-Fase 1, docs, 16 mapas LPC, trilhas, retratos 96×96, melhorias da loja/deckbuilder e fluxo de abertura/Novo Jogo).
 4. *(Opcional)* Remover `scripts/criar-issues.mjs`, já substituído pelas issues criadas no GitHub.

@@ -12,6 +12,7 @@ import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts'
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
+import { closeDuelEnd, showDuelEnd } from './game/duelEndScene.ts';
 import { MusicPlayer } from './game/music.ts';
 import { duelTrack } from './game/musicData.ts';
 import {
@@ -64,6 +65,7 @@ let lastRewardDp: number | null = null;
 let lastEarnedBadge: string | null = null;
 let activeNpc: NpcDuelistDef | null = null;
 let cameFromMap = false;
+let endTimer: number | null = null;
 const music = new MusicPlayer();
 
 // Estado dos 3 tutoriais práticos
@@ -121,6 +123,47 @@ function checkAndRecordReward(): void {
   }
 }
 
+/** Tempo para ver o golpe final no tabuleiro antes de trocar de cena */
+const END_SCENE_DELAY_MS = 1300;
+
+function resetEndScene(): void {
+  if (endTimer !== null) window.clearTimeout(endTimer);
+  endTimer = null;
+  closeDuelEnd();
+}
+
+function scheduleEndScene(): void {
+  if (!engine?.state.winner || endTimer !== null) return;
+  const s = engine.state;
+  endTimer = window.setTimeout(() => {
+    const save = loadProgress();
+    const won = s.winner === 'player';
+    showDuelEnd({
+      title: watchMode ? 'Fim de duelo' : won ? 'Vitória!' : 'Derrota',
+      won: won || watchMode,
+      reason: watchMode ? `${s.players[s.winner!].name} venceu. ${s.winReason ?? ''}` : (s.winReason ?? ''),
+      npc: activeNpc,
+      nodeId: save.currentNodeId,
+      appearance: save.player?.appearance ?? null,
+      turn: s.turn,
+      lp: s.players.player.lp,
+      rewardDp: lastRewardDp,
+      totalDp: save.dp,
+      badge: lastEarnedBadge,
+      exit: tutorialMode
+        ? { label: 'Outros tutoriais', href: '/duelo.html?tutorial=select' }
+        : cameFromMap || activeNpc
+          ? { label: 'Voltar ao mapa', href: '/mapa.html' }
+          : { label: 'Voltar ao menu', href: '/' },
+      againLabel: watchMode ? 'Assistir outro' : won ? 'Duelar de novo' : 'Tentar de novo',
+      onAgain: () => {
+        playClick();
+        startNewDuel(playerDeckId, opponentDeckId, watchMode);
+      },
+    });
+  }, END_SCENE_DELAY_MS);
+}
+
 function checkTutorialProgress(): void {
   if (!engine || !tutorialMode) return;
   const s = engine.state;
@@ -158,6 +201,7 @@ function startNewDuel(
   skipSplash = false,
 ): void {
   stopBotTimer();
+  resetEndScene();
   applyEquippedCosmetics();
   playerDeckId = pDeckId;
   opponentDeckId = oDeckId;
@@ -1455,28 +1499,6 @@ function render(): void {
 
   const prevPileScroll = app!.querySelector<HTMLElement>('.pile-viewer-list')?.scrollTop ?? 0;
 
-  const endBanner = s.winner
-    ? `
-      <section class="end-duel-card ${s.winner === 'player' ? 'win' : 'loss'}">
-        <div class="end-duel-icon" aria-hidden="true">${s.winner === 'player' ? '🏆' : '💔'}</div>
-        <h2 class="end-duel-title">${s.winner === 'player' ? 'VITÓRIA!' : 'DERROTA'}</h2>
-        <p class="end-duel-reason">${escapeHtml(s.players[s.winner].name)} venceu — ${escapeHtml(s.winReason ?? '')}</p>
-        ${activeNpc ? `<p class="end-duel-quote">“${escapeHtml(s.winner === 'player' ? activeNpc.quotePlayerWin : activeNpc.quotePlayerLose)}”</p>` : ''}
-        <div class="end-duel-stats">
-          <span class="badge">Turno ${s.turn}</span>
-          <span class="badge">Seus LP: ${ply.lp}</span>
-          ${lastRewardDp !== null ? `<span class="badge badge-ok">+${lastRewardDp} DP salvos!</span>` : ''}
-          ${lastEarnedBadge ? `<span class="badge badge-warn">Nova Insígnia: ${escapeHtml(lastEarnedBadge)}!</span>` : ''}
-        </div>
-        <div class="end-duel-actions">
-          ${cameFromMap || activeNpc ? '<a class="btn btn-ok" href="/mapa.html">Voltar ao Mapa</a>' : ''}
-          <a class="btn btn-primary" href="/deck.html?tab=shop">Abrir Loja</a>
-          <button type="button" class="btn" id="btn-banner-restart">${activeNpc ? 'Desafiar novamente' : 'Jogar novamente'}</button>
-        </div>
-      </section>
-    `
-    : '';
-
   const infoBanner = bannerMessage
     ? `<div class="banner banner-info"><span>${escapeHtml(bannerMessage.text)}</span><button type="button" class="btn btn-sm" id="btn-close-banner">Fechar</button></div>`
     : '';
@@ -1523,7 +1545,6 @@ function render(): void {
 
   const overlayContent = [
     renderTutorialPicker(),
-    endBanner,
     infoBanner,
     errorBanner,
     renderPromptPanel(),
@@ -1572,7 +1593,6 @@ function render(): void {
           <button type="button" class="btn btn-sm" id="btn-sound-toggle" title="Ativar/Desativar sons">${muted ? '🔇 Mudo' : '🔊 Som'}</button>
           <span class="dp-pill">${save.dp} DP</span>
           <a class="btn btn-sm" href="/mapa.html">Mapa</a>
-          <a class="btn btn-sm" href="/deck.html?tab=shop">Loja</a>
           <a class="btn btn-sm" href="/">← Menu</a>
         </div>
       </div>
@@ -1670,6 +1690,7 @@ function render(): void {
 
   bindEvents();
   syncTargetingArrow();
+  scheduleEndScene();
 
   const pileListEl = app!.querySelector<HTMLElement>('.pile-viewer-list');
   if (pileListEl && prevPileScroll > 0) {
@@ -1703,11 +1724,6 @@ function bindEvents(): void {
   app!.querySelector('#btn-new-duel')?.addEventListener('click', () => {
     playClick();
     startNewDuel(playerDeckId, opponentDeckId, false);
-  });
-
-  app!.querySelector('#btn-banner-restart')?.addEventListener('click', () => {
-    playClick();
-    startNewDuel(playerDeckId, opponentDeckId, watchMode);
   });
 
   app!.querySelector('#btn-watch')?.addEventListener('click', () => {

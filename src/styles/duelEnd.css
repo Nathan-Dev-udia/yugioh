@@ -1,0 +1,241 @@
+@import './pixelFont.css';
+
+/* Fim de duelo: mesma moldura, fonte e cores da abertura e do mapa */
+.duel-end {
+  --paper: #fff6e2;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --wine: #9a3150;
+  --band: var(--wine);
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  overflow: hidden auto;
+  color: var(--ink);
+  background: #0b0b1c;
+  font-family: 'Jersey 15', system-ui, sans-serif;
+  animation: duel-end-in 0.45s ease-out;
+}
+
+.duel-end.lost {
+  --band: #2f2a5c;
+}
+
+.duel-end h2,
+.duel-end h3,
+.duel-end p,
+.duel-end dl,
+.duel-end dd {
+  margin: 0;
+  font-weight: 400;
+}
+
+.duel-end-scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.duel-end-band {
+  position: relative;
+  margin-top: clamp(16px, 5vh, 48px);
+  padding: 8px 20px 14px;
+  border-block: 4px solid var(--gold);
+  box-shadow: 0 -4px 0 var(--ink), 0 4px 0 var(--ink);
+  background: var(--band);
+  color: var(--paper);
+  text-align: center;
+  animation: duel-end-band 0.4s 0.2s steps(8) backwards;
+}
+
+.duel-end-band h2 {
+  font-size: clamp(3.4rem, 11vh, 6rem);
+  line-height: 0.95;
+  text-shadow: 0 5px 0 var(--ink);
+}
+
+.duel-end-band p {
+  margin-top: 6px;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.duel-end-foot {
+  position: relative;
+  box-sizing: border-box;
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: 0 20px 20px;
+  animation: duel-end-foot 0.35s 0.5s steps(6) backwards;
+}
+
+.duel-end-box {
+  display: flex;
+  gap: 28px;
+  padding: 16px 24px 18px;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  background: var(--paper);
+}
+
+.duel-end-speech {
+  flex: 1;
+  min-width: 0;
+}
+
+.duel-end-speech h3 {
+  margin-bottom: 4px;
+  color: var(--wine);
+  font-size: 1.45rem;
+}
+
+.duel-end-speech p {
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+.duel-end-score {
+  flex: 0 0 290px;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.duel-end-score:only-child {
+  flex: 1;
+}
+
+.duel-end-speech + .duel-end-score {
+  padding-left: 28px;
+  border-left: 4px solid #e6d3ad;
+}
+
+.duel-end-score div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.duel-end-score dd {
+  text-align: right;
+}
+
+.duel-end-score .gain dd,
+.duel-end-score .badge-row dd {
+  color: var(--wine);
+}
+
+.duel-end-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20px;
+  margin-top: 18px;
+}
+
+.duel-end-btn {
+  padding: 10px 22px;
+  border: 0;
+  background: var(--wine);
+  color: #fff;
+  font: 400 1.35rem 'Jersey 15', system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28), 0 0 0 4px var(--ink);
+}
+
+.duel-end-btn.ghost {
+  background: #e6d3ad;
+  color: var(--ink);
+}
+
+.duel-end-btn:hover {
+  filter: brightness(1.12);
+}
+
+.duel-end-btn:active {
+  box-shadow: inset 0 4px 0 rgba(0, 0, 0, 0.28), 0 0 0 4px var(--ink);
+}
+
+.duel-end-btn:focus-visible {
+  outline: 4px solid var(--paper);
+  outline-offset: 4px;
+}
+
+@keyframes duel-end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes duel-end-band {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes duel-end-foot {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+/* Sem oponente da campanha não há fala: a caixa encolhe para os números */
+.duel-end-foot:not(:has(.duel-end-speech)) {
+  width: min(480px, 100%);
+}
+
+/* Telas grandes: acompanha a escala da cena */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .duel-end-band p {
+    font-size: 1.8rem;
+  }
+
+  .duel-end-foot {
+    zoom: 1.4;
+  }
+}
+
+@media (max-width: 700px) {
+  .duel-end-foot {
+    padding: 0 14px 14px;
+  }
+
+  .duel-end-box {
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .duel-end-speech p {
+    font-size: 1.35rem;
+  }
+
+  .duel-end-score {
+    flex: none;
+  }
+
+  .duel-end-speech + .duel-end-score {
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 4px solid #e6d3ad;
+  }
+
+  .duel-end-btn {
+    flex: 1;
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duel-end,
+  .duel-end-band,
+  .duel-end-foot {
+    animation: none;
+  }
+}

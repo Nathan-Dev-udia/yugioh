@@ -32,7 +32,7 @@ Endereços locais (porta padrão `5173`):
 
 - `http://localhost:5173/`: **Hub de desenvolvimento** (resumo vivo do save, insígnias + links para as páginas)
 - `http://localhost:5173/inicio.html`: **Abertura** (conversa com a Lina, nome e criador de personagem; `?editar=1` muda o visual depois)
-- `http://localhost:5173/mapa.html`: **Mapa RPG 2D Pixel Art (A Liga dos Duelos)** — 10 cidades estilo Pokémon DS, Kuriboh parceiro, Mapa da Região `[M]` e 14 NPCs
+- `http://localhost:5173/mapa.html`: **Mapa RPG 2D Pixel Art (A Liga dos Duelos)** — 10 cidades estilo Pokémon DS, Mapa da Região `[M]` e 14 NPCs
 - `http://localhost:5173/duelo.html`: **Tabuleiro de duelo 2.5D** (Duelo Livre ou Campanha via `?npc=<id>&from=mapa`)
 - `http://localhost:5173/deck.html`: **Deckbuilder & Loja de Pacotes** (estilo Millennium Duels, 4 pacotes temáticos)
 - `http://localhost:5173/duelo.html?bot=auto`: **Teste automático na UI** (roda bateria de partidas e mostra o resumo na tela e no console)
@@ -77,7 +77,7 @@ A regra central deste projeto é **validar o combate antes de construir o RPG**.
 ### Fase 3 — Mapa RPG 2D Pixel Art estilo Pokémon DS *(atual)*
 - [x] História oficial (*A Liga dos Duelos e as Relíquias Perdidas*)
 - [x] Overworld 2D Pixel Art em Canvas puro (sem Three.js), seguindo referências de Pokémon HeartGold/SoulSilver em `arq/`
-- [x] 10 cidades/biomas em tiles (`src/world/townMaps.ts`), 14 NPCs, 8 Mestres de Arena, Grande Torneio, lojas de pacotes e parceiro Kuriboh
+- [x] 10 cidades/biomas em tiles (`src/world/townMaps.ts`), 14 NPCs, 8 Mestres de Arena, Grande Torneio e lojas de pacotes
 - [x] Mapa da Região 2D (`[M]`, inspirado em `arq/map.jfif`) com viagem rápida
 - [ ] Áudio procedural (Web Audio) e interiores das Arenas/Lojas se desejado
 

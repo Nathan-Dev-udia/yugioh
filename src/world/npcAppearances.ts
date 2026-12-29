@@ -25,6 +25,7 @@ export const NPC_APPEARANCES: Record<string, Appearance> = {
 
   // Figurantes das cidades (id do morador em townMaps.ts)
   'folk-porto-1': look({ body: 'female', skin: 'marrom', hair: 'cachos-longos', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', legs: 'bermuda', legsColor: 'marinho', shoesColor: 'branco' }),
+  'folk-loja-1': look({ skin: 'dourada', hair: 'cacheado', hairColor: 'preto', top: 'camiseta', topColor: 'vermelho', jacket: 'colete', jacketColor: 'marinho', legs: 'dobrada', legsColor: 'cinza', shoesColor: 'branco', accessory: 'oculos' }),
   'folk-floresta-1': look({ skin: 'clara', hair: 'cacheado', hairColor: 'loiro', top: 'camisa', topColor: 'marrom', legs: 'bermuda', legsColor: 'verde', shoes: 'botas', shoesColor: 'marrom', accessory: 'faixa', accessoryColor: 'vermelho' }),
   'folk-floresta-2': look({ body: 'female', skin: 'escura', hair: 'meio-preso', hairColor: 'preto', top: 'camiseta', topColor: 'cinza', jacket: 'colete', jacketColor: 'marrom', legs: 'calca', legsColor: 'preto', shoes: 'botas', shoesColor: 'marrom', accessory: 'bandana', accessoryColor: 'vermelho' }),
   'folk-rota-1': look({ skin: 'rosada', hair: 'baguncado', hairColor: 'loiro', top: 'manga-longa', topColor: 'laranja', legs: 'dobrada', legsColor: 'marrom', shoes: 'botas', shoesColor: 'marrom' }),

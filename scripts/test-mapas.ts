@@ -4,7 +4,7 @@
  *
  * Uso: npm run test:mapas
  */
-import { getDirectionalSpawn, isPropAt, isSolidTile, TOWN_MAPS } from '../src/world/townMaps.ts';
+import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
 
@@ -15,7 +15,7 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
 
   const people = [...town.npcs, ...(town.townsfolk ?? []), ...(town.chests ?? []), ...(town.shopKeeper ? [town.shopKeeper] : [])];
   const blocked = (x: number, y: number): boolean =>
-    grid[y]?.[x] === undefined || isSolidTile(grid[y][x]) || isPropAt(town, x, y) || people.some((p) => p.x === x && p.y === y);
+    grid[y]?.[x] === undefined || (isSolidTile(grid[y][x]) && !isOpenDoor(town, x, y)) || isPropAt(town, x, y) || people.some((p) => p.x === x && p.y === y);
 
   if (blocked(town.spawn.x, town.spawn.y)) problems.push(`${id}: ponto inicial bloqueado`);
   const seen = new Set([`${town.spawn.x},${town.spawn.y}`]);
@@ -31,7 +31,11 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
   const beside = (x: number, y: number): boolean =>
     [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([a, b]) => seen.has(`${a},${b}`));
 
-  for (const p of people) if (!beside(p.x, p.y)) problems.push(`${id}: ninguém alcança (${p.x}, ${p.y})`);
+  // Quem atende no balcão é alcançado pelo outro lado dele
+  const acrossCounter = (x: number, y: number): boolean =>
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isCounterAt(town, x + a, y + b) && seen.has(`${x + a * 2},${y + b * 2}`));
+
+  for (const p of people) if (!beside(p.x, p.y) && !acrossCounter(p.x, p.y)) problems.push(`${id}: ninguém alcança (${p.x}, ${p.y})`);
   for (const s of town.signs) {
     if (grid[s.y]?.[s.x] !== 's') problems.push(`${id}: placa fora do lugar (${s.x}, ${s.y})`);
     if (!beside(s.x, s.y)) problems.push(`${id}: placa inalcançável (${s.x}, ${s.y})`);
@@ -40,6 +44,7 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
     if (!seen.has(`${ex.x},${ex.y}`)) problems.push(`${id}: saída inalcançável (${ex.x}, ${ex.y})`);
     const arrival = getDirectionalSpawn(ex.targetNodeId, id);
     if (!arrival) problems.push(`${id}: ${ex.targetNodeId} não tem saída de volta`);
+    else if (!isWalkable(TOWN_MAPS[ex.targetNodeId], arrival.x, arrival.y)) problems.push(`${id}: chegada bloqueada em ${ex.targetNodeId}`);
   }
 }
 

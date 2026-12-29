@@ -1,0 +1,656 @@
+@import './pixelFont.css';
+
+/* Abertura de pacote: balcão de madeira da Lina, com a moldura e a fonte do mapa */
+.pack-open {
+  --paper: #fff6e2;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --wine: #9a3150;
+  --cw: min(16vw, 31vh, 250px);
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  color: var(--ink);
+  background: #6d4128;
+  font-family: 'Jersey 15', system-ui, sans-serif;
+  animation: po-fade 0.3s;
+}
+
+.pack-open h2,
+.pack-open p,
+.pack-open dl,
+.pack-open dd {
+  margin: 0;
+  font-weight: 400;
+}
+
+/* Tábuas do balcão: veio claro em cima, junta escura embaixo */
+.po-table {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 396px, #4d2b1b 396px 402px),
+    repeating-linear-gradient(180deg, #8f5a37 0 6px, transparent 6px 42px, #633a24 42px 48px, transparent 48px 90px, #4d2b1b 90px 96px),
+    #7b4a2d;
+}
+
+.po-table::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #120b22;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.suspense .po-table::after {
+  opacity: 0.72;
+}
+
+.po-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+.po-stage > * {
+  grid-area: 1 / 1;
+}
+
+/* ---------- Pacote ---------- */
+.po-pack {
+  --tear: 0;
+  position: relative;
+  width: min(46vh, 300px, 66vw);
+  aspect-ratio: 5 / 8;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  filter: drop-shadow(0 12px 0 rgba(30, 14, 10, 0.5));
+  animation: po-drop 0.4s steps(8);
+}
+
+.po-pack:active {
+  cursor: grabbing;
+}
+
+.po-pack-body,
+.po-pack-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--pack) 62%, #fff) 0 7%, var(--pack) 7% 88%, color-mix(in srgb, var(--pack) 60%, #140a20) 88%);
+}
+
+/* O serrilhado é o mesmo dos dois lados do rasgo */
+.po-pack-body {
+  clip-path: polygon(0 12%, 5% 13.5%, 10% 12%, 15% 13.5%, 20% 12%, 25% 13.5%, 30% 12%, 35% 13.5%, 40% 12%, 45% 13.5%, 50% 12%, 55% 13.5%, 60% 12%, 65% 13.5%, 70% 12%, 75% 13.5%, 80% 12%, 85% 13.5%, 90% 12%, 95% 13.5%, 100% 12%, 100% 100%, 0 100%);
+}
+
+.po-pack-strip {
+  clip-path: polygon(0 0, 100% 0, 100% 12%, 95% 13.5%, 90% 12%, 85% 13.5%, 80% 12%, 75% 13.5%, 70% 12%, 65% 13.5%, 60% 12%, 55% 13.5%, 50% 12%, 45% 13.5%, 40% 12%, 35% 13.5%, 30% 12%, 25% 13.5%, 20% 12%, 15% 13.5%, 10% 12%, 5% 13.5%, 0 12%);
+  transform-origin: 100% 12%;
+  transform: rotate(calc(var(--tear) * 7deg)) translateY(calc(var(--tear) * -8px));
+}
+
+.po-crimp {
+  flex: 0 0 7%;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0 3px, rgba(0, 0, 0, 0.25) 3px 6px, transparent 6px 9px);
+}
+
+/* Só a ilustração da carta de capa, sem a moldura */
+.po-pack-art {
+  flex: 1;
+  margin: 8% 7% 0;
+  border: 4px solid var(--ink);
+  background-size: 165%;
+  background-position: 50% 42%;
+}
+
+.po-pack-name {
+  padding: 12px 10px 0;
+  font-size: 1.7rem;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 3px 0 var(--ink);
+}
+
+.po-pack-count {
+  padding: 4px 0 12px;
+  font-size: 1.15rem;
+  text-align: center;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.po-tear {
+  position: absolute;
+  left: 0;
+  top: 12%;
+  width: 100%;
+  height: 6px;
+  background: #fff;
+  transform: scaleX(var(--tear));
+  transform-origin: 0 50%;
+}
+
+.po-pack.torn .po-tear {
+  animation: po-light 0.45s steps(6) forwards;
+}
+
+.po-pack.torn .po-pack-strip {
+  animation: po-strip 0.55s ease-in forwards;
+}
+
+.po-pack.torn .po-pack-body {
+  animation: po-body 0.45s 0.3s ease-in forwards;
+}
+
+/* ---------- Cartas ---------- */
+.po-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 20px;
+  visibility: hidden;
+}
+
+.po-cards.dealt {
+  visibility: visible;
+}
+
+.po-card {
+  position: relative;
+  width: var(--cw);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dealt .po-card {
+  animation: po-deal 0.35s calc(var(--i) * 90ms) ease-out backwards;
+}
+
+.po-flip {
+  position: relative;
+  z-index: 1;
+  display: block;
+  aspect-ratio: 268 / 391;
+  transform-style: preserve-3d;
+  transition: transform 0.42s;
+}
+
+.po-card:hover .po-flip {
+  transform: translateY(-8px);
+}
+
+.po-card.open .po-flip {
+  transform: perspective(900px) rotateY(180deg);
+}
+
+.po-card.open:hover .po-flip {
+  transform: perspective(900px) translateY(-8px) rotateY(180deg);
+}
+
+.po-back,
+.po-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  box-shadow: 0 8px 0 rgba(30, 14, 10, 0.5);
+}
+
+.po-back {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 6px solid var(--gold);
+  font-size: calc(var(--cw) * 0.4);
+}
+
+.po-back.classic {
+  border: 0;
+  background: url('/assets/card-back.jpg') center / 100% 100%;
+}
+
+.po-front {
+  transform: rotateY(180deg);
+}
+
+.po-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rara .po-front {
+  outline: 4px solid #4aa3ff;
+}
+
+.super .po-front {
+  outline: 5px solid #b06cf0;
+}
+
+.ultra .po-front {
+  outline: 6px solid #ffd166;
+}
+
+.po-new {
+  position: absolute;
+  top: -12px;
+  left: 8px;
+  padding: 2px 10px 4px;
+  background: var(--wine);
+  box-shadow: 0 0 0 3px var(--ink);
+  font-size: 1.15rem;
+}
+
+.po-caption {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 4.6rem;
+  margin-top: 16px;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 var(--ink);
+  opacity: 0;
+}
+
+.po-caption strong {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.po-caption > span {
+  display: inline-block;
+  margin-top: 5px;
+  color: #ffe3a8;
+}
+
+.po-card.open .po-caption {
+  opacity: 1;
+  transition: opacity 0.2s 0.25s;
+}
+
+/* Os raios da Ultra Rara passam por trás das vizinhas */
+.po-card {
+  z-index: 1;
+}
+
+.po-card.charging {
+  z-index: 2;
+}
+
+.po-card.ultra.open {
+  z-index: 0;
+}
+
+.po-card.charging .po-flip {
+  animation: po-shake 0.12s steps(2) infinite;
+}
+
+.charging .po-back {
+  box-shadow: 0 0 0 5px #fff, 0 0 38px 12px #b06cf0;
+}
+
+.ultra.charging .po-back {
+  box-shadow: 0 0 0 6px #fff, 0 0 60px 24px #ffd166;
+}
+
+/* Raios atrás da Ultra Rara */
+.po-rays {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--cw) * 0.73);
+  width: calc(var(--cw) * 2.5);
+  aspect-ratio: 1;
+  margin: calc(var(--cw) * -1.25) 0 0 calc(var(--cw) * -1.25);
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 209, 102, 0.6) 0 12deg, transparent 12deg 30deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ultra.open .po-rays {
+  animation: po-rays 24s linear infinite, po-rays-in 0.4s 0.2s steps(5) forwards;
+}
+
+.po-sparks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.quake .po-stage {
+  animation: po-quake 0.4s steps(8);
+}
+
+/* ---------- Lina e botões ---------- */
+.po-foot {
+  position: relative;
+  z-index: 4;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 0 24px 24px;
+}
+
+.po-talk {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  background: var(--paper);
+}
+
+.po-talk img {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-right: 4px solid var(--gold);
+  image-rendering: pixelated;
+}
+
+.po-talk h2 {
+  color: var(--wine);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.po-talk p {
+  padding-right: 16px;
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+.po-actions {
+  display: grid;
+  gap: 16px;
+  flex: 0 0 210px;
+}
+
+.po-btn {
+  padding: 8px 18px 10px;
+  border: 0;
+  background: var(--wine);
+  color: #fff;
+  font: 400 1.3rem 'Jersey 15', system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28), 0 0 0 4px var(--ink);
+}
+
+.po-btn.ghost {
+  background: #e6d3ad;
+  color: var(--ink);
+}
+
+.po-btn:hover:enabled {
+  filter: brightness(1.12);
+}
+
+.po-btn:disabled {
+  background: #8d8496;
+  cursor: default;
+}
+
+.pack-open :focus-visible {
+  outline: 4px solid var(--paper);
+  outline-offset: 5px;
+}
+
+/* ---------- Leitura ---------- */
+.po-detail {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgba(18, 11, 34, 0.82);
+}
+
+.po-detail[hidden] {
+  display: none;
+}
+
+.po-sheet {
+  display: flex;
+  gap: 28px;
+  box-sizing: border-box;
+  width: min(880px, 100%);
+  padding: 24px;
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+  background: var(--paper);
+}
+
+.po-sheet > img {
+  flex: none;
+  align-self: flex-start;
+  width: 300px;
+  aspect-ratio: 268 / 391;
+}
+
+.po-sheet-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.po-sheet h2 {
+  color: var(--wine);
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.po-kind {
+  margin-top: 6px !important;
+  font-size: 1.25rem;
+}
+
+.po-sheet dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 14px 0;
+  padding: 10px 0;
+  border-block: 4px solid #e6d3ad;
+}
+
+.po-sheet dt {
+  color: #6d5a72;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.po-sheet dd {
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+
+.po-desc {
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.po-sheet-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+.po-sheet .po-btn:focus-visible {
+  outline-color: #2f7de0;
+}
+
+@keyframes po-fade {
+  from { opacity: 0; }
+}
+
+@keyframes po-drop {
+  from { transform: translateY(-60vh); }
+}
+
+@keyframes po-light {
+  50% { transform: scale(1.1, 5); }
+  to { transform: scale(1.1, 1); opacity: 0; }
+}
+
+@keyframes po-strip {
+  to { transform: translate(60%, -90%) rotate(50deg); opacity: 0; }
+}
+
+@keyframes po-body {
+  to { transform: translateY(110vh); }
+}
+
+@keyframes po-deal {
+  from { transform: translateY(70vh); }
+}
+
+@keyframes po-shake {
+  from { transform: translate(-3px, 2px) rotate(-1.2deg); }
+  to { transform: translate(3px, -2px) rotate(1.2deg); }
+}
+
+@keyframes po-rays {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes po-rays-in {
+  to { opacity: 1; }
+}
+
+@keyframes po-quake {
+  25% { transform: translate(-9px, 5px); }
+  50% { transform: translate(8px, -6px); }
+  75% { transform: translate(-5px, -3px); }
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+  .pack-open {
+    --cw: 290px;
+  }
+
+  .po-caption,
+  .po-foot,
+  .po-sheet {
+    zoom: 1.3;
+  }
+
+  .po-pack {
+    width: 400px;
+  }
+}
+
+@media (max-width: 760px) {
+  .pack-open {
+    --cw: min(27vw, 34vh - 142px);
+  }
+
+  .po-cards {
+    gap: 6px 14px;
+  }
+
+  .po-caption {
+    height: 5.2rem;
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+
+  .po-caption strong {
+    font-size: 1.05rem;
+  }
+
+  .po-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding: 0 16px 18px;
+  }
+
+  .po-talk {
+    flex: none;
+  }
+
+  .po-talk p {
+    font-size: 1.2rem;
+  }
+
+  .po-actions {
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .po-btn {
+    padding-inline: 8px;
+    font-size: 1.2rem;
+  }
+
+  .po-detail {
+    padding: 14px;
+  }
+
+  .po-sheet {
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .po-sheet > img {
+    align-self: center;
+    width: min(200px, 26vh);
+  }
+
+  .po-sheet h2 {
+    font-size: 1.7rem;
+  }
+
+  .po-desc {
+    font-size: 1.2rem;
+  }
+
+  .po-sheet-nav .po-btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-open *,
+  .pack-open {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ultra.open .po-rays {
+    opacity: 1;
+  }
+}

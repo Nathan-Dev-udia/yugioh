@@ -204,3 +204,42 @@ export function playDuelStart(): void {
   tone(392, 587.3, 0.18, 'triangle', 0.065, 0.06);
   tone(784, 784, 0.34, 'triangle', 0.07, 0.14);
 }
+
+/** Papel laminado rasgando: estalos curtos que sobem de tom. */
+export function playPackTear(): void {
+  for (let i = 0; i < 7; i++) noiseBurst(0.07, 1300 + i * 420, 0.09, i * 0.045);
+  noiseBurst(0.3, 900, 0.07, 0.32);
+}
+
+export function playCardFlip(): void {
+  noiseBurst(0.06, 2300, 0.05);
+  tone(420, 640, 0.06, 'triangle', 0.035);
+}
+
+/** Tensão crescente enquanto a carta treme. */
+export function playRarityCharge(seconds: number): void {
+  tone(90, 360, seconds, 'sawtooth', 0.035);
+  const ticks = Math.round(seconds * 11);
+  for (let i = 0; i < ticks; i++) {
+    const pitch = 420 + (i / ticks) * 620;
+    tone(pitch, pitch, 0.05, 'square', 0.022, (i / ticks) * seconds);
+  }
+}
+
+export function playRarityReveal(rarity: 'comum' | 'rara' | 'super' | 'ultra'): void {
+  if (rarity === 'comum') return;
+  const arpeggio = {
+    rara: [784, 1175],
+    super: [587, 740, 880, 1175],
+    ultra: [523, 659, 784, 1047, 1319, 1568],
+  }[rarity];
+  arpeggio.forEach((note, i) => {
+    tone(note, note, i === arpeggio.length - 1 ? 0.6 : 0.13, 'triangle', 0.075, i * 0.075);
+  });
+  if (rarity !== 'ultra') return;
+  // Impacto + acorde sustentado + brilho agudo
+  tone(130, 55, 0.5, 'sawtooth', 0.09);
+  noiseBurst(0.5, 5200, 0.06);
+  for (const note of [523, 659, 784, 1047]) tone(note, note, 1.5, 'triangle', 0.045, 0.45);
+  for (let i = 0; i < 6; i++) tone(2093 + i * 180, 2093 + i * 180, 0.12, 'sine', 0.025, 0.6 + i * 0.09);
+}

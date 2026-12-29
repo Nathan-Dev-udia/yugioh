@@ -23,7 +23,7 @@ const GRASS_SURFACE: Partial<Record<BiomeId, Surface>> = {
 const LEAFY: BiomeId[] = ['grass', 'forest', 'mystic', 'coast', 'tournament'];
 
 export function surfaceAt(ch: string, biome: BiomeId): Surface {
-  if (ch === 'B' || ch === 'k') return 'madeira';
+  if (ch === 'B' || ch === 'k' || ch === 'm') return 'madeira';
   if (ch === 'a') return 'areia';
   if (ch === '=') return 'pedra';
   if (ch === ':' || ch === 'E') return biome === 'steel' ? 'pedra' : biome === 'snow' ? 'neve' : 'terra';
@@ -188,8 +188,9 @@ export class AmbientSound {
       this.nextGust = now + 2.5 + Math.random() * 4;
     }
     this.gust += (this.gustTarget - this.gust) * 0.06;
-    const windy = town.biome === 'snow' || town.biome === 'desert' ? 1.6 : 1;
-    const leafy = LEAFY.includes(town.biome) ? (town.biome === 'forest' ? 1.5 : 1) : 0;
+    const indoors = town.scene?.interior === true;
+    const windy = indoors ? 0 : town.biome === 'snow' || town.biome === 'desert' ? 1.6 : 1;
+    const leafy = !indoors && LEAFY.includes(town.biome) ? (town.biome === 'forest' ? 1.5 : 1) : 0;
     glide(this.wind.gain.gain, VOLUME.vento * windy * (0.35 + this.gust));
     glide(this.wind.filter.frequency, 380 + this.gust * 520);
     glide(this.leaves.gain.gain, VOLUME.folhas * leafy * this.gust * this.gust * 2);

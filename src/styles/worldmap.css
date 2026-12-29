@@ -35,7 +35,13 @@
 }
 
 .map-body .btn:hover:not(:disabled) {
+  /* Sem isto, o fundo escuro de `base.css` apaga o texto */
+  background: var(--paper-dark);
   filter: brightness(1.08);
+}
+
+.map-body .btn-primary:hover:not(:disabled) {
+  background: var(--wine);
 }
 
 .map-body .btn-primary {

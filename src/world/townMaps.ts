@@ -14,6 +14,9 @@
  *   'Y' pinheiro    't' mata fechada  'r' arbusto       'R' roseira
  *   Nesses mapas, '#' é um barranco com a face virada para baixo (2 linhas ou mais)
  *   e '=' é a escada que o atravessa.
+ * Só em interiores (`scene.interior`):
+ *   'm' piso de madeira   'w' parede (3 linhas)   ' ' fora do cômodo
+ * Porta com saída cadastrada em cima dela abre: é só andar para dentro.
  */
 
 import type { BiomeId } from './pixelTiles.ts';
@@ -85,6 +88,22 @@ export const PROP_WIDTH = {
   lenha: 2,
   lobo: 2,
   pedrao: 2,
+  // Interiores
+  estante: 1,
+  'estante-baixa': 1,
+  vitrine: 1,
+  balcao: 6,
+  'mesa-duelo': 2,
+  'cadeira-esquerda': 1,
+  'cadeira-direita': 1,
+  arvorezinha: 1,
+  samambaia: 1,
+  caixas: 1,
+  passadeira: 0,
+  'tapete-ramos': 0,
+  janela: 0,
+  arandela: 0,
+  letreiro: 0,
 } as const;
 
 /** Objetos do cenário LPC. Nas casas, (x, y) é o tile do canto superior esquerdo do desenho. */
@@ -105,6 +124,8 @@ export interface TownMapDef {
     props: SceneProp[];
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
+    /** Cômodo fechado: sem vento nem pássaros, e o chão é montado por `interiorArt.ts` */
+    interior?: boolean;
   };
   grid: string[];
   spawn: { x: number; y: number };
@@ -176,12 +197,6 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         spriteId: 'shop',
       },
     ],
-    shopKeeper: {
-      x: 24,
-      y: 7,
-      name: 'Lina',
-      quote: 'Bem-vindo à Loja de Cartas! Quer montar seu deck ou abrir pacotes de reforço?',
-    },
     signs: [
       { x: 13, y: 6, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
     ],
@@ -191,6 +206,82 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     exits: [
       { x: 15, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
       { x: 16, y: 0, targetNodeId: 'rota-1', label: 'Rota 1 — Trilha da Brisa' },
+      { x: 25, y: 6, targetNodeId: 'loja-porto', label: 'Loja da Lina' },
+    ],
+  },
+
+  'loja-porto': {
+    nodeId: 'loja-porto',
+    biome: 'grass',
+    displayName: 'Loja da Lina',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: true,
+      props: [
+        { kind: 'letreiro', x: 6, y: 0 },
+        { kind: 'janela', x: 4, y: 0 },
+        { kind: 'janela', x: 9, y: 0 },
+        { kind: 'arandela', x: 1, y: 0 },
+        { kind: 'arandela', x: 12, y: 0 },
+        { kind: 'passadeira', x: 6, y: 6 },
+        { kind: 'tapete-ramos', x: 8, y: 7 },
+        { kind: 'arvorezinha', x: 1, y: 3 },
+        { kind: 'estante', x: 2, y: 3 },
+        { kind: 'estante', x: 3, y: 3 },
+        { kind: 'estante', x: 5, y: 3 },
+        { kind: 'estante-baixa', x: 6, y: 3 },
+        { kind: 'estante-baixa', x: 7, y: 3 },
+        { kind: 'estante', x: 8, y: 3 },
+        { kind: 'vitrine', x: 10, y: 3 },
+        { kind: 'vitrine', x: 11, y: 3 },
+        { kind: 'arvorezinha', x: 12, y: 3 },
+        { kind: 'caixas', x: 4, y: 4 },
+        { kind: 'samambaia', x: 9, y: 4 },
+        { kind: 'balcao', x: 4, y: 5 },
+        { kind: 'estante-baixa', x: 2, y: 7 },
+        { kind: 'estante-baixa', x: 3, y: 7 },
+        { kind: 'cadeira-esquerda', x: 9, y: 8 },
+        { kind: 'mesa-duelo', x: 10, y: 8 },
+        { kind: 'cadeira-direita', x: 12, y: 8 },
+        { kind: 'caixas', x: 1, y: 9 },
+      ],
+    },
+    grid: [
+      ' wwwwwwwwwwww ',
+      ' wwwwwwwwwwww ',
+      ' wwwwwwwwwwww ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      ' mmmmmmmmmmmm ',
+      '      EE      ',
+    ],
+    spawn: { x: 6, y: 9 },
+    npcs: [],
+    townsfolk: [
+      {
+        id: 'folk-loja-1',
+        x: 3,
+        y: 8,
+        facing: 'up',
+        name: 'Colecionador Nico',
+        role: 'Freguês',
+        quote: 'Quando a carta demora para virar, segura o coração: vem coisa rara aí!',
+      },
+    ],
+    shopKeeper: {
+      x: 6,
+      y: 4,
+      name: 'Lina',
+      quote: 'Bem-vindo à Loja de Cartas! Quer montar seu deck ou abrir pacotes de reforço?',
+    },
+    signs: [],
+    exits: [
+      { x: 6, y: 10, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
+      { x: 7, y: 10, targetNodeId: 'porto-inicial', label: 'Vila Porto das Cartas' },
     ],
   },
 
@@ -1106,7 +1197,9 @@ export function isSolidTile(ch: string): boolean {
     ch === 'Y' ||
     ch === 't' ||
     ch === 'r' ||
-    ch === 'R'
+    ch === 'R' ||
+    ch === 'w' ||
+    ch === ' '
   );
 }
 
@@ -1114,6 +1207,16 @@ export function isPropAt(town: TownMapDef, x: number, y: number): boolean {
   return !!town.scene?.props.some(
     (p) => p.y === y && x >= p.x && x < p.x + PROP_WIDTH[p.kind],
   );
+}
+
+/** Porta que leva a um interior: a casa bloqueia, mas por ela dá para entrar. */
+export function isOpenDoor(town: TownMapDef, x: number, y: number): boolean {
+  return 'bdD'.includes(town.grid[y]?.[x] ?? ' ') && town.exits.some((ex) => ex.x === x && ex.y === y);
+}
+
+/** Balcão: dá para conversar com quem está do outro lado. */
+export function isCounterAt(town: TownMapDef, x: number, y: number): boolean {
+  return !!town.scene?.props.some((p) => p.kind === 'balcao' && p.y === y && x >= p.x && x < p.x + PROP_WIDTH.balcao);
 }
 
 export function isWalkable(town: TownMapDef, x: number, y: number): boolean {
@@ -1149,5 +1252,6 @@ export function getDirectionalSpawn(
   if (match.x === lastCol) {
     return { x: lastCol - 1, y: match.y, facing: 'left' };
   }
-  return { x: match.x, y: match.y, facing: 'down' };
+  // Porta no meio do mapa: sai para o tile da frente
+  return { x: match.x, y: match.y + 1, facing: 'down' };
 }

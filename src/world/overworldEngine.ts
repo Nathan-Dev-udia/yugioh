@@ -1,19 +1,19 @@
 /**
  * Engine Overworld 2D Pixel Art estilo Pokémon HeartGold/SoulSilver (Canvas 2D puro).
  * - Movimento tile-a-tile suave (WASD / Setas)
- * - Parceiro Kuriboh seguindo 1 tile atrás (igual ao Pokémon parceiro no HGSS)
  * - Interação com E / Espaço / Enter OU clique direto em NPCs, placas, loja e saídas
- * - Balãozinho de emoção sobre o Kuriboh ao interagir com ele
  */
 
 import { isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
 import { NPC_APPEARANCES } from './npcAppearances.ts';
-import { getKuribohSprite, getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
+import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
 import {
   getTownMap,
+  isCounterAt,
+  isOpenDoor,
   isPropAt,
   isSolidTile,
   isWalkable,
@@ -35,8 +35,7 @@ export type InteractionEvent =
   | { kind: 'sign'; text: string }
   | { kind: 'chest'; chest: MapChest }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
-  | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string }
-  | { kind: 'kuriboh' };
+  | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
 
 export interface OverworldCallbacks {
   onInteract(event: InteractionEvent): void;
@@ -45,7 +44,7 @@ export interface OverworldCallbacks {
   onFrame?(zoneId: string, px: number, py: number, timeSec: number): void;
 }
 
-const CHAR_TO_TILE: Record<string, TileKey> = {
+export const CHAR_TO_TILE: Record<string, TileKey> = {
   '.': 'grass',
   ',': 'grass2',
   ':': 'path',
@@ -67,6 +66,9 @@ const CHAR_TO_TILE: Record<string, TileKey> = {
   D: 'gymDoor',
   '=': 'stairs',
   E: 'exit',
+  m: 'path',
+  w: 'houseWall',
+  ' ': 'cliff',
 };
 
 export class OverworldEngine {
@@ -93,16 +95,6 @@ export class OverworldEngine {
   /** Tempo parado: evita um quadro de "parado" entre dois passos seguidos */
   private idleTime = 1;
   private walkToggle = false;
-
-  // Parceiro Kuriboh (segue 1 tile atrás)
-  private kx = 10;
-  private ky = 7;
-  private kStartX = 10;
-  private kStartY = 7;
-  private kTargetX = 10;
-  private kTargetY = 7;
-  private emoteTimer = 0;
-  private emoteText = '♥';
 
   private readonly keys = new Set<string>();
   private paused = false;
@@ -268,10 +260,6 @@ export class OverworldEngine {
     this.px = this.startX = this.targetX = x;
     this.py = this.startY = this.targetY = y;
     this.moveProgress = 1;
-    // Posiciona Kuriboh logo abaixo ou acima se for sólido
-    const kyTry = y + 1 < this.rows && !this.isBlocked(x, y + 1) ? y + 1 : Math.max(0, y - 1);
-    this.kx = this.kStartX = this.kTargetX = x;
-    this.ky = this.kStartY = this.kTargetY = kyTry;
   }
 
   public resize(): void {
@@ -345,6 +333,7 @@ export class OverworldEngine {
   }
 
   private isBlocked(x: number, y: number): boolean {
+    if (isOpenDoor(this.town, x, y)) return false;
     const ch = this.getCharAt(x, y);
     if (isSolidTile(ch) || isPropAt(this.town, x, y)) return true;
     if (this.findNpcAt(x, y)) return true;
@@ -398,10 +387,6 @@ export class OverworldEngine {
     if (this.interactDoorAt(tx, ty)) {
       return;
     }
-    if (tx === Math.round(this.kx) && ty === Math.round(this.ky)) {
-      this.triggerKuribohEmote();
-      return;
-    }
     const exit = this.town.exits.find((ex) => ex.x === tx && ex.y === ty);
     if (exit) {
       this.tryUseExit(exit.targetNodeId);
@@ -411,8 +396,13 @@ export class OverworldEngine {
   private interactInFront(): void {
     const dx = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
     const dy = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
-    const fx = Math.round(this.targetX) + dx;
-    const fy = Math.round(this.targetY) + dy;
+    let fx = Math.round(this.targetX) + dx;
+    let fy = Math.round(this.targetY) + dy;
+    // Por cima do balcão, fala com quem está atrás
+    if (isCounterAt(this.town, fx, fy)) {
+      fx += dx;
+      fy += dy;
+    }
 
     const npc = this.findNpcAt(fx, fy);
     if (npc) {
@@ -441,17 +431,8 @@ export class OverworldEngine {
     if (this.interactDoorAt(fx, fy)) {
       return;
     }
-    if (fx === Math.round(this.kTargetX) && fy === Math.round(this.kTargetY)) {
-      this.triggerKuribohEmote();
-      return;
-    }
-  }
-
-  private triggerKuribohEmote(): void {
-    const emotes = ['♥', '^_^', '♪', '!'];
-    this.emoteText = emotes[Math.floor(Math.random() * emotes.length)];
-    this.emoteTimer = 1.6;
-    this.callbacks.onInteract({ kind: 'kuriboh' });
+    const door = this.town.exits.find((ex) => ex.x === fx && ex.y === fy);
+    if (door && isOpenDoor(this.town, fx, fy)) this.tryUseExit(door.targetNodeId);
   }
 
   private tryUseExit(targetNodeId: string): void {
@@ -500,10 +481,6 @@ export class OverworldEngine {
     this.startY = this.py;
     this.targetX = nx;
     this.targetY = ny;
-    this.kStartX = this.kx;
-    this.kStartY = this.ky;
-    this.kTargetX = this.px;
-    this.kTargetY = this.py;
     this.moveProgress = 0;
     this.walkToggle = !this.walkToggle;
     this.walkStep = this.walkToggle ? 1 : 2;
@@ -513,23 +490,15 @@ export class OverworldEngine {
   private update(dt: number): void {
     this.elapsed += dt;
     this.idleTime = this.moveProgress < 1 ? 0 : this.idleTime + dt;
-    if (this.emoteTimer > 0) {
-      this.emoteTimer = Math.max(0, this.emoteTimer - dt);
-    }
-
     if (this.moveProgress < 1) {
       const speed = this.keys.has('shift') ? 9.2 : 5.8;
       this.moveProgress = Math.min(1, this.moveProgress + dt * speed);
       this.px = this.startX + (this.targetX - this.startX) * this.moveProgress;
       this.py = this.startY + (this.targetY - this.startY) * this.moveProgress;
-      this.kx = this.kStartX + (this.kTargetX - this.kStartX) * this.moveProgress;
-      this.ky = this.kStartY + (this.kTargetY - this.kStartY) * this.moveProgress;
 
       if (this.moveProgress >= 1) {
         this.px = this.targetX;
         this.py = this.targetY;
-        this.kx = this.kTargetX;
-        this.ky = this.kTargetY;
         this.walkStep = 0;
         const exit = this.town.exits.find((ex) => ex.x === this.px && ex.y === this.py);
         if (exit) {
@@ -558,7 +527,11 @@ export class OverworldEngine {
       wantX = Math.max(0, Math.min(worldW - viewWorldW, wantX));
     }
 
-    if (viewWorldH >= worldH) {
+    if (this.town.scene?.interior) {
+      // Sobra espaço em cima, para a barra do topo não esconder a parede do fundo
+      const top = -Math.max(100 / this.scale, (viewWorldH - worldH) / 2);
+      wantY = Math.max(top, Math.min(Math.max(top, worldH - viewWorldH), wantY - 2 * TILE_SIZE));
+    } else if (viewWorldH >= worldH) {
       wantY = (worldH - viewWorldH) / 2;
     } else {
       wantY = Math.max(0, Math.min(worldH - viewWorldH, wantY));
@@ -571,7 +544,7 @@ export class OverworldEngine {
   private render(): void {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#183f5e';
+    ctx.fillStyle = this.town.scene?.interior ? '#17121f' : '#183f5e';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     ctx.save();
@@ -604,14 +577,20 @@ export class OverworldEngine {
     // Setas animadas nas saídas de rota
     const arrowBob = Math.round(Math.sin(this.elapsed * 5) * 1.5);
     for (const ex of this.town.exits) {
-      if (ex.y === 0 || ex.y === this.rows - 1) {
+      const door = isOpenDoor(this.town, ex.x, ex.y);
+      const up = door || ex.y === 0;
+      if (!up && ex.y !== this.rows - 1) continue;
+      const tx = ex.x * TILE_SIZE + TILE_SIZE / 2;
+      const ty = up ? (door ? (ex.y + 1) * TILE_SIZE : 0) + 11 + arrowBob : ex.y * TILE_SIZE + 12 - arrowBob;
+      const draw = (): void => {
         ctx.fillStyle = 'rgba(255, 224, 130, 0.92)';
         ctx.font = 'bold 9px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        const tx = ex.x * TILE_SIZE + TILE_SIZE / 2;
-        const ty = ex.y === 0 ? 11 + arrowBob : ex.y * TILE_SIZE + 12 - arrowBob;
-        ctx.fillText(ex.y === 0 ? '▲' : '▼', tx, ty);
-      }
+        ctx.fillText(up ? '▲' : '▼', tx, ty);
+      };
+      // A da porta fica por cima do degrau da casa, mas atrás de quem passa
+      if (door) entities.push({ y: ex.y + 0.5, draw });
+      else draw();
     }
 
     // Baús de DP pixel art
@@ -651,31 +630,6 @@ export class OverworldEngine {
         },
       });
     }
-
-    // Kuriboh parceiro
-    entities.push({
-      y: this.ky,
-      draw: () => {
-        const kSprite = getKuribohSprite(animFrame as 0 | 1);
-        const dx = this.snap(this.kx * TILE_SIZE);
-        const dy = this.snap(this.ky * TILE_SIZE);
-        ctx.drawImage(kSprite, dx, dy, TILE_SIZE, TILE_SIZE);
-
-        // Balãozinho de emoção estilo HGSS
-        if (this.emoteTimer > 0) {
-          const bx = dx + 1;
-          const by = dy - 13;
-          ctx.fillStyle = '#1b2430';
-          ctx.fillRect(bx - 1, by - 1, 16, 12);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(bx, by, 14, 10);
-          ctx.fillStyle = '#e04f5f';
-          ctx.font = 'bold 8px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(this.emoteText, bx + 7, by + 8);
-        }
-      },
-    });
 
     // Jogador
     entities.push({
