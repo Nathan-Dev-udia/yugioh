@@ -27,6 +27,9 @@ export interface MapNpcSpawn {
   x: number;
   y: number;
   facing: Facing;
+  /** Só aparece entre estas quantidades de insígnias (as duas inclusas) */
+  minBadges?: number;
+  maxBadges?: number;
 }
 
 export interface MapTownsfolk {
@@ -38,6 +41,9 @@ export interface MapTownsfolk {
   role: string;
   quote: string;
   spriteId?: string;
+  /** Só aparece entre estas quantidades de insígnias (as duas inclusas) */
+  minBadges?: number;
+  maxBadges?: number;
   /** Passeia até esta distância (em tiles) do ponto de partida; sem isso, fica parado */
   wander?: number;
 }
@@ -222,7 +228,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     ],
     spawn: { x: 15, y: 10 },
-    npcs: [{ id: 'novato-leo', x: 12, y: 9, facing: 'right' }],
+    npcs: [{ id: 'novato-leo', x: 12, y: 9, facing: 'right', maxBadges: 7 }],
     townsfolk: [
       {
         id: 'folk-porto-1',
@@ -271,6 +277,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         name: 'Professor Aurel',
         role: 'Pesquisador',
         quote: 'Na maré baixa, esta praia vive mostrando coisas novas.',
+        maxBadges: 2,
       },
     ],
     things: [
@@ -757,12 +764,12 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         facing: 'right',
         name: 'Aprendiz Sara',
         role: 'Estudiosa',
-        quote: 'A Ordem das Sombras surgiu ontem à noite perguntando pelo Fragmento Arcano. Tenha cuidado!',
+        quote: 'Um homem de roupa escura quer levar os livros mais velhos da biblioteca. A Mestra Helena disse não, e ele não foi embora.',
         spriteId: 'shop',
       },
     ],
     signs: [
-      { x: 7, y: 4, text: 'Torre Arcana — Arena #2 (Magos). Cuidado com o Caçador das Sombras!' },
+      { x: 7, y: 4, text: 'Torre Arcana — Arena #2 (Magos). Biblioteca aberta a todos, mas os livros não saem daqui.' },
     ],
     chests: [
       { id: 'chest-torre-1', x: 18, y: 9, rewardDp: 200, label: 'Baú da Torre' },
@@ -934,6 +941,17 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         quote: 'Contra o Jinzo de Bruno, Armadilhas não funcionam! Aposte em Magias como Buraco Negro ou Fissura.',
         spriteId: 'shop',
       },
+      {
+        id: 'aurel-cidadela',
+        x: 7,
+        y: 9,
+        facing: 'down',
+        name: 'Professor Aurel',
+        role: 'Pesquisador',
+        quote: 'Eu sei o que parece. Mas quando a água acaba, ninguém pergunta quem pagou pela resposta.',
+        minBadges: 3,
+        maxBadges: 7,
+      },
     ],
     shopKeeper: {
       x: 3,
@@ -1024,7 +1042,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         facing: 'right',
         name: 'Marinheiro Beto',
         role: 'Pescador',
-        quote: 'Um navio suspeito da Ordem das Sombras rumou para a Cratera Rubra carregando caixas de cartas!',
+        quote: 'Este farol é mais velho que o porto. Meu avô dizia que ele foi aceso para chamar alguém, e não para guiar os barcos.',
         spriteId: 'novato-leo',
       },
     ],
@@ -1199,9 +1217,9 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         x: 2,
         y: 10,
         facing: 'right',
-        name: 'Arqueólogo Davi',
+        name: 'Arqueólogo Téo',
         role: 'Historiador',
-        quote: 'As inscrições dizem que quando os 8 Fragmentos se unirem na Ilha Central, duas cartas lendárias despertarão!',
+        quote: 'Meia parede diz que o povo daqui partiu em festa. A outra meia diz que fugiu de noite. E as duas são da mesma época!',
         spriteId: 'mestre-renan',
       },
     ],
@@ -1279,7 +1297,10 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '#########:EE:#########',
     ],
     spawn: { x: 10, y: 11 },
-    npcs: [{ id: 'mestre-malik', x: 10, y: 5, facing: 'down' }],
+    npcs: [
+      { id: 'mestre-malik', x: 10, y: 5, facing: 'down' },
+      { id: 'aurel-santuario', x: 10, y: 8, facing: 'down', minBadges: 8 },
+    ],
     townsfolk: [
       {
         id: 'folk-santuario-1',
@@ -1288,7 +1309,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         facing: 'right',
         name: 'Guardião Ivo',
         role: 'Sentinela',
-        quote: 'Malik testa se o coração do duelista merece portar o oitavo selo. Boa sorte contra Órion na ilha!',
+        quote: 'São oito marcas na parede, e ninguém lembra para quê. A gente só guarda. Sempre foi assim.',
         spriteId: 'cacador-vulto',
       },
     ],
@@ -1366,21 +1387,24 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '~~~~~~~~~:EE:~~~~~~~~~',
     ],
     spawn: { x: 10, y: 12 },
-    npcs: [{ id: 'campeao-orion', x: 10, y: 5, facing: 'down' }],
+    npcs: [
+      { id: 'campeao-orion', x: 10, y: 5, facing: 'down' },
+      { id: 'leo-semifinal', x: 10, y: 9, facing: 'down', minBadges: 8 },
+    ],
     townsfolk: [
       {
         id: 'folk-ilha-1',
         x: 3,
         y: 6,
         facing: 'right',
-        name: 'Juíza Helena',
+        name: 'Juíza Norma',
         role: 'Liga',
-        quote: 'Os holofotes do estádio estão prontos! Dê tudo de si contra o Líder Supremo Órion!',
+        quote: 'Semifinal primeiro, final depois. Confira o deck, beba água e cumprimente o adversário.',
         spriteId: 'shop',
       },
     ],
     signs: [
-      { x: 7, y: 4, text: 'Estádio do Grande Torneio — Aqui aguarda o Líder Supremo Órion!' },
+      { x: 7, y: 4, text: 'Estádio do Grande Torneio. Na final, o Campeão Órion defende o título.' },
     ],
     chests: [
       { id: 'chest-ilha-1', x: 18, y: 6, rewardDp: 500, label: 'Baú Real' },

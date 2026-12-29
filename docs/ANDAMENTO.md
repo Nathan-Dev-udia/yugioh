@@ -112,6 +112,20 @@
 - **Registros antigos** no Diário; a seção só aparece depois do primeiro achado.
 - Dados em `src/world/loreData.ts`; `npm run test:mapas` confere achados, pessoas e marcas do save.
 
+### 19. Pesca no píer (29/12/2026, parte da issue #24)
+- **Vara de Pesca** com o Seu Nilo, depois de "O recado do mar". De frente para o mar, `E` ou clique joga a linha; a boia treme, afunda e o jogador acerta a faixa na hora certa.
+- **8 peixes do mar** com raridade e tamanho, página própria no Diário e venda para o Seu Nilo. Uma garrafa com bilhete pode aparecer.
+- Arquivos: `src/world/fishData.ts` (dados), `src/world/fishArt.ts` (desenhos), `src/game/fishing.ts` (minijogo).
+- **Falta:** lago e rio, iscas, vara melhor, baú submerso e uso de peixes em pedidos.
+
+### 20. História nova nas outras cidades (29/12/2026, issue #35)
+- **Falas, cenas, placas, notícias e objetivos** seguem `docs/HISTORIA.md`. A Ordem das Sombras não aparece mais.
+- **Dois duelos novos:** Professor Aurel (`aurel-santuario`) e a semifinal com o Léo (`leo-semifinal`). `needs` em `npcs.ts` define quem precisa ser vencido antes.
+- **Personagens que mudam de cidade:** `minBadges` e `maxBadges` em `townMaps.ts`.
+- **Quatro registros novos** no Diário (Bosque, Torre, Ruínas e Santuário) e uma luz no Santuário enquanto a passagem está aberta.
+- **Corrigido:** o Atendente Lucas oferecia os pedidos da Lina.
+- `npm run test:mapas` confere também as cenas e a ordem dos duelos.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

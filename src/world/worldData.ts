@@ -76,7 +76,7 @@ export const WORLD_NODES: WorldNodeDef[] = [
     color: '#9b6bff',
     landmark: 'tower',
     requiresBadges: 1,
-    description: 'Um Caçador das Sombras ronda a entrada. Enfrente Helena no topo pela Insígnia Arcana (Fragmento #2).',
+    description: 'A maior biblioteca da região, com um visitante insistente na porta. Enfrente Helena pela Insígnia Arcana (Fragmento #2).',
   },
   {
     id: 'pico-dragoes',
@@ -129,7 +129,7 @@ export const WORLD_NODES: WorldNodeDef[] = [
     color: '#ef476f',
     landmark: 'crater',
     requiresBadges: 5,
-    description: 'Um Caçador Elite vigia a ponte. Desafie Dante no calor da arena pela Insígnia da Chama (Fragmento #6).',
+    description: 'Terra de vulcão, onde o chão treme e ninguém se assusta. Desafie Dante no calor da arena pela Insígnia da Chama (Fragmento #6).',
   },
   {
     id: 'ruinas-douradas',
@@ -168,7 +168,7 @@ export const WORLD_NODES: WorldNodeDef[] = [
     color: '#ffbe0b',
     landmark: 'stadium',
     requiresBadges: 8,
-    description: 'O estádio sagrado cercado por uma barreira que só cai com os 8 Fragmentos. Lá aguarda o Líder Supremo Órion!',
+    description: 'O estádio da Liga, aberto a quem reúne as 8 insígnias. O Campeão Órion espera na final.',
   },
 ];
 

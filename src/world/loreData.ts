@@ -4,12 +4,14 @@
  * O andamento fica em `storyFlags`, com o prefixo `historia/`. História completa em `docs/HISTORIA.md`.
  */
 import type { SaveData } from '../game/progress.ts';
+import { BOTTLE_FLAG, ROD_FLAG } from './fishData.ts';
 import type { QuestLine, QuestPickup, QuestSpot } from './questData.ts';
 
 const AUREL = 'professor-aurel';
 const MET_AUREL = 'historia/aurel';
 const PIECE = 'historia/peca-da-areia';
 const PIECE_SHOWN = 'historia/peca-da-areia/mostrada';
+const STONE = 'historia/pedra-do-bosque';
 
 /** Coisas antigas caídas pelo mundo; não dependem de nenhum pedido. */
 export const RELICS: { flag: string; itemName: string; spot: QuestSpot }[] = [
@@ -24,6 +26,17 @@ export const RELICS: { flag: string; itemName: string; spot: QuestSpot }[] = [
       text: 'Estava enterrada na areia. É pesada, muito velha e tem um desenho gravado: um retângulo com uma criatura dentro. Parece… uma carta?',
     },
   },
+  {
+    flag: STONE,
+    itemName: 'Lasca de pedra',
+    spot: {
+      id: 'pedra',
+      zone: 'floresta-lamina',
+      x: 24,
+      y: 27,
+      text: 'Estava na terra remexida, ao lado de um buraco recente. Tem parte de um desenho gravado: um retângulo com uma criatura dentro.',
+    },
+  },
 ];
 
 interface LoreTalk {
@@ -33,10 +46,22 @@ interface LoreTalk {
   /** Só depois destas marcas */
   needs?: string[];
   lines: QuestLine[];
+  /** Item entregue no fim da conversa */
+  gift?: { title: string; text: string };
 }
 
 /** Na ordem em que podem acontecer. */
 export const LORE_TALKS: LoreTalk[] = [
+  {
+    personId: 'folk-porto-4',
+    flag: ROD_FLAG,
+    needs: ['pedido/recado-do-mar/fim'],
+    lines: [
+      { speaker: 'Seu Nilo', text: 'Sabe, minhas costas já não gostam de vara comprida. Esta aqui está parada faz tempo. Quer ficar com ela?' },
+      { speaker: 'Seu Nilo', text: 'É fácil: jogue a linha e espere. A boia treme? Calma. A boia afundou? Aí sim, puxa! E o que você não quiser, eu compro.' },
+    ],
+    gift: { title: 'Vara de Pesca', text: 'Fique de frente para o mar e aperte E para pescar. Os peixes vão para o Diário e o Seu Nilo compra o que estiver no balde.' },
+  },
   {
     personId: AUREL,
     flag: MET_AUREL,
@@ -55,6 +80,15 @@ export const LORE_TALKS: LoreTalk[] = [
       { speaker: 'Professor Aurel', text: 'Pronto. Fique com ela, foi você quem achou. Se encontrar outro símbolo parecido, eu adoraria saber.' },
     ],
   },
+  {
+    personId: 'aurel-cidadela',
+    flag: PIECE_SHOWN,
+    needs: [PIECE],
+    lines: [
+      { speaker: 'Professor Aurel', text: 'Espere. Isso aí na sua mão veio da praia da Vila Porto? Eu passei dias naquele píer e não achei nada!' },
+      { speaker: 'Professor Aurel', text: 'Deixe-me copiar o desenho… Pronto. É sua, guarde bem. Você tem um olho melhor que o de toda a minha equipe.' },
+    ],
+  },
 ];
 
 const has = (save: SaveData, flag: string): boolean => save.storyFlags.includes(flag);
@@ -67,6 +101,9 @@ export function getLoreTalk(personId: string, save: SaveData): LoreTalk | null {
 const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: string }[] = [
   { personId: AUREL, when: (s) => has(s, PIECE_SHOWN), text: 'Já virei a noite comparando o seu desenho com os meus livros. Nada! Não é maravilhoso?' },
   { personId: AUREL, when: (s) => has(s, MET_AUREL), text: 'Vou ficar mais uns dias. Na maré baixa, esta praia vive mostrando coisas novas.' },
+  { personId: 'folk-porto-4', when: (s) => has(s, ROD_FLAG), text: 'E aí, o mar está de bom humor hoje? Se o balde pesar, traz para cá que eu compro.' },
+  { personId: 'folk-torre-1', when: (s) => s.defeatedNpcs.includes('cacador-vulto'), text: 'Os documentos voltaram para a estante, em ordem alfabética! Se quiser ler, é só lavar as mãos antes.' },
+  { personId: 'folk-santuario-1', when: (s) => s.defeatedNpcs.includes('aurel-santuario'), text: 'Agora a gente sabe para que servem as oito marcas. E vai escrever bem grande, para ninguém esquecer de novo.' },
   { personId: 'novato-leo', when: (s) => s.badges.includes('lamina'), text: 'Você ganhou do Mestre Renan?! E veio me contar mesmo! Tá, agora eu preciso alcançar você. Mais um duelo, vai!' },
 ];
 
@@ -97,6 +134,36 @@ export const RECORDS: RecordDef[] = [
     region: 'Vila Porto',
     title: 'Anotação do Professor Aurel',
     text: '“Praia da Vila Porto. Traço firme, sem erro: quem gravou isto já tinha feito muitos outros. Onde estão os outros?”',
+  },
+  {
+    flag: BOTTLE_FLAG,
+    region: 'Vila Porto',
+    title: 'Bilhete na garrafa',
+    text: '“Terceira noite sem estrela. Uma luz andou na frente do barco até a praia, e ninguém remava nela. Meu avô a chamava pelo nome. Eu esqueci o nome, e ela não veio mais.”',
+  },
+  {
+    flag: STONE,
+    region: 'Bosque da Lâmina',
+    title: 'A lasca do bosque',
+    text: 'Pedra comum, desenho incomum: um retângulo com uma criatura dentro. Quem cavou ali procurava isto ou deixou para trás por pressa.',
+  },
+  {
+    flag: 'torre-simbolos',
+    region: 'Torre Arcana',
+    title: 'Cópias da biblioteca',
+    text: '“Deserto, montanha e mar. Três povos que nunca se viram gravaram o mesmo retângulo. Só a criatura muda.” Anotação da Mestra Helena.',
+  },
+  {
+    flag: 'ruinas-povo-antigo',
+    region: 'Ruínas Douradas',
+    title: 'A parede da chave',
+    text: '“Fechamos por fora. Oito mãos levaram oito pedaços para oito caminhos.” A última linha está riscada, como se alguém tivesse mudado de ideia.',
+  },
+  {
+    flag: 'santuario-fim',
+    region: 'Santuário do Eclipse',
+    title: 'Inscrição do Santuário',
+    text: '“Quando o último duelista esquecer nossos nomes, as portas permanecerão fechadas.” Ninguém sabe se é uma promessa ou um aviso.',
   },
 ];
 

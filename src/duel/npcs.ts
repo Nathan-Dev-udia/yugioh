@@ -13,7 +13,12 @@ export interface NpcDuelistDef {
   nodeId: string;
   avatarTag: string;
   isGymLeader: boolean;
+  /** Duelo decisivo: usa a música de final */
   isBoss?: boolean;
+  /** Etiqueta no convite para o duelo */
+  stage?: string;
+  /** Só aceita o duelo depois que este outro for vencido */
+  needs?: { npcId: string; quote: string };
   badgeId?: string;
   badgeName?: string;
   fragmentNumber?: number;
@@ -120,17 +125,17 @@ export const ALL_NPCS: NpcDuelistDef[] = [
   {
     id: 'cacador-vulto',
     name: 'Vulto',
-    title: 'Caçador das Sombras',
+    title: 'Caçador de Relíquias',
     nodeId: 'torre-sombras',
     avatarTag: 'VL',
     isGymLeader: false,
     rewardDpFirst: 320,
     rewardDpRepeat: 150,
-    quoteIntro: 'A Ordem quer o fragmento desta torre! Saia da frente ou entregue suas cartas raras!',
-    quotePlayerWin: 'Tsc… recuando por enquanto. O Líder Supremo vai esmagar você no fim!',
-    quotePlayerLose: 'As sombras sempre cobram o preço!',
+    quoteIntro: 'Só vim buscar uns papéis velhos. Quem me paga tem pressa, então saia da frente!',
+    quotePlayerWin: 'Tsc. Tá bom, os papéis ficam. Mas quem me paga não vai desistir deles.',
+    quotePlayerLose: 'Era só ter saído da frente.',
     quoteReturn: 'Não me olhe assim. Fiquei só para recolher minhas cartas.',
-    quoteRematch: 'Você de novo? A Ordem não precisa saber que eu quero revanche.',
+    quoteRematch: 'Você de novo? Hoje não estou trabalhando. Este duelo é só por mim.',
     deckCards: [
       70781055, 70781055, 14898066, 14898066, 79182538, 49881766, 14531242, 24611934,
       83011278, 83011278, 4335645, 26202165, 78010363, 23205979, 13945283, 40640058,
@@ -150,7 +155,7 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     fragmentNumber: 2,
     rewardDpFirst: 500,
     rewardDpRepeat: 200,
-    quoteIntro: 'Aquele Caçador quase levou o 2º Fragmento. Prove sua sabedoria mágica contra meu deck!',
+    quoteIntro: 'Quem cuida de uma biblioteca aprende a ler as pessoas. Vamos ver o que o seu deck conta sobre você!',
     quotePlayerWin: 'Brilhante! A Insígnia Arcana é sua — e o 2º Fragmento está em boas mãos.',
     quotePlayerLose: 'Você caiu nas minhas armadilhas arcanas. Tente novamente!',
     quoteReturn: 'Anotei cada jogada sua. Faz tempo que ninguém me ensinava algo novo.',
@@ -237,16 +242,16 @@ export const ALL_NPCS: NpcDuelistDef[] = [
   {
     id: 'cacador-elite',
     name: 'Kael',
-    title: 'Caçador de Relíquias Elite',
+    title: 'Caçador de Relíquias',
     nodeId: 'cratera-rubra',
     avatarTag: 'KL',
     isGymLeader: false,
     rewardDpFirst: 420,
     rewardDpRepeat: 180,
-    quoteIntro: 'Você atrapalhou o Vulto na Torre, mas não vai passar de mim nesta cratera!',
-    quotePlayerWin: 'Maldição… você é mesmo forte! Avise os Mestres: a Ordem não vai parar!',
-    quotePlayerLose: 'Entregue esses fragmentos para a Ordem!',
-    quoteReturn: 'Ria enquanto pode. O Líder Supremo já sabe o seu nome.',
+    quoteIntro: 'Relaxa, hoje estou de folga. Só quero ver se quem junta Fragmentos joga tão bem quanto dizem por aí.',
+    quotePlayerWin: 'É, dizem a verdade. Se um dia cansar da Liga, tem trabalho bem pago para gente como você.',
+    quotePlayerLose: 'E eu nem estava trabalhando. Imagina se estivesse!',
+    quoteReturn: 'Quem me contrata fala muito de você, sabia? Sempre bem. Acho isso meio esquisito.',
     quoteRematch: 'Passei noites pensando em como te derrubar. Vamos resolver isso agora.',
     deckCards: [
       74677427, 70781055, 70095155, 77585513, 5464695, 5464695, 60806437, 60806437,
@@ -316,7 +321,7 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     rewardDpFirst: 850,
     rewardDpRepeat: 320,
     quoteIntro: 'Eu guardo o último selo antes da Ilha do Grande Torneio. Sobreviva ao Eclipse!',
-    quotePlayerWin: 'Todos os 8 Fragmentos reunidos… Vá para o Grande Torneio e pare o Líder Supremo!',
+    quotePlayerWin: 'Os oito estão com você. Nunca ficaram juntos desde que a Liga existe… Espere. Está sentindo esse calor?',
     quotePlayerLose: 'A escuridão engoliu sua esperança!',
     quoteReturn: 'Até o eclipse passa. Obrigado por me lembrar disso.',
     quoteRematch: 'A sombra descansou bastante desde aquele duelo. Você tem coragem de acordá-la?',
@@ -328,18 +333,69 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     ],
   },
   {
+    id: 'aurel-santuario',
+    name: 'Professor Aurel',
+    title: 'Pesquisador',
+    nodeId: 'santuario-sombrio',
+    avatarTag: 'AU',
+    isGymLeader: false,
+    isBoss: true,
+    stage: 'Feche a passagem',
+    rewardDpFirst: 1000,
+    rewardDpRepeat: 350,
+    quoteIntro: 'A passagem segue o duelo de quem a abriu: só fecha se eu perder. E ela não me deixa perder de propósito. Jogue a sério, por favor!',
+    quotePlayerWin: 'Está fechando… Está fechando! Obrigado. De verdade, obrigado.',
+    quotePlayerLose: 'Não, não! Ela ficou ainda maior. Respire, arrume o deck e tente outra vez. Eu aguento.',
+    quoteReturn: 'Eu não teria conseguido parar sozinho. Passei a vida estudando esta porta e nunca perguntei por que a fecharam.',
+    quoteRematch: 'Agora só estudo o que já está aberto. Que tal um duelo comum, sem nada em jogo? Faz anos que não jogo um desses.',
+    deckCards: [
+      70781055, 70781055, 28279543, 6631034, 6631034, 97590748, 97590748, 71413901,
+      69140098, 69140098, 83011278, 83011278, 13039848, 26202165, 78010363, 23205979,
+      4335645, 55144522, 79571449, 83764719, 70828912, 53129443, 12580477, 59197169,
+      5318639, 97077563, 44095762, 62279055, 53582587, 29401950,
+    ],
+  },
+  {
+    id: 'leo-semifinal',
+    name: 'Léo',
+    title: 'Amigo e Rival',
+    nodeId: 'ilha-torneio',
+    avatarTag: 'LE',
+    isGymLeader: false,
+    stage: 'Semifinal',
+    needs: {
+      npcId: 'aurel-santuario',
+      quote: 'Viu aquela luz lá no Santuário? Está todo mundo assustado. Eu guardo o nosso lugar aqui, vai ver o que é!',
+    },
+    rewardDpFirst: 900,
+    rewardDpRepeat: 350,
+    quoteIntro: 'Oito insígnias, igual a você! Eu falei que alcançava. Lembra do nosso primeiro duelo, na praça? Este vale a final!',
+    quotePlayerWin: 'Perdi… Que raiva! E que duelo! Vai lá e ganha do Órion, senão eu nunca mais te perdoo.',
+    quotePlayerLose: 'Ganhei?! Não, espera, assim não tem graça. Pedi outra partida para a juíza. Vai, de novo!',
+    quoteReturn: 'Tá, já passou. Mais ou menos. Agora eu grito o seu nome na final até perder a voz!',
+    quoteRematch: 'Quem diria, dois da Vila Porto jogando aqui. Mais uma, antes que acabe a festa?',
+    deckCards: [
+      5053103, 5053103, 76909279, 76909279, 69247929, 69247929, 49003308, 49003308,
+      37265642, 37265642, 78658564, 17658803, 74677427, 78193832, 1784619, 26202165,
+      7572887, 55144522, 83764719, 12580477, 97169186, 56747793, 40619825, 5318639,
+      44095762, 56120475, 29401950, 97077563, 4206964, 17814387,
+    ],
+  },
+  {
     id: 'campeao-orion',
     name: 'Órion',
-    title: 'Líder Supremo da Ordem & Campeão',
+    title: 'Campeão da Liga',
     nodeId: 'ilha-torneio',
     avatarTag: 'OR',
     isGymLeader: false,
     isBoss: true,
+    stage: 'Final da Liga',
+    needs: { npcId: 'leo-semifinal', quote: 'A final é com quem vencer a semifinal. O Léo está esperando por você.' },
     rewardDpFirst: 1500,
     rewardDpRepeat: 500,
-    quoteIntro: 'Você reuniu os 8 Fragmentos e chegou ao Grande Torneio. Prove que merece o título de Campeão da Liga!',
-    quotePlayerWin: 'Inacreditável… a luz dos 8 Fragmentos venceu! Você é o grande Campeão da Liga dos Duelos!',
-    quotePlayerLose: 'A Relíquia ainda não reconheceu você. Ajuste seu deck e desafie-me novamente!',
+    quoteIntro: 'Assisti aos seus duelos, um por um. Você joga melhor quando está se divertindo. Faça isso agora: é a final.',
+    quotePlayerWin: 'Perdi, e foi o melhor duelo que já joguei. O título da Liga é seu!',
+    quotePlayerLose: 'Ainda não. Arrume o deck, durma bem e volte. A final espera.',
     quoteReturn: 'Faz muito tempo que não saio de um duelo com tanta vontade de jogar outro.',
     quoteRematch: 'Um campeão precisa defender o título. Aceito perder de novo, se você conseguir!',
     deckCards: [
@@ -353,6 +409,12 @@ export const ALL_NPCS: NpcDuelistDef[] = [
 
 export function getNpcById(id: string): NpcDuelistDef | undefined {
   return ALL_NPCS.find((n) => n.id === id);
+}
+
+/** Ainda falta vencer outra pessoa antes desta? */
+export function isDuelLocked(id: string, save: { defeatedNpcs: string[] }): boolean {
+  const needs = getNpcById(id)?.needs;
+  return needs !== undefined && !save.defeatedNpcs.includes(id) && !save.defeatedNpcs.includes(needs.npcId);
 }
 
 export function getNpcsByNode(nodeId: string): NpcDuelistDef[] {

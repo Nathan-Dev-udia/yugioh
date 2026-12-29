@@ -1,7 +1,7 @@
 # História do projeto
 
 > Última revisão: 29/12/2026. Versão aprovada pelo Nathan.
-> **No jogo:** a Vila Porto já segue esta versão. As outras cidades ainda usam a anterior (Ordem das Sombras) e mudam quando forem refeitas (issue #35).
+> **No jogo:** as dez cidades já seguem esta versão, do prólogo ao epílogo (issue #35). O visual delas ainda é o antigo, menos o da Vila Porto e o do Bosque da Lâmina (#14).
 
 ## A Liga dos Duelos e as Relíquias Perdidas
 
@@ -75,18 +75,25 @@ As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_D
 
 ## Em aberto
 - [ ] Nome do continente
-- [ ] Histórias próprias do Pico dos Dragões, do Porto das Marés e da Cratera Rubra
-- [ ] Deck e visual do Aurel
+- [ ] Histórias próprias do Pico dos Dragões, do Porto das Marés e da Cratera Rubra (as duas últimas só têm falas curtas de ambiente)
+- [ ] Confirmar o deck do Aurel e o da semifinal do Léo, jogando
 
 ## Decidido na Vila Porto
 - O Aurel só copia o desenho da peça e a devolve. O jogador continua com ela, e isso faz o professor parecer confiável.
-- O Kuriboh fala só na abertura. As cenas antigas das outras cidades perdem as falas dele quando forem refeitas.
+- O Kuriboh fala só na abertura. As falas dele saíram das outras cidades.
+
+## Decidido nas outras cidades
+- **A passagem segue o duelo de quem a abriu:** só fecha se o Aurel perder. Por isso a história se resolve com um duelo.
+- **Ordem do final:** Malik → Aurel (Santuário) → semifinal com o Léo → final com o Órion (Ilha). Cada um só aceita o duelo depois do anterior. Quem já era campeão em um save antigo continua campeão.
+- **Depois do Aurel**, os Fragmentos voltam para os Mestres; as insígnias ficam com o jogador.
+- **Mago Negro e Dragão Branco** agora são presente dos oito Mestres, na chegada ao torneio.
+- O Aurel fica na Vila Porto até a 2ª insígnia, na Cidadela da 3ª à 7ª e no Santuário depois da 8ª.
 
 ---
 
 ## Versões anteriores e ideias guardadas
 
-### Versão de 27/12/2026 — Ordem das Sombras *(ainda nas outras cidades)*
+### Versão de 27/12/2026 — Ordem das Sombras *(não está mais no jogo)*
 - **Objetivo:** vencer os **8 Mestres de Arena** (os "ginásios", cada um focado em um atributo ou tipo, como Dragões, Magos ou Máquinas) para ganhar o direito de entrar no **Grande Torneio** na ilha central.
 - **Conflito (vilões):** uma organização sombria (estilo *Rare Hunters* ou *Equipe Rocket*) está roubando cartas raras e peças de um antigo artefato milenar espalhadas pelas cidades.
 - **Clímax:** ao derrotar os líderes e impedir os vilões em cada cidade, você reúne fragmentos que despertam uma **carta divina/lendária** no final do jogo, necessária para vencer o líder supremo da organização.

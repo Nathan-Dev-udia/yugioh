@@ -5,7 +5,10 @@
  * Uso: npm run test:mapas
  */
 import { LORE_TALKS, RECORDS, RELICS } from '../src/world/loreData.ts';
-import { QUESTS } from '../src/world/questData.ts';
+import { BOTTLE_FLAG, FISH, getWater, rollFish } from '../src/world/fishData.ts';
+import { ALL_NPCS } from '../src/duel/npcs.ts';
+import { STORY_EVENTS } from '../src/world/storyData.ts';
+import { finishFlag, QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
@@ -67,10 +70,29 @@ for (const q of QUESTS) {
 }
 for (const t of LORE_TALKS) if (!everyone.has(t.personId)) problems.push(`história: ${t.personId} não está em nenhum mapa`);
 for (const r of RELICS) if (!TOWN_MAPS[r.spot.zone]) problems.push(`história: mapa ${r.spot.zone} não existe`);
-const loreFlags = new Set([...LORE_TALKS, ...RELICS].map((l) => l.flag));
+const loreFlags = new Set([...[...LORE_TALKS, ...RELICS].map((l) => l.flag), ...QUESTS.map(finishFlag), ...STORY_EVENTS.map((e) => e.id), BOTTLE_FLAG]);
 for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? [])]) {
   if (!loreFlags.has(flag)) problems.push(`história: nada marca ${flag}`);
 }
+
+for (const e of STORY_EVENTS) {
+  if (!TOWN_MAPS[e.zoneId]) problems.push(`cena ${e.id}: mapa ${e.zoneId} não existe`);
+  if (e.requiresDefeatedNpc && !everyone.has(e.requiresDefeatedNpc)) problems.push(`cena ${e.id}: ${e.requiresDefeatedNpc} não está em nenhum mapa`);
+}
+if (new Set(STORY_EVENTS.map((e) => e.id)).size !== STORY_EVENTS.length) problems.push('cenas com id repetido');
+for (const n of ALL_NPCS) {
+  if (!TOWN_MAPS[n.nodeId]?.npcs.some((p) => p.id === n.id)) problems.push(`duelista ${n.id} não está em ${n.nodeId}`);
+  if (n.needs && !everyone.has(n.needs.npcId)) problems.push(`duelista ${n.id}: ${n.needs.npcId} não está em nenhum mapa`);
+}
+
+// Pesca: água de verdade ao alcance e todo peixe com chance de aparecer
+for (const [id, town] of Object.entries(TOWN_MAPS)) {
+  if (getWater(id) && !town.grid.some((row) => row.includes('~'))) problems.push(`${id}: tem peixe, mas não tem água`);
+}
+let seed = 1;
+const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const caught = new Set(Array.from({ length: 5000 }, () => rollFish('mar', random).fish.id));
+for (const f of FISH) if (!caught.has(f.id)) problems.push(`peixe ${f.id} nunca aparece`);
 
 if (problems.length > 0) {
   console.error(`Problemas nos mapas:\n${problems.join('\n')}`);

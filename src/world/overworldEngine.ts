@@ -4,11 +4,13 @@
  * - Interação com E / Espaço / Enter OU clique direto em NPCs, placas, loja e saídas
  */
 
-import { getNpcById } from '../duel/npcs.ts';
+import { getNpcById, isDuelLocked } from '../duel/npcs.ts';
 import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
 import { NPC_APPEARANCES } from './npcAppearances.ts';
+import type { LinePhase } from '../game/fishing.ts';
+import { getWater } from './fishData.ts';
 import { getLoreTalk, getRelicPickups } from './loreData.ts';
 import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
@@ -40,6 +42,7 @@ export type InteractionEvent =
   | { kind: 'thing'; thing: MapThing }
   | { kind: 'chest'; chest: MapChest }
   | { kind: 'pickup'; pickup: QuestPickup }
+  | { kind: 'water' }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
   | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
 
@@ -132,6 +135,9 @@ export class OverworldEngine {
   private idleTime = 1;
   private walkToggle = false;
 
+  /** Linha na água, dois passos à frente do jogador */
+  private line: { phase: LinePhase; since: number } | null = null;
+
   private readonly keys = new Set<string>();
   private paused = false;
   private elapsed = 0;
@@ -148,7 +154,7 @@ export class OverworldEngine {
     this.ctx = canvas.getContext('2d')!;
     this.save = save;
     this.callbacks = callbacks;
-    this.town = getTownMap(save.currentNodeId);
+    this.town = this.townNow(save.currentNodeId);
     this.placeAtSpawn(this.town.spawn.x, this.town.spawn.y);
     this.spawnWalkers();
     this.loadScene();
@@ -162,6 +168,14 @@ export class OverworldEngine {
     this.bindEvents();
     this.lastTime = performance.now();
     this.rafId = window.requestAnimationFrame(this.loop);
+  }
+
+  /** O mapa só com quem está lá neste ponto da história. */
+  private townNow(nodeId: string): TownMapDef {
+    const town = getTownMap(nodeId);
+    const badges = this.save.badges.length;
+    const here = (p: { minBadges?: number; maxBadges?: number }): boolean => badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity);
+    return { ...town, npcs: town.npcs.filter(here), townsfolk: town.townsfolk?.filter(here) };
   }
 
   private get cols(): number {
@@ -199,7 +213,7 @@ export class OverworldEngine {
     this.pickups = [...getPickups(town.nodeId, save), ...getRelicPickups(town.nodeId, save)];
     this.wanted.clear();
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
-    if (town.shopKeeper) ids.push(LINA_ID);
+    if (town.shopKeeper?.name === 'Lina') ids.push(LINA_ID);
     for (const id of ids) if (getLoreTalk(id, save) || getQuestTalk(id, save)) this.wanted.add(id);
   }
 
@@ -298,7 +312,35 @@ export class OverworldEngine {
   }
 
   /** Balão sobre a cabeça, no mesmo tamanho de pixel dos personagens (meia unidade). */
+  /** A linha de luz aberta no Santuário, entre a oitava insígnia e o duelo com o Aurel. */
+  private drawRift(): void {
+    const ctx = this.ctx;
+    const x = 12 * TILE_SIZE;
+    const top = 6 * TILE_SIZE - 4;
+    const height = TILE_SIZE * 3;
+    // Faixas finas de altura irregular, mudando poucas vezes por segundo como o resto do pixel art
+    const step = Math.floor(this.elapsed * 6);
+    const band = (half: number, cut: number, color: string): void => {
+      ctx.fillStyle = color;
+      for (let y = cut; y < height - cut; y += 2) {
+        const taper = Math.min(1, (Math.min(y - cut, height - cut - y) + 2) / 12);
+        const w = Math.max(1, Math.round(half * taper + ((y * 7 + step * 5) % 3) - 1));
+        ctx.fillRect(x - w, top + y, w * 2, 2);
+      }
+    };
+    band(6, 0, '#7a4fc4');
+    band(4, 3, '#c9a2ff');
+    band(2, 6, '#fff6e2');
+    for (let i = 0; i < 7; i++) {
+      const rise = (this.elapsed * (7 + i) + i * 11) % height;
+      ctx.fillStyle = i % 2 ? '#c9a2ff' : '#fff6e2';
+      ctx.fillRect(Math.round(x + ((i * 13) % 27) - 13), Math.round(top + height - rise), 1, 1);
+    }
+  }
+
   private drawBalloon(tileX: number, tileY: number, kind: 'conversa' | 'desafio' | 'pedido'): void {
+    // Durante a pesca, só a boia pede atenção
+    if (this.line) return;
     const ctx = this.ctx;
     const x = tileX * TILE_SIZE + 2;
     const y = tileY * TILE_SIZE - 27 + (Math.sin(this.elapsed * 4) > 0 ? 0.5 : 0);
@@ -417,7 +459,7 @@ export class OverworldEngine {
   }
 
   public loadTown(nodeId: string, spawnOverride?: { x: number; y: number; facing?: Facing }): void {
-    this.town = getTownMap(nodeId);
+    this.town = this.townNow(nodeId);
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
     this.spawnWalkers();
@@ -503,6 +545,62 @@ export class OverworldEngine {
     return this.town.signs.find((s) => s.x === x && s.y === y);
   }
 
+  public setLine(phase: LinePhase | null): void {
+    this.line = phase ? { phase, since: this.elapsed } : null;
+  }
+
+  private isFishable(x: number, y: number): boolean {
+    return getWater(this.town.nodeId) !== null && this.getCharAt(x, y) === '~';
+  }
+
+  private drawLine(): void {
+    if (!this.line) return;
+    const { ctx, facing } = this;
+    const { phase, since } = this.line;
+    const age = this.elapsed - since;
+    const [dx, dy] = STEPS[facing];
+    const cx = this.px * TILE_SIZE + TILE_SIZE / 2;
+    const cy = this.py * TILE_SIZE + TILE_SIZE / 2;
+    const hand = { x: cx + dx * 5 + (dx === 0 ? 4 : 0), y: cy - 1 };
+    const pull = phase === 'luta' ? Math.round(Math.sin(this.elapsed * 22)) : 0;
+    const tip = { x: hand.x + dx * 11 + (dx === 0 ? 3 : 0), y: hand.y - (dy < 0 ? 15 : 11) + (dy > 0 ? 6 : 0) + (phase === 'luta' ? 3 : 0) };
+    const sink = phase === 'fisgada' || phase === 'luta' ? 4 : phase === 'beliscada' ? 2 : Math.round(Math.sin(this.elapsed * 3) * 0.8);
+    const bob = { x: cx + dx * 34 + pull * 2, y: cy + dy * 28 + (dy === 0 ? 5 : 2) };
+    const trace = (a: { x: number; y: number }, b: { x: number; y: number }, size: number, sag: number, color: string): void => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 2));
+      ctx.fillStyle = color;
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps;
+        ctx.fillRect(this.snap(a.x + (b.x - a.x) * k), this.snap(a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * sag), size, size);
+      }
+    };
+    // Ondinhas na boia
+    const ring = (age * (phase === 'espera' ? 0.6 : 2.2)) % 1;
+    ctx.fillStyle = `rgba(230, 248, 250, ${0.75 * (1 - ring)})`;
+    const wide = 3 + ring * 8;
+    ctx.fillRect(this.snap(bob.x - wide), this.snap(bob.y + 2), wide * 2, 0.5);
+    ctx.fillRect(this.snap(bob.x - wide * 0.7), this.snap(bob.y + 3.5), wide * 1.4, 0.5);
+    trace(hand, tip, 1.5, 0, '#2b2440');
+    trace(hand, tip, 0.5, 0, '#c58a4a');
+    trace(tip, { x: bob.x, y: bob.y - 3 + sink }, 0.5, phase === 'luta' ? 0 : 4, '#f4f7f5');
+    // A parte afundada da boia some na água
+    const parts: [number, string][] = [[-4, '#2b2440'], [-3, '#d8433f'], [-2, '#d8433f'], [-1, '#fff6e2'], [0, '#fff6e2'], [1, '#2b2440']];
+    for (const [y, color] of parts) {
+      if (y + sink > 2) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(this.snap(bob.x - 1.5), this.snap(bob.y + y + sink), 3, 1);
+    }
+    if (phase === 'fisgada') {
+      ctx.fillStyle = '#2b2440';
+      ctx.fillRect(this.snap(cx - 4), this.snap(cy - 33), 8, 12);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(this.snap(cx - 3), this.snap(cy - 32), 6, 10);
+      ctx.fillStyle = '#9a3150';
+      ctx.fillRect(this.snap(cx - 1), this.snap(cy - 31), 2, 5);
+      ctx.fillRect(this.snap(cx - 1), this.snap(cy - 25), 2, 2);
+    }
+  }
+
   private findChestAt(x: number, y: number): MapChest | undefined {
     return this.town.chests?.find((c) => c.x === x && c.y === y);
   }
@@ -584,6 +682,12 @@ export class OverworldEngine {
     if (this.interactDoorAt(tx, ty)) {
       return;
     }
+    const side = (Object.keys(STEPS) as Facing[]).find((f) => this.targetX + STEPS[f][0] === tx && this.targetY + STEPS[f][1] === ty);
+    if (side && this.moveProgress >= 1 && this.isFishable(tx, ty)) {
+      this.facing = side;
+      this.callbacks.onInteract({ kind: 'water' });
+      return;
+    }
     const exit = this.town.exits.find((ex) => ex.x === tx && ex.y === ty);
     if (exit) {
       this.tryUseExit(exit.targetNodeId);
@@ -636,6 +740,10 @@ export class OverworldEngine {
       return;
     }
     if (this.interactDoorAt(fx, fy)) {
+      return;
+    }
+    if (this.isFishable(fx, fy)) {
+      this.callbacks.onInteract({ kind: 'water' });
       return;
     }
     const door = this.town.exits.find((ex) => ex.x === fx && ex.y === fy);
@@ -851,7 +959,9 @@ export class OverworldEngine {
         const half = WALK_FRAMES / 2;
         const inStep = Math.min(half - 1, Math.floor(this.moveProgress * half));
         const walkFrame = this.idleTime > 0.05 ? null : (this.walkToggle ? 0 : half) + inStep;
+        if (this.facing === 'up') this.drawLine();
         this.drawCharacter('player', this.facing, this.px, this.py, walkFrame);
+        if (this.facing !== 'up') this.drawLine();
       },
     });
 
@@ -891,9 +1001,13 @@ export class OverworldEngine {
           this.drawCharacter(npc.id, npc.facing, npc.x, npc.y, null);
 
           if (this.wanted.has(npc.id)) this.drawBalloon(npc.x, npc.y, 'pedido');
-          else if (!defeated) this.drawBalloon(npc.x, npc.y, 'desafio');
+          else if (!defeated) this.drawBalloon(npc.x, npc.y, isDuelLocked(npc.id, this.save) ? 'conversa' : 'desafio');
         },
       });
+    }
+
+    if (this.town.nodeId === 'santuario-sombrio' && this.save.badges.length >= 8 && !this.save.defeatedNpcs.includes('aurel-santuario')) {
+      entities.push({ y: 8, draw: () => this.drawRift() });
     }
 
     entities.sort((a, b) => a.y - b.y);

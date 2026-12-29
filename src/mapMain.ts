@@ -1,6 +1,6 @@
 import './styles/base.css';
 import './styles/worldmap.css';
-import { getNpcById } from './duel/npcs.ts';
+import { getNpcById, isDuelLocked } from './duel/npcs.ts';
 import { playClick, playItemGet, playPhase, playVictory } from './duel/sound.ts';
 import { drawDuelDiskItem } from './character/duelDisk.ts';
 import {
@@ -12,6 +12,8 @@ import {
   isNodeUnlocked,
   loadProgress,
   markStoryFlag,
+  recordCatch,
+  sellFish,
   setCurrentNode,
   setMapReturn,
   takeDuelNote,
@@ -19,6 +21,7 @@ import {
 } from './game/progress.ts';
 import { AmbientSound, surfaceAt } from './world/ambientSound.ts';
 import { openCurtain } from './game/curtain.ts';
+import { startFishing } from './game/fishing.ts';
 import { openOptions } from './game/options.ts';
 import { MusicPlayer } from './game/music.ts';
 import { zoneTrack } from './game/musicData.ts';
@@ -33,6 +36,8 @@ import {
   RELIC_FRAGMENTS,
   type StoryEventDef,
 } from './world/storyData.ts';
+import { drawFish } from './world/fishArt.ts';
+import { BOTTLE_FLAG, FISH, getBucket, getWater, hasRod, RARITY, rollBottle, rollFish } from './world/fishData.ts';
 import { getLoreQuote, getLoreTalk, getRecords } from './world/loreData.ts';
 import { finishFlag, getQuestLog, getQuestQuote, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
@@ -231,7 +236,15 @@ function runSpecialTalk(personId: string): boolean {
     // Guarda antes de conversar: fechar no meio não repete tudo
     save = markStoryFlag(lore.flag);
     overworld.syncSave(save);
-    playLines(lore.lines);
+    const { gift } = lore;
+    playLines(
+      lore.lines,
+      gift &&
+        (() => {
+          playItemGet();
+          showDialog({ title: gift.title, tag: 'Item recebido', text: gift.text });
+        }),
+    );
     return true;
   }
   const talk = getQuestTalk(personId, save);
@@ -279,6 +292,82 @@ function runQuestTalk(talk: QuestTalk): void {
   playLines(quest.finish, () => {
     playItemGet();
     showDialog({ title: quest.title, tag: 'Pedido concluído', text, cardId });
+    // Quem pediu ainda pode ter algo a contar
+    if (getLoreTalk(quest.giverId, save)) afterDialog = () => runSpecialTalk(quest.giverId);
+  });
+}
+
+/** Joga a linha na água à frente do jogador. */
+function goFishing(): void {
+  const water = getWater(overworld.getActiveZoneId());
+  if (!water) return;
+  if (!hasRod(save)) {
+    playClick();
+    showDialog({ title: 'Mar', text: 'Dá para ver uns peixes passando perto do píer. Com uma vara de pesca, quem sabe…' });
+    return;
+  }
+  const { fish, size } = rollFish(water);
+  const bottle = rollBottle(save);
+  const again = { label: 'Pescar de novo', main: true, onClick: goFishing };
+  overworld.setPaused(true);
+  startFishing({
+    host: root!,
+    raised: overworld.getPlayerScreenY() > window.innerHeight - 230,
+    fish,
+    onPhase: (phase) => overworld.setLine(phase),
+    onEnd: (result) => {
+      overworld.setLine(null);
+      if (result === 'desistiu') {
+        overworld.setPaused(false);
+        return;
+      }
+      if (result !== 'pegou') {
+        const text = {
+          cedo: 'Você puxou antes da hora e o peixe foi embora.',
+          tarde: 'O peixe comeu a isca e saiu de fininho.',
+          escapou: 'A linha afrouxou e o peixe escapou. Foi por pouco!',
+        }[result];
+        showDialog({ title: 'Escapou!', text, extras: [again] });
+        return;
+      }
+      if (bottle) {
+        save = markStoryFlag(BOTTLE_FLAG);
+        overworld.syncSave(save);
+        playItemGet();
+        showDialog({
+          title: 'Garrafa',
+          tag: 'Guardada no Diário',
+          text: 'Não era um peixe! É uma garrafa bem fechada, com um bilhete muito antigo dentro.',
+          extras: [again],
+        });
+        return;
+      }
+      const before = save.fish[fish.id];
+      save = recordCatch(fish.id, size);
+      overworld.syncSave(save);
+      playItemGet();
+      const news = !before ? 'Novo no Diário!' : size > before.best ? 'Seu maior até agora!' : '';
+      showDialog({
+        title: fish.name,
+        tag: [RARITY[fish.rarity].label, `${size} cm`].join(' • '),
+        text: [news, fish.text].filter(Boolean).join(' '),
+        image: drawFish(fish.id),
+        extras: [again],
+      });
+    },
+  });
+}
+
+function sellBucket(): void {
+  const { count, dp } = getBucket(save);
+  save = sellFish(dp);
+  overworld.syncSave(save);
+  renderHud();
+  playItemGet();
+  showDialog({
+    title: 'Seu Nilo',
+    tag: `+${dp} DP`,
+    text: `“${count === 1 ? 'Um peixe só, mas bem escolhido' : `${count} peixes! O mar gosta de você`}. Aqui está, ${dp} DP.”`,
   });
 }
 
@@ -343,12 +432,14 @@ function showDialog(opts: {
   extras?: { label: string; href?: string; main?: boolean; onClick?: () => void }[];
   /** Mostra esta carta no lugar do retrato */
   cardId?: number;
+  /** Ou este desenho */
+  image?: string;
   secondaryLabel?: string;
 }): void {
   overworld.setPaused(true);
   dialogLayer.innerHTML = `
     <div class="ds-dialog" role="dialog">
-      ${opts.cardId ? `<img class="ds-dialog-portrait card" src="/cards/${opts.cardId}.jpg" alt="" />` : portraitHtml(opts.title)}
+      ${opts.cardId ? `<img class="ds-dialog-portrait card" src="/cards/${opts.cardId}.jpg" alt="" />` : opts.image ? `<img class="ds-dialog-portrait fish" src="${opts.image}" alt="" />` : portraitHtml(opts.title)}
       <div class="ds-dialog-head">
         <span class="ds-dialog-name">${escapeHtml(opts.title)}</span>
         ${opts.tag ? `<span class="badge badge-warn">${escapeHtml(opts.tag)}</span>` : ''}
@@ -385,14 +476,19 @@ function handleInteraction(event: InteractionEvent): void {
         return;
       }
       if (runSpecialTalk(npc.id)) return;
+      if (npc.needs && isDuelLocked(npc.id, save)) {
+        playClick();
+        showDialog({ title: `${npc.name} — ${npc.title}`, text: `“${npc.needs.quote}”` });
+        return;
+      }
       const defeated = save.defeatedNpcs.includes(npc.id);
       const reward = defeated ? npc.rewardDpRepeat : npc.rewardDpFirst;
       const tag = defeated
         ? `Vencido • +${reward} DP`
         : npc.badgeName
           ? `Mestre • ${npc.badgeName} • +${reward} DP`
-          : npc.isBoss
-            ? `Chefe Final • +${reward} DP`
+          : npc.stage
+            ? `${npc.stage} • +${reward} DP`
             : `+${reward} DP`;
       showDialog({
         title: `${npc.name} — ${npc.title}`,
@@ -406,10 +502,13 @@ function handleInteraction(event: InteractionEvent): void {
     case 'townsfolk': {
       if (runSpecialTalk(event.person.id)) return;
       playClick();
+      const bucket = getBucket(save);
+      const sells = event.person.id === 'folk-porto-4' && bucket.count > 0;
       showDialog({
         title: event.person.name,
         tag: event.person.role,
         text: `“${getLoreQuote(event.person.id, save) ?? getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
+        extras: sells ? [{ label: `Vender ${bucket.count === 1 ? '1 peixe' : `${bucket.count} peixes`} (${bucket.dp} DP)`, main: true, onClick: sellBucket }] : undefined,
       });
       break;
     }
@@ -418,7 +517,7 @@ function handleInteraction(event: InteractionEvent): void {
         receiveDuelDisk();
         return;
       }
-      const talk = getQuestTalk(LINA_ID, save);
+      const talk = event.shop.name === 'Lina' ? getQuestTalk(LINA_ID, save) : null;
       if (talk) {
         runQuestTalk(talk);
         return;
@@ -456,6 +555,9 @@ function handleInteraction(event: InteractionEvent): void {
       });
       break;
     }
+    case 'water':
+      goFishing();
+      break;
     case 'pickup': {
       const { flag, spot, itemName, count, total } = event.pickup;
       save = markStoryFlag(flag);
@@ -626,6 +728,14 @@ function openJournalModal(): void {
           .join('')}</div>`
     : '';
 
+  const fishHtml = hasRod(save)
+    ? `<h2 class="journal-title">Peixes (${FISH.filter((f) => save.fish[f.id]).length} de ${FISH.length})</h2>
+        <div class="fish-grid">${FISH.map((f) => {
+          const got = save.fish[f.id];
+          return `<article class="fish-card ${got ? '' : 'unknown'}"><img src="${drawFish(f.id, !got)}" alt="" /><strong>${got ? escapeHtml(f.name) : '???'}</strong><small>${RARITY[f.rarity].label}${got ? ` • maior: ${got.best} cm` : ''}</small></article>`;
+        }).join('')}</div>`
+    : '';
+
   modalLayer.innerHTML = `
     <div class="region-modal-backdrop" id="journal-backdrop">
       <div class="region-modal journal-modal">
@@ -642,6 +752,7 @@ function openJournalModal(): void {
         </div>
         <h2 class="journal-title">Pedidos dos moradores</h2>
         <div class="quest-list">${questsHtml || '<p>Nenhum pedido por enquanto. Procure quem tem um balão verde com uma carta.</p>'}</div>
+        ${fishHtml}
         ${recordsHtml}
         <h2 class="journal-title">Relíquias (${save.badges.length} de 8)</h2>
         <div class="relic-grid">${fragsHtml}</div>

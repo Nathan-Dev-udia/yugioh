@@ -5,10 +5,15 @@ import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts'
 
 const look = (parts: Partial<Appearance>): Appearance => ({ ...DEFAULT_APPEARANCE, jacket: 'nenhum', ...parts });
 
+// Quem aparece em mais de uma cidade usa um id por lugar
+const LEO = look({ skin: 'rosada', hair: 'baguncado', hairColor: 'castanho', top: 'camiseta', topColor: 'verde', legs: 'bermuda', legsColor: 'marrom', shoesColor: 'branco' });
+const AUREL = look({ skin: 'clara', hair: 'cortina', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marrom', legsColor: 'cinza', shoes: 'botas', shoesColor: 'marrom', accessory: 'oculos' });
+
 export const NPC_APPEARANCES: Record<string, Appearance> = {
   // Lina
   shop: look({ body: 'female', skin: 'clara', hair: 'chanel', hairColor: 'castanho', top: 'camisa', topColor: 'branco', jacket: 'colete', jacketColor: 'azul', legs: 'saia', legsColor: 'marinho', shoesColor: 'marrom' }),
-  'novato-leo': look({ skin: 'rosada', hair: 'baguncado', hairColor: 'castanho', top: 'camiseta', topColor: 'verde', legs: 'bermuda', legsColor: 'marrom', shoesColor: 'branco' }),
+  'novato-leo': LEO,
+  'leo-semifinal': LEO,
   'pescador-tito': look({ skin: 'morena', hair: 'dread-curto', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', jacket: 'colete', jacketColor: 'marrom', legs: 'dobrada', legsColor: 'azul', shoes: 'botas', shoesColor: 'preto' }),
   'aprendiz-nara': look({ body: 'female', skin: 'dourada', hair: 'rabo', hairColor: 'ruivo', top: 'gola-v', topColor: 'branco', legs: 'calca', legsColor: 'verde', shoes: 'botas', shoesColor: 'marrom', accessory: 'faixa', accessoryColor: 'verde' }),
   'mestre-renan': look({ skin: 'dourada', hair: 'cortina', hairColor: 'verde', top: 'gola-v', topColor: 'verde', legsColor: 'marrom', shoes: 'botas', shoesColor: 'marrom', accessory: 'faixa', accessoryColor: 'amarelo' }),
@@ -23,7 +28,9 @@ export const NPC_APPEARANCES: Record<string, Appearance> = {
   'mestre-malik': look({ skin: 'marrom', hair: 'trancado', hairColor: 'preto', topColor: 'amarelo', jacket: 'jaqueta', jacketColor: 'roxo', legsColor: 'preto', shoes: 'botas', shoesColor: 'roxo' }),
   'campeao-orion': look({ skin: 'clara', hair: 'espetado', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marinho', legsColor: 'marinho', shoes: 'botas', shoesColor: 'amarelo' }),
 
-  'professor-aurel': look({ skin: 'clara', hair: 'cortina', hairColor: 'prata', top: 'camisa', topColor: 'branco', jacket: 'jaqueta', jacketColor: 'marrom', legsColor: 'cinza', shoes: 'botas', shoesColor: 'marrom', accessory: 'oculos' }),
+  'professor-aurel': AUREL,
+  'aurel-cidadela': AUREL,
+  'aurel-santuario': AUREL,
 
   // Figurantes das cidades (id do morador em townMaps.ts)
   'folk-porto-1': look({ body: 'female', skin: 'marrom', hair: 'cachos-longos', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', legs: 'bermuda', legsColor: 'marinho', shoesColor: 'branco' }),

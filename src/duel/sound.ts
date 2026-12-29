@@ -210,6 +210,38 @@ export function playItemGet(): void {
   [392, 523, 659, 784, 1047].forEach((n, i) => tone(n, n, i === 4 ? 0.6 : 0.12, 'triangle', 0.075, i * 0.1));
 }
 
+/** Pesca: linha lançada e boia caindo na água */
+export function playCast(): void {
+  noiseBurst(0.22, 2600, 0.03);
+  tone(300, 130, 0.12, 'sine', 0.06, 0.3);
+  noiseBurst(0.14, 900, 0.04, 0.3);
+}
+
+export function playNibble(): void {
+  tone(240, 170, 0.07, 'sine', 0.05);
+}
+
+export function playFishBite(): void {
+  tone(880, 880, 0.08, 'square', 0.03);
+  tone(1175, 1175, 0.14, 'square', 0.03, 0.09);
+  noiseBurst(0.2, 800, 0.05);
+}
+
+export function playReelHit(step: number): void {
+  const n = 440 * 1.19 ** step;
+  tone(n, n * 1.06, 0.1, 'triangle', 0.07);
+  noiseBurst(0.07, 3000, 0.02);
+}
+
+export function playReelMiss(): void {
+  tone(200, 130, 0.16, 'square', 0.03);
+}
+
+export function playFishEscape(): void {
+  noiseBurst(0.25, 700, 0.05);
+  tone(392, 262, 0.28, 'triangle', 0.05, 0.05);
+}
+
 export function playDraw(): void {
   noiseBurst(0.11, 1800, 0.05);
   tone(420, 680, 0.09, 'triangle', 0.035);

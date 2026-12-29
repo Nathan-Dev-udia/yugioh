@@ -26,6 +26,12 @@ export interface SavedDeckEntry {
   cards: number[];
 }
 
+export interface FishCount {
+  caught: number;
+  held: number;
+  best: number;
+}
+
 export interface SaveData {
   version: 1;
   dp: number;
@@ -45,6 +51,8 @@ export interface SaveData {
   equippedSleeve: string;
   equippedPlaymat: string;
   storyFlags: string[];
+  /** Por peixe: total pescado, quantos estão no balde e o maior, em cm */
+  fish: Record<string, FishCount>;
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
   player: PlayerProfile | null;
 }
@@ -95,6 +103,7 @@ export function createDefaultSave(): SaveData {
     equippedSleeve: 'classic',
     equippedPlaymat: 'cyber-teal',
     storyFlags: [],
+    fish: {},
     player: null,
   };
 }
@@ -152,6 +161,7 @@ export function loadProgress(): SaveData {
       equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
+      fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
       player: normalizeProfile(parsed.player),
     };
   } catch {
@@ -459,6 +469,23 @@ export function markStoryFlag(
   if (reward?.cardIds && reward.cardIds.length > 0) {
     addCardsToCollection(data, reward.cardIds);
   }
+  saveProgress(data);
+  return data;
+}
+
+export function recordCatch(fishId: string, size: number): SaveData {
+  const data = loadProgress();
+  const prev = data.fish[fishId] ?? { caught: 0, held: 0, best: 0 };
+  data.fish[fishId] = { caught: prev.caught + 1, held: prev.held + 1, best: Math.max(prev.best, size) };
+  saveProgress(data);
+  return data;
+}
+
+/** Esvazia o balde; o Diário continua lembrando de tudo o que foi pescado. */
+export function sellFish(dp: number): SaveData {
+  const data = loadProgress();
+  for (const f of Object.values(data.fish)) f.held = 0;
+  data.dp += dp;
   saveProgress(data);
   return data;
 }
