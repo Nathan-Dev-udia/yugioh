@@ -99,6 +99,9 @@ export function getLoreTalk(personId: string, save: SaveData): LoreTalk | null {
 
 /** Fala comum que muda com o que já aconteceu; a primeira que valer. */
 const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: string }[] = [
+  { personId: AUREL, when: (s) => has(s, 'historia/camara'), text: 'Uma câmara embaixo da vila? E eu aqui, olhando para o mar! Não mexa em nada. Quer dizer… você já mexeu, não foi?' },
+  { personId: 'folk-porto-6', when: (s) => has(s, 'historia/porta-da-gruta'), text: 'A porta abriu?! Eu ouvi o barulho daqui! Vou ter que pedir desculpas para o meu irmão.' },
+  { personId: 'folk-porto-1', when: (s) => s.defeatedNpcs.includes('novato-leo'), text: 'Viu um brilhinho no chão? Pode pegar! Todo dia aparece alguma coisa nova pelos cantos.' },
   { personId: AUREL, when: (s) => has(s, PIECE_SHOWN), text: 'Já virei a noite comparando o seu desenho com os meus livros. Nada! Não é maravilhoso?' },
   { personId: AUREL, when: (s) => has(s, MET_AUREL), text: 'Vou ficar mais uns dias. Na maré baixa, esta praia vive mostrando coisas novas.' },
   { personId: 'folk-porto-4', when: (s) => has(s, ROD_FLAG), text: 'E aí, o mar está de bom humor hoje? Se o balde pesar, traz para cá que eu compro.' },
@@ -140,6 +143,18 @@ export const RECORDS: RecordDef[] = [
     region: 'Vila Porto',
     title: 'Bilhete na garrafa',
     text: '“Terceira noite sem estrela. Uma luz andou na frente do barco até a praia, e ninguém remava nela. Meu avô a chamava pelo nome. Eu esqueci o nome, e ela não veio mais.”',
+  },
+  {
+    flag: 'historia/gruta',
+    region: 'Vila Porto',
+    title: 'Os desenhos da gruta',
+    text: 'Uma ave e um barco, cada um no seu retângulo. O barco leva oito pessoas, e nenhuma delas olha para trás.',
+  },
+  {
+    flag: 'historia/camara',
+    region: 'Vila Porto',
+    title: 'A pedra da câmara',
+    text: 'Oito marcas no chão apontam para fora, como caminhos. Alguém abriu esta sala há pouco tempo, deixou uma carta e fechou tudo de novo.',
   },
   {
     flag: STONE,

@@ -16,6 +16,8 @@ export interface QuestSpot {
   x: number;
   y: number;
   text: string;
+  /** Enterrado: não aparece no chão, só sai com E em cima ou em frente */
+  hidden?: boolean;
 }
 
 interface QuestTask {
@@ -145,6 +147,31 @@ export const QUESTS: QuestDef[] = [
     reward: { dp: 100, cardId: 31305911, text: 'Você recebeu Marshmallon e 100 DP.' },
     afterQuote: 'Agora eu só treino com a janela fechada. E adivinha? Ganhei da vovó ontem!',
   },
+  {
+    id: 'mapa-do-juca',
+    title: 'O mapa do Juca',
+    giverId: 'folk-porto-2',
+    giverName: 'Juca',
+    offer: 'Achei um mapa do tesouro no sótão! Só que a goteira apagou quase tudo e sobrou uma frase. Você procura comigo? A gente racha!',
+    accepted: 'Diz assim: “Duas pedras vigiam a enseada. Durmo bem no meio delas.” A enseada fica na ponta leste da praia. Quando achar o lugar, fique em cima e aperte E para cavar!',
+    waiting: '“Duas pedras vigiam a enseada. Durmo bem no meio delas.” É na ponta leste da praia. Fique em cima e aperte E para cavar!',
+    tasks: [
+      {
+        id: 'cavar',
+        todo: 'Cave entre as duas pedras da enseada, a leste da praia',
+        find: {
+          itemName: 'Caixinha enferrujada',
+          spots: [{ id: '1', zone: 'porto-inicial', x: 38, y: 18, hidden: true, text: 'A areia estava mais fofa aqui. A caixinha é pequena, mas alguma coisa balança lá dentro!' }],
+        },
+      },
+    ],
+    finish: [
+      { speaker: 'Juca', text: 'Abre, abre! Olha: uma carta, umas moedas e um bilhete: “Para quem teve paciência. J.” J de Juca? Mas eu não escrevi isso!' },
+      { speaker: 'Juca', text: 'Ah, meu avô também era Juca… Fica com a carta. O bilhete eu guardo, pode ser?' },
+    ],
+    reward: { dp: 150, cardId: 2460565, text: 'Você recebeu Capitão Saqueador e 150 DP.' },
+    afterQuote: 'Vou esconder uma caixinha também, para o meu neto achar. Mas não conta onde, hein?',
+  },
 ];
 
 const base = (q: QuestDef): string => `pedido/${q.id}`;
@@ -203,7 +230,7 @@ export interface QuestPickup {
   count?: number;
   total?: number;
   /** Desenho no chão; sem isso, uma carta */
-  look?: 'metal';
+  look?: 'metal' | 'brilho';
 }
 
 /** O que está caído neste mapa, só para quem aceitou o pedido. */
@@ -240,7 +267,7 @@ export function getQuestLog(save: SaveData): QuestEntry[] {
       const shown = q.tasks.filter((t) => isTaskDone(q, t, save) || isTaskOpen(q, t, save));
       const steps = shown.map((t) => {
         const found = t.find?.spots.filter((s) => has(save, taskFlag(q, t, s))).length;
-        return { text: t.find ? `${t.todo} (${found} de ${t.find.spots.length})` : t.todo, done: isTaskDone(q, t, save) };
+        return { text: t.find && t.find.spots.length > 1 ? `${t.todo} (${found} de ${t.find.spots.length})` : t.todo, done: isTaskDone(q, t, save) };
       });
       if (q.tasks.every((t) => isTaskDone(q, t, save))) steps.push({ text: `Volte a falar com ${q.giverName}`, done: finished });
       return { title: q.title, giverName: q.giverName, finished, steps };

@@ -6,6 +6,7 @@
  * no encontro de quatro tiles e escolhida pelo terreno dos quatro cantos.
  */
 import { buildInteriorGround, drawCounterTop, drawDoormat, drawPlaymat, drawRug, drawTelescope, drawTvShow, fillShelves } from './interiorArt.ts';
+import { drawFloorMarks, drawStele, drawStoneDoorway, drawWallMarks } from './caveArt.ts';
 import { SCENE_SHEETS, type SceneSheet } from './sceneAssets.ts';
 import { PROP_WIDTH, type TownMapDef } from './townMaps.ts';
 
@@ -183,6 +184,9 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
         // Vitória-régia ou junco
         const sx = (hash(x, y, 3) < 0.6 ? 12 : 14) + Math.floor(hash(x, y, 4) * 2);
         ctx.drawImage(sheets.plantas, sx * ART, 2 * ART, ART, ART, x * ART, y * ART, ART, ART);
+      } else if (ch === 'C' || (ch === '#' && charAt(x, y + 1) === 'C')) {
+        // Boca de caverna: arco em cima e chão embaixo
+        ctx.drawImage(sheets.barranco, 6 * ART, (ch === 'C' ? 11 : 9) * ART, ART, ART, x * ART, y * ART, ART, ART);
       } else if (ch === '#') {
         // Topo com a borda da grama, miolo de terra e pé do barranco
         const row = charAt(x, y - 1) !== '#' ? 7 : charAt(x, y + 1) !== '#' ? 8 : 3;
@@ -204,6 +208,60 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
           ctx.fillStyle = 'rgba(12, 30, 56, 0.4)';
           ctx.fillRect(x * ART, (y + 1) * ART + 5, ART, 7);
         }
+      }
+    }
+  }
+  return canvas;
+}
+
+/** Gruta: chão de terra, água e paredes de barranco, tudo escurecido. O escuro em volta fica no `overworldEngine`. */
+function buildCaveGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanvasElement {
+  const { grid } = town;
+  const [cols, rows] = [grid[0].length, grid.length];
+  const canvas = document.createElement('canvas');
+  canvas.width = cols * ART;
+  canvas.height = rows * ART;
+  const ctx = canvas.getContext('2d')!;
+  const at = (x: number, y: number): string => grid[y]?.[x] ?? 'w';
+  const { patch, hole } = RIVER[frame].dirt;
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= cols; i++) {
+      const wet = [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]].reduce((mask, [x, y], bit) => (at(x, y) === '~' ? mask | (1 << bit) : mask), 0);
+      const tiles = wet === 0 ? [pick(DIRT, hash(i, j))] : wet === 15 ? [WATER] : patchTiles(wet, patch, hole);
+      for (const [tx, ty] of tiles) ctx.drawImage(sheets.terreno, tx * ART, ty * ART, ART, ART, i * ART - ART / 2, j * ART - ART / 2, ART, ART);
+    }
+  }
+  ctx.fillStyle = 'rgba(30, 20, 66, 0.42)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const isWall = (x: number, y: number): boolean => at(x, y) === 'w' || at(x, y) === 'D';
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (!isWall(x, y)) {
+        if (isWall(x, y - 1)) {
+          ctx.fillStyle = 'rgba(12, 8, 24, 0.5)';
+          ctx.fillRect(x * ART, y * ART, ART, 6);
+        }
+        continue;
+      }
+      // Dois tiles de paredão acima do chão; o resto é rocha fechada
+      const face = !isWall(x, y + 1) ? 4 : !isWall(x, y + 2) ? 3 : 0;
+      if (face) {
+        ctx.drawImage(sheets.barranco, (5 + (x % 2)) * ART, face * ART, ART, ART, x * ART, y * ART, ART, ART);
+        ctx.fillStyle = 'rgba(30, 20, 66, 0.5)';
+        ctx.fillRect(x * ART, y * ART, ART, ART);
+        if (face === 3) {
+          ctx.fillStyle = '#6b5a78';
+          ctx.fillRect(x * ART, y * ART, ART, 2);
+        }
+      } else {
+        ctx.fillStyle = '#17121f';
+        ctx.fillRect(x * ART, y * ART, ART, ART);
+        // Beirada da rocha, para o contorno do chão aparecer
+        ctx.fillStyle = '#3d3350';
+        if (!isWall(x + 1, y)) ctx.fillRect(x * ART + ART - 4, y * ART, 4, ART);
+        if (!isWall(x - 1, y)) ctx.fillRect(x * ART, y * ART, 4, ART);
+        if (!isWall(x, y - 1)) ctx.fillRect(x * ART, y * ART, ART, 4);
       }
     }
   }
@@ -585,6 +643,18 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
       case 'poster-sol':
         add('posteres', [0, 32, 32, 48], x, y, 6, 6, -1);
         break;
+      case 'desenhos':
+        paint(x, y, -1, drawWallMarks);
+        break;
+      case 'vao-pedra':
+        paint(x, y, -1, drawStoneDoorway);
+        break;
+      case 'marcas-chao':
+        paint(x + 0.5, y, -1, drawFloorMarks);
+        break;
+      case 'estela':
+        paint(x, y, y, drawStele);
+        break;
       case 'poster-neon':
         add('posteres', [32, 32, 32, 32], x, y, 0, 14, -1);
         break;
@@ -595,9 +665,10 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
 
 export async function buildTownScene(town: TownMapDef): Promise<TownScene> {
   const sheets = await loadSheets();
-  const interior = town.scene?.interior ? buildInteriorGround(town.scene.interior, town.grid, sheets, hash) : null;
+  const style = town.scene?.interior;
+  const interior = style && style !== 'gruta' ? buildInteriorGround(style, town.grid, sheets, hash) : null;
   return {
-    ground: interior ? TIDE.map(() => interior) : TIDE.map((_, frame) => buildGround(town, sheets, frame)),
+    ground: style === 'gruta' ? TIDE.map((_, frame) => buildCaveGround(town, sheets, frame)) : interior ? TIDE.map(() => interior) : TIDE.map((_, frame) => buildGround(town, sheets, frame)),
     objects: buildObjects(town, sheets),
     drawChest: (ctx, x, y, opened) =>
       ctx.drawImage(sheets.bau, 64, opened ? 64 : 0, 32, 32, x * TILE_WORLD, y * TILE_WORLD, TILE_WORLD, TILE_WORLD),

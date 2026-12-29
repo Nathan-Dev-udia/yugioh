@@ -70,6 +70,8 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/game/curtain.ts`: cortina entre as páginas; toda página nova precisa chamar `openCurtain()`, e troca de página por código usa `leaveTo()`
 - `src/world/loreData.ts`: mistério da história (achados, conversas da trama e registros do Diário); roteiro em `docs/HISTORIA.md`
 - `src/world/fishData.ts` + `fishArt.ts` e `src/game/fishing.ts`: pesca (peixes e raridades, desenhos e minijogo)
+- `src/world/sparkleData.ts`: brilhos no chão (lugares por mapa, sorteio do dia e prêmios)
+- `src/world/caveArt.ts`: porta selada, pedra gravada e desenhos da gruta; passagens fechadas usam `seal` nas saídas de `townMaps.ts`
 - `src/world/questData.ts`: pedidos dos moradores (etapas, falas e recompensas)
 - `src/duel/entrances.ts` + `summonScene.ts`: entrada e golpe de cada tipo de monstro (dados) e as cenas em canvas
 - `src/game/duelBackdrop.ts`: cenário do lugar atrás do tabuleiro e rostos do placar

@@ -40,7 +40,7 @@ export const FISH: FishDef[] = [
 ];
 
 /** Mapas em que já dá para pescar */
-const WATERS: Record<string, Water> = { 'porto-inicial': 'mar' };
+const WATERS: Record<string, Water> = { 'porto-inicial': 'mar', 'gruta-mare': 'mar' };
 
 export const getWater = (zone: string): Water | null => WATERS[zone] ?? null;
 export const hasRod = (save: SaveData): boolean => save.storyFlags.includes(ROD_FLAG);

@@ -8,6 +8,11 @@ import { LORE_TALKS, RECORDS, RELICS } from '../src/world/loreData.ts';
 import { BOTTLE_FLAG, FISH, getWater, rollFish } from '../src/world/fishData.ts';
 import { ALL_NPCS } from '../src/duel/npcs.ts';
 import { STORY_EVENTS } from '../src/world/storyData.ts';
+import fs from 'node:fs';
+import { getCardRarity } from '../src/cards/packs.ts';
+import type { CardCatalog } from '../src/cards/types.ts';
+import { createDefaultSave } from '../src/game/progress.ts';
+import { getSparkleReward, getSparkles, SPARKLE_CARDS, SPARKLES } from '../src/world/sparkleData.ts';
 import { finishFlag, QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
@@ -54,6 +59,10 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
   for (const spot of spots.filter((s) => s.zone === id)) {
     if (!seen.has(`${spot.x},${spot.y}`)) problems.push(`${id}: item inalcançável (${spot.x}, ${spot.y})`);
   }
+  for (const [x, y] of SPARKLES[id]?.spots ?? []) {
+    if (!seen.has(`${x},${y}`)) problems.push(`${id}: brilho inalcançável (${x}, ${y})`);
+    if (town.exits.some((ex) => ex.x === x && ex.y === y)) problems.push(`${id}: brilho em cima de uma saída (${x}, ${y})`);
+  }
   for (const ex of town.exits) {
     if (!seen.has(`${ex.x},${ex.y}`)) problems.push(`${id}: saída inalcançável (${ex.x}, ${ex.y})`);
     const arrival = getDirectionalSpawn(ex.targetNodeId, id);
@@ -70,8 +79,8 @@ for (const q of QUESTS) {
 }
 for (const t of LORE_TALKS) if (!everyone.has(t.personId)) problems.push(`história: ${t.personId} não está em nenhum mapa`);
 for (const r of RELICS) if (!TOWN_MAPS[r.spot.zone]) problems.push(`história: mapa ${r.spot.zone} não existe`);
-const loreFlags = new Set([...[...LORE_TALKS, ...RELICS].map((l) => l.flag), ...QUESTS.map(finishFlag), ...STORY_EVENTS.map((e) => e.id), BOTTLE_FLAG]);
-for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? [])]) {
+const loreFlags = new Set([...[...LORE_TALKS, ...RELICS].map((l) => l.flag), ...QUESTS.map(finishFlag), ...STORY_EVENTS.map((e) => e.id), ...Object.values(TOWN_MAPS).flatMap((t) => [...(t.things ?? []).map((x) => x.flag ?? ''), ...t.exits.map((x) => x.seal?.flag ?? '')]), BOTTLE_FLAG]);
+for (const flag of [...RECORDS.map((r) => r.flag), ...LORE_TALKS.flatMap((t) => t.needs ?? []), ...Object.values(TOWN_MAPS).flatMap((t) => t.exits.flatMap((x) => (x.seal ? [x.seal.needs] : [])))]) {
   if (!loreFlags.has(flag)) problems.push(`história: nada marca ${flag}`);
 }
 
@@ -93,6 +102,24 @@ let seed = 1;
 const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const caught = new Set(Array.from({ length: 5000 }, () => rollFish('mar', random).fish.id));
 for (const f of FISH) if (!caught.has(f.id)) problems.push(`peixe ${f.id} nunca aparece`);
+
+// Brilhos: mudam de um dia para o outro e só dão cartas comuns
+const catalog = JSON.parse(fs.readFileSync(new URL('../public/data/cards-fase1.json', import.meta.url), 'utf8')) as CardCatalog;
+for (const { id, name } of SPARKLE_CARDS) {
+  const card = catalog.cards[id];
+  if (card?.name !== name) problems.push(`brilho: carta ${id} não se chama ${name}`);
+  else if (getCardRarity(card) !== 'comum') problems.push(`brilho: ${name} não é comum`);
+}
+const empty = createDefaultSave();
+for (const [zone, { perDay }] of Object.entries(SPARKLES)) {
+  if (!TOWN_MAPS[zone]) problems.push(`brilho: mapa ${zone} não existe`);
+  const days = Array.from({ length: 28 }, (_, i) => getSparkles(zone, empty, `2027-02-${i + 1}`).map((p) => p.flag));
+  if (days.some((d) => d.length !== perDay)) problems.push(`${zone}: quantidade errada de brilhos`);
+  if (new Set(days.map((d) => [...d].sort().join())).size < 3) problems.push(`${zone}: brilhos quase não mudam`);
+  const first = getSparkles(zone, empty, 'x')[0].flag;
+  if (getSparkles(zone, { ...empty, sparkles: { day: 'x', taken: [first] } }, 'x').some((p) => p.flag === first)) problems.push(`${zone}: brilho volta no mesmo dia`);
+  if (getSparkleReward(first, 'x').title !== getSparkleReward(first, 'x').title) problems.push(`${zone}: prêmio muda no mesmo dia`);
+}
 
 if (problems.length > 0) {
   console.error(`Problemas nos mapas:\n${problems.join('\n')}`);

@@ -126,6 +126,15 @@
 - **Corrigido:** o Atendente Lucas oferecia os pedidos da Lina.
 - `npm run test:mapas` confere também as cenas e a ordem dos duelos.
 
+### 21. Vila Porto maior: quadra, enseada e gruta (29/12/2026, parte da issue #25)
+- **Mapa 16 tiles mais largo para leste**, sem mudar nenhuma posição antiga.
+- **Quadra da Vila:** lugar de duelo da primeira cidade. O Léo fica nela e o objetivo inicial aponta para lá. É o local previsto para o torneio de iniciantes (#27).
+- **Regra para as cidades:** duelo casual acontece ao ar livre, onde a pessoa estiver; duelo importante acontece em lugar próprio (quadra, ringue ou arena).
+- **Gruta da Maré:** baú, desenhos na parede, pesca e uma porta selada que abre com a peça de metal da praia. Atrás dela fica a Câmara antiga, com dois registros no Diário e uma carta.
+- **O mapa do Juca:** pedido com enigma e tesouro enterrado (`hidden` em `questData.ts`; sai com `E`).
+- **Brilhos no chão:** mudam a cada dia na vila, na Rota 1, no Bosque e na gruta. Dão DP ou uma carta comum.
+- `npm run test:mapas` confere brilhos, passagens fechadas e tesouros.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

@@ -369,7 +369,7 @@ export const ALL_NPCS: NpcDuelistDef[] = [
     },
     rewardDpFirst: 900,
     rewardDpRepeat: 350,
-    quoteIntro: 'Oito insígnias, igual a você! Eu falei que alcançava. Lembra do nosso primeiro duelo, na praça? Este vale a final!',
+    quoteIntro: 'Oito insígnias, igual a você! Eu falei que alcançava. Lembra do nosso primeiro duelo, na quadra? Este vale a final!',
     quotePlayerWin: 'Perdi… Que raiva! E que duelo! Vai lá e ganha do Órion, senão eu nunca mais te perdoo.',
     quotePlayerLose: 'Ganhei?! Não, espera, assim não tem graça. Pedi outra partida para a juíza. Vai, de novo!',
     quoteReturn: 'Tá, já passou. Mais ou menos. Agora eu grito o seu nome na final até perder a voz!',

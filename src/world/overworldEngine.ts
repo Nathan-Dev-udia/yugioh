@@ -11,7 +11,9 @@ import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSpri
 import { NPC_APPEARANCES } from './npcAppearances.ts';
 import type { LinePhase } from '../game/fishing.ts';
 import { getWater } from './fishData.ts';
+import { drawStoneSlab } from './caveArt.ts';
 import { getLoreTalk, getRelicPickups } from './loreData.ts';
+import { getSparkles } from './sparkleData.ts';
 import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
@@ -26,6 +28,7 @@ import {
   type MapChest,
   type MapNpcSpawn,
   type MapShopKeeper,
+  type MapExit,
   type MapSign,
   type MapThing,
   type MapTownsfolk,
@@ -44,6 +47,7 @@ export type InteractionEvent =
   | { kind: 'pickup'; pickup: QuestPickup }
   | { kind: 'water' }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
+  | { kind: 'sealed_exit'; seal: NonNullable<MapExit['seal']> }
   | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
 
 export interface OverworldCallbacks {
@@ -210,7 +214,7 @@ export class OverworldEngine {
 
   private refreshQuests(): void {
     const { town, save } = this;
-    this.pickups = [...getPickups(town.nodeId, save), ...getRelicPickups(town.nodeId, save)];
+    this.pickups = [...getPickups(town.nodeId, save), ...getRelicPickups(town.nodeId, save), ...getSparkles(town.nodeId, save)];
     this.wanted.clear();
     const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
     if (town.shopKeeper?.name === 'Lina') ids.push(LINA_ID);
@@ -370,13 +374,18 @@ export class OverworldEngine {
   }
 
   /** Carta caída no chão, com um brilho que chama a atenção. */
-  private drawPickup(tileX: number, tileY: number, look?: 'metal'): void {
+  private drawPickup(tileX: number, tileY: number, look?: QuestPickup['look']): void {
     const ctx = this.ctx;
     const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
       ctx.fillStyle = color;
       ctx.fillRect(tileX * TILE_SIZE + dx / 2, tileY * TILE_SIZE + dy / 2, w / 2, h / 2);
     };
-    if (look === 'metal') {
+    if (look === 'brilho') {
+      // Só um pontinho no chão, com a mesma estrela dos outros achados
+      rect(20, 14, 6, 2, 'rgba(15, 25, 35, 0.25)');
+      rect(22, 11, 3, 3, '#ffd166');
+      ctx.translate(0, 3);
+    } else if (look === 'metal') {
       // Só uma ponta aparece; o resto está enterrado
       rect(8, 23, 16, 3, 'rgba(90, 60, 25, 0.35)');
       rect(11, 14, 10, 10, '#2b2440');
@@ -394,10 +403,33 @@ export class OverworldEngine {
     }
     const t = (this.elapsed * 1.4 + tileX * 0.37) % 1;
     const arm = [1, 3, 5, 3, 1, 0, 0, 0][Math.floor(t * 8)];
-    if (arm === 0) return;
-    rect(23 - arm, 7, arm * 2 + 1, 1, '#fffbe0');
-    rect(23, 7 - arm, 1, arm * 2 + 1, '#fffbe0');
-    if (arm > 1) rect(22, 6, 3, 3, '#ffffff');
+    if (arm > 0) {
+      rect(23 - arm, 7, arm * 2 + 1, 1, '#fffbe0');
+      rect(23, 7 - arm, 1, arm * 2 + 1, '#fffbe0');
+      if (arm > 1) rect(22, 6, 3, 3, '#ffffff');
+    }
+    if (look === 'brilho') ctx.translate(0, -3);
+  }
+
+  /** Escuro da gruta: a luz do jogador abre em degraus, sem degradê. */
+  private drawDarkness(): void {
+    const { ctx } = this;
+    const cx = this.snap(this.px * TILE_SIZE + TILE_SIZE / 2);
+    const cy = this.snap(this.py * TILE_SIZE + TILE_SIZE / 2 - 4);
+    const flicker = Math.sin(this.elapsed * 5) > 0.3 ? 1 : 0;
+    const [left, top] = [this.camX - 2, this.camY - 2];
+    const [right, bottom] = [left + this.viewW / this.scale + 4, top + this.viewH / this.scale + 4];
+    ctx.fillStyle = 'rgba(10, 7, 22, 0.3)';
+    for (const radius of [44, 62, 84]) {
+      const r = radius + flicker;
+      ctx.fillRect(left, top, right - left, Math.max(0, cy - r - top));
+      ctx.fillRect(left, cy + r, right - left, Math.max(0, bottom - cy - r));
+      for (let dy = -r; dy < r; dy += 2) {
+        const half = Math.round(Math.sqrt(Math.max(0, r * r - (dy + 1) ** 2)) / 2) * 2;
+        ctx.fillRect(left, cy + dy, Math.max(0, cx - half - left), 2);
+        ctx.fillRect(cx + half, cy + dy, Math.max(0, right - cx - half), 2);
+      }
+    }
   }
 
   /** Folhas caindo devagar por cima de tudo; a posição sai do tempo, sem guardar estado. */
@@ -719,7 +751,8 @@ export class OverworldEngine {
       this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
       return;
     }
-    const pickup = this.findPickupAt(fx, fy);
+    const buried = this.findPickupAt(this.targetX, this.targetY);
+    const pickup = this.findPickupAt(fx, fy) ?? (buried?.spot.hidden ? buried : undefined);
     if (pickup) {
       this.callbacks.onInteract({ kind: 'pickup', pickup });
       return;
@@ -750,7 +783,16 @@ export class OverworldEngine {
     if (door && isOpenDoor(this.town, fx, fy)) this.tryUseExit(door.targetNodeId);
   }
 
+  private isSealed(exit: MapExit): boolean {
+    return exit.seal !== undefined && !this.save.storyFlags.includes(exit.seal.flag);
+  }
+
   private tryUseExit(targetNodeId: string): void {
+    const sealed = this.town.exits.find((ex) => ex.targetNodeId === targetNodeId && this.isSealed(ex));
+    if (sealed?.seal) {
+      this.callbacks.onInteract({ kind: 'sealed_exit', seal: sealed.seal });
+      return;
+    }
     const target = getNodeById(targetNodeId);
     if (target && !isNodeUnlocked(target, this.save)) {
       this.callbacks.onInteract({
@@ -781,6 +823,11 @@ export class OverworldEngine {
 
     const exit = this.town.exits.find((ex) => ex.x === nx && ex.y === ny);
     if (exit) {
+      if (this.isSealed(exit)) {
+        this.keys.clear();
+        this.tryUseExit(exit.targetNodeId);
+        return;
+      }
       const target = getNodeById(exit.targetNodeId);
       if (target && !isNodeUnlocked(target, this.save)) {
         this.callbacks.onInteract({
@@ -821,7 +868,7 @@ export class OverworldEngine {
           this.tryUseExit(exit.targetNodeId);
         }
         const pickup = this.findPickupAt(this.px, this.py);
-        if (pickup) this.callbacks.onInteract({ kind: 'pickup', pickup });
+        if (pickup && !pickup.spot.hidden) this.callbacks.onInteract({ kind: 'pickup', pickup });
       }
     } else if (!this.paused) {
       if (this.keys.has('w') || this.keys.has('arrowup')) this.tryStartStep('up');
@@ -896,6 +943,19 @@ export class OverworldEngine {
     const arrowBob = Math.round(Math.sin(this.elapsed * 5) * 1.5);
     for (const ex of this.town.exits) {
       const door = isOpenDoor(this.town, ex.x, ex.y);
+      if (this.isSealed(ex)) {
+        entities.push({
+          y: ex.y,
+          draw: () => {
+            ctx.save();
+            ctx.translate(ex.x * TILE_SIZE, ex.y * TILE_SIZE);
+            ctx.scale(0.5, 0.5);
+            drawStoneSlab(ctx);
+            ctx.restore();
+          },
+        });
+        continue;
+      }
       const up = door || ex.y === 0;
       if (!up && ex.y !== this.rows - 1) continue;
       const tx = ex.x * TILE_SIZE + TILE_SIZE / 2;
@@ -949,7 +1009,7 @@ export class OverworldEngine {
       });
     }
 
-    for (const { spot, look } of this.pickups) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y, look) });
+    for (const { spot, look } of this.pickups.filter((p) => !p.spot.hidden)) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y, look) });
 
     // Jogador
     entities.push({
@@ -1013,6 +1073,7 @@ export class OverworldEngine {
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw(ctx, this.elapsed);
     if (this.scene && this.town.biome === 'forest') this.drawFallingLeaves();
+    if (this.town.scene?.interior === 'gruta') this.drawDarkness();
 
     ctx.restore();
     this.callbacks.onFrame?.(this.town.nodeId, this.px, this.py, this.elapsed);

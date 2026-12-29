@@ -12,6 +12,7 @@ import {
   isNodeUnlocked,
   loadProgress,
   markStoryFlag,
+  takeSparkle,
   recordCatch,
   sellFish,
   setCurrentNode,
@@ -24,6 +25,7 @@ import { openCurtain } from './game/curtain.ts';
 import { startFishing } from './game/fishing.ts';
 import { openOptions } from './game/options.ts';
 import { MusicPlayer } from './game/music.ts';
+import { getSparkleReward, sparkleDay } from './world/sparkleData.ts';
 import { zoneTrack } from './game/musicData.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { getNews, getStandings } from './world/newsData.ts';
@@ -303,7 +305,7 @@ function goFishing(): void {
   if (!water) return;
   if (!hasRod(save)) {
     playClick();
-    showDialog({ title: 'Mar', text: 'Dá para ver uns peixes passando perto do píer. Com uma vara de pesca, quem sabe…' });
+    showDialog({ title: 'Mar', text: 'Dá para ver uns peixes passando. Com uma vara de pesca, quem sabe…' });
     return;
   }
   const { fish, size } = rollFish(water);
@@ -533,6 +535,20 @@ function handleInteraction(event: InteractionEvent): void {
     }
     case 'thing': {
       playClick();
+      const { flag, reward } = event.thing;
+      if (flag && !save.storyFlags.includes(flag)) {
+        save = markStoryFlag(flag, reward && { dp: reward.dp, cardIds: reward.cardId ? [reward.cardId] : [] });
+        overworld.syncSave(save);
+        renderHud();
+        showDialog({ title: event.thing.title, tag: 'Guardado no Diário', text: event.thing.text, secondaryLabel: reward ? 'Próximo →' : undefined });
+        if (reward) {
+          afterDialog = () => {
+            playItemGet();
+            showDialog({ title: reward.title, tag: 'Carta recebida', text: reward.text, cardId: reward.cardId });
+          };
+        }
+        break;
+      }
       showDialog({
         title: event.thing.title,
         text: event.thing.text,
@@ -558,7 +574,30 @@ function handleInteraction(event: InteractionEvent): void {
     case 'water':
       goFishing();
       break;
+    case 'sealed_exit': {
+      const { seal } = event;
+      const opens = save.storyFlags.includes(seal.needs);
+      if (opens) {
+        save = markStoryFlag(seal.flag);
+        overworld.syncSave(save);
+        playItemGet();
+      } else {
+        playClick();
+      }
+      showDialog({ title: 'Porta de pedra', text: opens ? seal.opens : seal.closed });
+      break;
+    }
     case 'pickup': {
+      if (event.pickup.look === 'brilho') {
+        const day = sparkleDay();
+        const reward = getSparkleReward(event.pickup.flag, day);
+        save = takeSparkle(day, event.pickup.flag, reward);
+        overworld.syncSave(save);
+        renderHud();
+        playItemGet();
+        showDialog({ title: reward.title, tag: 'Achado', text: reward.text, cardId: reward.cardId });
+        break;
+      }
       const { flag, spot, itemName, count, total } = event.pickup;
       save = markStoryFlag(flag);
       overworld.syncSave(save);
@@ -566,8 +605,8 @@ function handleInteraction(event: InteractionEvent): void {
       playItemGet();
       showDialog({
         title: itemName,
-        tag: total ? `${count} de ${total}` : 'Guardada no Diário',
-        text: total && count === total ? `${spot.text} Era a última! Hora de devolver todas.` : spot.text,
+        tag: spot.hidden ? 'Tesouro' : total ? `${count} de ${total}` : 'Guardada no Diário',
+        text: total && total > 1 && count === total ? `${spot.text} Era a última! Hora de devolver todas.` : spot.text,
       });
       break;
     }

@@ -72,6 +72,9 @@ export interface MapThing {
   action?: { label: string; href: string };
   /** Também oferece notícias e tutorial */
   computer?: boolean;
+  /** Marca do save ao olhar pela primeira vez, e o que se ganha com isso */
+  flag?: string;
+  reward?: { dp: number; cardId?: number; title: string; text: string };
 }
 
 export interface MapExit {
@@ -79,6 +82,8 @@ export interface MapExit {
   y: number;
   targetNodeId: string;
   label: string;
+  /** Passagem fechada: abre (e marca `flag`) para quem tem `needs` */
+  seal?: { flag: string; needs: string; closed: string; opens: string };
 }
 
 export interface MapChest {
@@ -146,6 +151,11 @@ export const PROP_WIDTH = {
   panelas: 0,
   'tapete-verde': 0,
   luneta: 1,
+  // Gruta
+  desenhos: 0,
+  'vao-pedra': 0,
+  'marcas-chao': 0,
+  estela: 2,
 } as const;
 
 /** Objetos do cenário LPC. Nas casas, (x, y) é o tile do canto superior esquerdo do desenho. */
@@ -167,7 +177,7 @@ export interface TownMapDef {
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
     /** Cômodo fechado: sem vento nem pássaros. O valor escolhe piso e paredes em `interiorArt.ts` */
-    interior?: 'loja' | 'casa' | 'vizinha';
+    interior?: 'loja' | 'casa' | 'vizinha' | 'gruta';
   };
   grid: string[];
   spawn: { x: number; y: number };
@@ -198,37 +208,41 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         { kind: 'caixote', x: 12, y: 18 },
         { kind: 'caixote', x: 18, y: 18 },
         { kind: 'luneta', x: 16, y: 22 },
+        { kind: 'ringue', x: 35, y: 4 },
+        { kind: 'poste', x: 33, y: 10 },
+        { kind: 'poste', x: 44, y: 10 },
+        { kind: 'poste', x: 32, y: 5 },
       ],
     },
     grid: [
-      'tTtTtTtTtTtTtTtEEtTtTtTtTtTtTtTt',
-      'TtTtTtTtTtTtTtt::ttTtTtTtTtTtTtT',
-      'Tt.............::.............tT',
-      'tT...HHHH......::....PPPPPP...Tt',
-      'Tt...HHHH......::..T.PPPPPP...tT',
-      'tT...HHHHf.T...::....PPPPPP.Y.Tt',
-      'Tt...hhdhff..s.::...fppppbp...tT',
-      'tTY.rs.:.....::::::..r...:.r..Tt',
-      'Tt.....:::::::::::::::::::..T.tT',
-      'tT..........::::::::..........Tt',
-      'Tt.HHHHHH...::::::::FFFFFFFFo.tT',
-      'tT.HHHHHH...::::::::FRf..fRF..Tt',
-      'Tt.HHHHHH....::::::.Fff..ffF..tT',
-      'tT.HHHHHHf.....::...FRf..fRF..Tt',
-      'Tt.hdhh...r.T..::...FFF..FFF..tT',
-      'tT.r:::::::::::::.T...........Tt',
-      'Ttf............::..........ff.tT',
-      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaa',
-      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaa',
-      '~~~~~~aaaaaaaaakkaaaaaaaaaaaaaaa',
-      '~~~~~~~~~~~~~~~BB~~~~~~~~~aaaaaa',
-      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~',
-      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~',
-      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
-      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      'tTtTtTtTtTtTtTtEEtTtTtTtTtTtTtTttTtTtTtTtTtTtTtT',
+      'TtTtTtTtTtTtTtt::ttTtTtTtTtTtTtTTtTtTtTtTtTtTtTt',
+      'Tt.............::.............tT..............tT',
+      'tT...HHHH......::....PPPPPP...Tt..FFFFFFFFFFFFTt',
+      'Tt...HHHH......::..T.PPPPPP...tT..F::::::::::FtT',
+      'tT...HHHHf.T...::....PPPPPP.Y.Tt..F::::::::::FTt',
+      'Tt...hhdhff..s.::...fppppbp...tT.::::::::::::FtT',
+      'tTY.rs.:.....::::::..r...:.r..Tt.:F::::::::::FTt',
+      'Tt.....:::::::::::::::::::::::::::F::::::::::FtT',
+      'tT..........::::::::..........Tt..FFFF.::.FFFFTt',
+      'Tt.HHHHHH...::::::::FFFFFFFFo.tT.....s.::.....tT',
+      'tT.HHHHHH...::::::::FRf..fRF..Tt#######==#######',
+      'Tt.HHHHHH....::::::.Fff..ffF..tT#######==#######',
+      'tT.HHHHHHf.....::...FRf..fRF..Tt#######==###C###',
+      'Tt.hdhh...r.T..::...FFF..FFF..tT.......::...:.tT',
+      'tT.r:::::::::::::.T...........Tt.f.....::::::.Tt',
+      'Ttf............::..........ff.tT.......::...f.tT',
+      'aaaaaaaaaaoaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      'aaaoaaaaaaaaaaakkaaaaaaaaaaaaoaaaaaaoaaaoaaaaaaa',
+      '~~~~~~aaaaaaaaakkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~aaaaaaaaaaaaaaaaaaa~~~',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~~~~aaaaaaaa~~~~~',
+      '~~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     ],
     spawn: { x: 15, y: 10 },
-    npcs: [{ id: 'novato-leo', x: 12, y: 9, facing: 'right', maxBadges: 7 }],
+    npcs: [{ id: 'novato-leo', x: 39, y: 5, facing: 'down', maxBadges: 7 }],
     townsfolk: [
       {
         id: 'folk-porto-1',
@@ -279,6 +293,24 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
         quote: 'Na maré baixa, esta praia vive mostrando coisas novas.',
         maxBadges: 2,
       },
+      {
+        id: 'folk-porto-5',
+        x: 42,
+        y: 10,
+        facing: 'left',
+        name: 'Seu Otto',
+        role: 'Zelador da quadra',
+        quote: 'Esta quadra é mais velha que o píer. Aqui se joga de dia, de noite e na chuva. Só não vale pisar na linha!',
+      },
+      {
+        id: 'folk-porto-6',
+        x: 42,
+        y: 16,
+        facing: 'up',
+        name: 'Ana',
+        role: 'Catadora de conchas',
+        quote: 'Sai um vento gelado daquela gruta, sentiu? Meu irmão jura que lá dentro tem uma porta sem maçaneta.',
+      },
     ],
     things: [
       { x: 16, y: 22, title: 'Luneta', text: 'Lá longe, no meio da água, dá para ver as luzes da Ilha do Grande Torneio.' },
@@ -286,6 +318,7 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
     signs: [
       { x: 13, y: 6, text: 'Vila Porto das Cartas — Ao norte fica a Rota 1 (Trilha da Brisa).' },
       { x: 5, y: 7, text: 'Casa de {nome}.' },
+      { x: 37, y: 10, text: 'Quadra da Vila. Aberta a qualquer hora. A escada leva à enseada.' },
     ],
     chests: [
       { id: 'chest-porto-1', x: 28, y: 18, rewardDp: 100, label: 'Baú da Praia' },
@@ -296,6 +329,109 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       { x: 25, y: 6, targetNodeId: 'loja-porto', label: 'Loja da Lina' },
       { x: 7, y: 6, targetNodeId: 'casa-jogador', label: 'Sua casa' },
       { x: 4, y: 14, targetNodeId: 'casa-vizinha', label: 'Casa da Dona Cida' },
+      { x: 44, y: 13, targetNodeId: 'gruta-mare', label: 'Gruta da Maré' },
+    ],
+  },
+
+  'gruta-mare': {
+    nodeId: 'gruta-mare',
+    biome: 'shadow',
+    displayName: 'Gruta da Maré',
+    displaySubtitle: 'Vila Porto das Cartas',
+    scene: {
+      interior: 'gruta',
+      props: [{ kind: 'desenhos', x: 5, y: 2 }, { kind: 'vao-pedra', x: 13, y: 2 }],
+    },
+    grid: [
+      'wwwwwwwwwwwwwwwwww',
+      'wwwwwwwwwwwwwwwwww',
+      'wwwwwwwwwwwwwDwwww',
+      'wwww::::wwww::::ww',
+      'www:::::::::::::ww',
+      'ww::::::::::o:::ww',
+      'ww:::~~~~::::::www',
+      'ww::~~~~~~::::wwww',
+      'ww::~~~~~~:::wwwww',
+      'www::~~~~::::wwwww',
+      'wwww:::::::::wwwww',
+      'wwwwwww:::wwwwwwww',
+      'wwwwwwww:wwwwwwwww',
+      'wwwwwwwwEwwwwwwwww',
+    ],
+    spawn: { x: 8, y: 11 },
+    npcs: [],
+    signs: [],
+    things: [
+      {
+        x: 5,
+        y: 2,
+        width: 2,
+        title: 'Desenhos na parede',
+        text: 'Dois retângulos riscados na pedra. Em um, uma ave de asas abertas. No outro, um barco com oito pessoas. A água nunca chegou até aqui para apagar.',
+        flag: 'historia/gruta',
+      },
+    ],
+    chests: [{ id: 'chest-gruta-1', x: 3, y: 9, rewardDp: 120, label: 'Baú da Gruta' }],
+    exits: [
+      { x: 8, y: 13, targetNodeId: 'porto-inicial', label: 'Enseada' },
+      {
+        x: 13,
+        y: 2,
+        targetNodeId: 'camara-antiga',
+        label: 'Câmara antiga',
+        seal: {
+          flag: 'historia/porta-da-gruta',
+          needs: 'historia/peca-da-areia',
+          closed: 'Uma laje lisa, sem maçaneta. No meio há um encaixe do tamanho da palma da mão, com um dos lados quebrado.',
+          opens: 'A peça de metal da praia entra no encaixe, com lado quebrado e tudo. Alguma coisa pesada se move dentro da parede, e a laje desce.',
+        },
+      },
+    ],
+  },
+
+  'camara-antiga': {
+    nodeId: 'camara-antiga',
+    biome: 'shadow',
+    displayName: 'Câmara antiga',
+    displaySubtitle: 'Gruta da Maré',
+    scene: {
+      interior: 'gruta',
+      props: [{ kind: 'marcas-chao', x: 4, y: 5 }, { kind: 'estela', x: 5, y: 3 }],
+    },
+    grid: [
+      'wwwwwwwwwwww',
+      'wwwwwwwwwwww',
+      'wwwwwwwwwwww',
+      'ww::::::::ww',
+      'ww::::::::ww',
+      'ww::::::::ww',
+      'ww::::::::ww',
+      'www::::::www',
+      'wwwww::wwwww',
+      'wwwwwEEwwwww',
+    ],
+    spawn: { x: 5, y: 7 },
+    npcs: [],
+    signs: [],
+    things: [
+      {
+        x: 5,
+        y: 3,
+        width: 2,
+        title: 'Pedra gravada',
+        text: 'Uma figura segura um escudo dentro de um retângulo. Embaixo há oito riscos, e no chão, oito marcas que apontam para fora.',
+        flag: 'historia/camara',
+        reward: {
+          cardId: 32012842,
+          dp: 0,
+          title: 'Escudo do Milênio',
+          text: 'Atrás da pedra, embrulhada em couro seco, havia uma carta. Uma carta comum, de hoje. Então alguém já esteve aqui antes de você… e deixou isto.',
+        },
+      },
+    ],
+    exits: [
+      { x: 5, y: 9, targetNodeId: 'gruta-mare', label: 'Gruta da Maré' },
+      { x: 6, y: 9, targetNodeId: 'gruta-mare', label: 'Gruta da Maré' },
     ],
   },
 
@@ -1423,6 +1559,7 @@ export function isSolidTile(ch: string): boolean {
     ch === 'T' ||
     ch === 'o' ||
     ch === '#' ||
+    ch === 'C' ||
     ch === 's' ||
     ch === 'H' ||
     ch === 'h' ||
@@ -1450,7 +1587,7 @@ export function isPropAt(town: TownMapDef, x: number, y: number): boolean {
 
 /** Porta que leva a um interior: a casa bloqueia, mas por ela dá para entrar. */
 export function isOpenDoor(town: TownMapDef, x: number, y: number): boolean {
-  return 'bdD'.includes(town.grid[y]?.[x] ?? ' ') && town.exits.some((ex) => ex.x === x && ex.y === y);
+  return 'bdDC'.includes(town.grid[y]?.[x] ?? ' ') && town.exits.some((ex) => ex.x === x && ex.y === y);
 }
 
 /** Balcão: dá para conversar com quem está do outro lado. */

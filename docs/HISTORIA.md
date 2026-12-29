@@ -82,6 +82,8 @@ As atividades que alimentam os registros estão em [IDEIAS_DE_MUNDO.md](IDEIAS_D
 - O Aurel só copia o desenho da peça e a devolve. O jogador continua com ela, e isso faz o professor parecer confiável.
 - O Kuriboh fala só na abertura. As falas dele saíram das outras cidades.
 
+- Embaixo da vila há uma câmara do povo antigo, na Gruta da Maré. A peça de metal é a chave dela. Alguém esteve lá há pouco tempo e deixou uma carta: **quem foi continua em aberto**.
+
 ## Decidido nas outras cidades
 - **A passagem segue o duelo de quem a abriu:** só fecha se o Aurel perder. Por isso a história se resolve com um duelo.
 - **Ordem do final:** Malik → Aurel (Santuário) → semifinal com o Léo → final com o Órion (Ilha). Cada um só aceita o duelo depois do anterior. Quem já era campeão em um save antigo continua campeão.

@@ -406,6 +406,13 @@ export function getCurrentObjective(save: SaveData): {
       targetNodeId: 'porto-inicial',
     };
   }
+  if (save.badges.length === 0 && !save.defeatedNpcs.includes('novato-leo')) {
+    return {
+      title: 'Duelo de estreia',
+      detail: 'O Léo espera por você na quadra da vila, a leste da praça.',
+      targetNodeId: 'porto-inicial',
+    };
+  }
   if (save.defeatedNpcs.includes('campeao-orion')) {
     return {
       title: 'Campeão da Liga!',

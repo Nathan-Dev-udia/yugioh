@@ -26,7 +26,7 @@ const NEWS: NewsRule[] = [
   { section: 'Região', title: 'Professor Aurel confirma: paga as escavações', text: '“É por uma boa causa”, disse ele na Cidadela de Ferro. Moradores pedem que ao menos tapem os buracos.', when: (s) => s.badges.length >= 4 },
   { section: 'Região', title: 'Biblioteca da Torre Arcana tranca os livros antigos', text: 'Um visitante tentou sair com documentos sem pedir. Para ler, agora é só com a Mestra Helena por perto.', when: (s) => s.badges.length >= 2 },
   { section: 'Liga', title: 'Mestre Renan entrega a Insígnia da Lâmina a {nome}', text: '“Técnica limpa”, resumiu o Mestre. É a primeira insígnia da temporada para a Vila Porto.', when: beat('mestre-renan') },
-  { section: 'Vila', title: 'Léo garante: “Eu estava só aquecendo”', text: 'Depois de perder para {nome}, ele foi visto treinando sozinho perto da praça.', when: beat('novato-leo') },
+  { section: 'Vila', title: 'Léo garante: “Eu estava só aquecendo”', text: 'Depois de perder para {nome}, ele ficou treinando sozinho na quadra até escurecer.', when: beat('novato-leo') },
   { section: 'Vila', title: 'Loja da Lina ganha mesa de duelo', text: 'O tapete é novo e a disputa pelas cadeiras já começou. Os pacotes ficam nas estantes da entrada.' },
   { section: 'Vila', title: 'Pesquisador passa uns dias na Vila Porto', text: 'O Professor Aurel, conhecido por estudar ruínas, trocou os livros pelo píer. “Vim pelo mar e pelo peixe frito”, brincou.', when: (s) => s.badges.length < 3 },
   { section: 'Liga', title: 'Abertas as inscrições para a Liga dos Duelos', text: 'São oito Mestres e oito insígnias. O primeiro desafio fica no Bosque da Lâmina, ao norte pela Rota 1.' },

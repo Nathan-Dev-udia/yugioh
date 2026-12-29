@@ -53,6 +53,8 @@ export interface SaveData {
   storyFlags: string[];
   /** Por peixe: total pescado, quantos estão no balde e o maior, em cm */
   fish: Record<string, FishCount>;
+  /** Brilhos já pegos hoje; em outro dia a lista recomeça */
+  sparkles: { day: string; taken: string[] };
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
   player: PlayerProfile | null;
 }
@@ -104,6 +106,7 @@ export function createDefaultSave(): SaveData {
     equippedPlaymat: 'cyber-teal',
     storyFlags: [],
     fish: {},
+    sparkles: { day: '', taken: [] },
     player: null,
   };
 }
@@ -161,6 +164,7 @@ export function loadProgress(): SaveData {
       equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
       equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
       storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
+      sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
       fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
       player: normalizeProfile(parsed.player),
     };
@@ -252,6 +256,18 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
 }
 
 const MAP_RETURN_KEY = 'yugi_mapa_posicao';
+
+/** Pega um brilho do chão; devolve o save sem mudar nada se ele já foi pego. */
+export function takeSparkle(day: string, id: string, reward: { dp: number; cardId?: number }): SaveData {
+  const data = loadProgress();
+  if (data.sparkles.day !== day) data.sparkles = { day, taken: [] };
+  if (data.sparkles.taken.includes(id)) return data;
+  data.sparkles.taken.push(id);
+  data.dp += reward.dp;
+  if (reward.cardId) addCardsToCollection(data, [reward.cardId]);
+  saveProgress(data);
+  return data;
+}
 
 export interface MapSpot {
   zone: string;
