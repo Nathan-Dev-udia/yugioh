@@ -2500,3 +2500,46 @@ body.duel-body[data-sleeve='millennium'] .ply-row .mat-card-back {
   color: #e2e8f0;
   margin-top: 0.08rem;
 }
+
+/* ============================================================
+   Cenário do lugar do duelo atrás do tabuleiro (`duelBackdrop.ts`)
+   ============================================================ */
+.duel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: brightness(0.72) saturate(0.9);
+}
+
+/* Sem isto, o `z-index: -1` do cenário cairia atrás do fundo do body */
+.has-backdrop {
+  isolation: isolate;
+}
+
+/* O tapete precisa ser mais fechado para as cartas não brigarem com o cenário */
+.has-backdrop .mat-plane {
+  background-color: rgba(9, 20, 36, 0.78);
+}
+
+/* Com o cenário no fundo, a cor do tapete comprado aparece nele mesmo */
+.has-backdrop[data-playmat='arcane-sanctum'] .mat-plane { background: rgba(52, 22, 88, 0.88); }
+.has-backdrop[data-playmat='dragon-peak'] .mat-plane { background: rgba(84, 38, 22, 0.88); }
+.has-backdrop[data-playmat='golden-temple'] .mat-plane { background: rgba(78, 62, 18, 0.88); }
+.has-backdrop[data-playmat='shadow-domain'] .mat-plane { background: rgba(10, 62, 48, 0.88); }
+
+.hud-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hud-avatar:has(img) {
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  background: #6fa35a;
+}

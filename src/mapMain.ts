@@ -33,6 +33,7 @@ import {
   RELIC_FRAGMENTS,
   type StoryEventDef,
 } from './world/storyData.ts';
+import { finishFlag, getQuestLog, getQuestQuote, getQuestTalk, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
 import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
@@ -47,7 +48,7 @@ root.innerHTML = `
     <div class="town-banner" id="town-banner"></div>
     <div class="map-stats-bar" id="map-stats-bar"></div>
   </header>
-  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Relíquias • O: Opções</div>
+  <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Diário • O: Opções</div>
   <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
     <div class="minimap-head">
       <span id="minimap-label">Região</span>
@@ -70,6 +71,8 @@ const mapFade = root.querySelector<HTMLDivElement>('#map-fade')!;
 const minimapLabel = root.querySelector<HTMLSpanElement>('#minimap-label')!;
 const minimapCard = root.querySelector<HTMLButtonElement>('#minimap-card')!;
 const minimap = new MinimapCanvas(root.querySelector<HTMLCanvasElement>('#minimap-canvas')!);
+
+const SHOP_HREF = '/deck.html?tab=shop&from=mapa';
 
 let save: SaveData = loadProgress();
 let regionOpen = false;
@@ -131,10 +134,13 @@ function renderHud(): void {
     : zone.displaySubtitle ?? 'Estrada entre cidades';
 
   const obj = getCurrentObjective(save);
+  const open = getQuestLog(save).filter((q) => !q.finished);
+  const step = open[0]?.steps.find((s) => !s.done)?.text;
   townBanner.innerHTML = `
     <h1>${escapeHtml(displayName)}</h1>
     <p>${escapeHtml(displaySub)}</p>
     <div class="objective-strip"><strong>Objetivo:</strong> ${escapeHtml(obj.title)}</div>
+    ${step ? `<div class="objective-strip quest"><strong>Pedido:</strong> ${escapeHtml(step)}${open.length > 1 ? ` (+${open.length - 1})` : ''}</div>` : ''}
   `;
   minimapLabel.textContent = displayName;
 
@@ -143,7 +149,7 @@ function renderHud(): void {
     <span class="badge badge-warn">Relíquias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
     <span class="badge">Cartas: ${uniqueOwned} / 136</span>
-    <button type="button" class="btn btn-sm" id="btn-open-journal" title="Diário da Liga [J]">Relíquias [J]</button>
+    <button type="button" class="btn btn-sm" id="btn-open-journal" title="Pedidos e relíquias [J]">Diário [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
     <button type="button" class="btn btn-sm" id="btn-map-options">Opções [O]</button>
     <a class="btn btn-sm" href="/">← Menu</a>
@@ -204,6 +210,62 @@ function receiveDuelDisk(): void {
   };
 }
 
+/** Encadeia falas; `onEnd` roda depois da última, mesmo se fecharem com Esc. */
+function playLines(lines: { speaker: string; text: string }[], onEnd?: () => void): void {
+  const [line, ...rest] = lines;
+  if (!line) {
+    onEnd?.();
+    return;
+  }
+  playClick();
+  const more = rest.length > 0 || onEnd !== undefined;
+  showDialog({ title: line.speaker, text: `“${line.text}”`, secondaryLabel: more ? 'Próximo →' : undefined });
+  if (more) afterDialog = () => playLines(rest, onEnd);
+}
+
+/** Aceitar, cumprir uma etapa ou encerrar o pedido de um morador. */
+function runQuestTalk(talk: QuestTalk): void {
+  const { quest } = talk;
+  const keep = (flag: string, reward?: { dp: number; cardIds: number[] }): void => {
+    save = markStoryFlag(flag, reward);
+    overworld.syncSave(save);
+    renderHud();
+  };
+  if (talk.kind === 'offer') {
+    playClick();
+    showDialog({
+      title: quest.giverName,
+      tag: 'Pedido',
+      text: `“${quest.offer}”`,
+      secondaryLabel: 'Agora não',
+      extras: [
+        ...(quest.giverId === LINA_ID ? [{ label: 'Ver pacotes', href: SHOP_HREF }] : []),
+        {
+          label: 'Pode deixar!',
+          main: true,
+          onClick: () => {
+            keep(startFlag(quest));
+            playLines([{ speaker: quest.giverName, text: quest.accepted }]);
+          },
+        },
+      ],
+    });
+    return;
+  }
+  if (talk.kind === 'task') {
+    // Guarda antes de conversar: fechar no meio não perde a entrega
+    keep(talk.flag);
+    playLines(talk.lines);
+    return;
+  }
+  const { dp, cardId, text } = quest.reward;
+  keep(finishFlag(quest), { dp, cardIds: cardId ? [cardId] : [] });
+  playLines(quest.finish, () => {
+    playItemGet();
+    showDialog({ title: quest.title, tag: 'Pedido concluído', text, cardId });
+  });
+}
+
 /** Botão que segue a conversa: o último, seja "Próximo", "Fechar" ou "Desafiar". */
 function getDialogAction(): HTMLElement | undefined {
   return [...dialogLayer.querySelectorAll<HTMLElement>('.ds-dialog-actions .btn')].pop();
@@ -262,13 +324,15 @@ function showDialog(opts: {
   primaryLabel?: string;
   primaryHref?: string;
   /** Mais opções, entre "Fechar" e a principal */
-  extras?: { label: string; href?: string; onClick?: () => void }[];
+  extras?: { label: string; href?: string; main?: boolean; onClick?: () => void }[];
+  /** Mostra esta carta no lugar do retrato */
+  cardId?: number;
   secondaryLabel?: string;
 }): void {
   overworld.setPaused(true);
   dialogLayer.innerHTML = `
     <div class="ds-dialog" role="dialog">
-      ${portraitHtml(opts.title)}
+      ${opts.cardId ? `<img class="ds-dialog-portrait card" src="/cards/${opts.cardId}.jpg" alt="" />` : portraitHtml(opts.title)}
       <div class="ds-dialog-head">
         <span class="ds-dialog-name">${escapeHtml(opts.title)}</span>
         ${opts.tag ? `<span class="badge badge-warn">${escapeHtml(opts.tag)}</span>` : ''}
@@ -276,7 +340,7 @@ function showDialog(opts: {
       <p class="ds-dialog-text">${escapeHtml(opts.text)}</p>
       <div class="ds-dialog-actions">
         <button type="button" class="btn btn-sm" id="btn-dialog-close">${escapeHtml(opts.secondaryLabel ?? 'Fechar')}</button>
-        ${(opts.extras ?? []).map((x, i) => (x.href ? `<a class="btn btn-sm" href="${escapeHtml(x.href)}">${escapeHtml(x.label)}</a>` : `<button type="button" class="btn btn-sm" data-extra="${i}">${escapeHtml(x.label)}</button>`)).join('')}
+        ${(opts.extras ?? []).map((x, i) => (x.href ? `<a class="btn btn-sm" href="${escapeHtml(x.href)}">${escapeHtml(x.label)}</a>` : `<button type="button" class="btn ${x.main ? 'btn-primary ' : ''}btn-sm" data-extra="${i}">${escapeHtml(x.label)}</button>`)).join('')}
         ${opts.primaryLabel && opts.primaryHref ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(opts.primaryHref)}">${escapeHtml(opts.primaryLabel)}</a>` : ''}
       </div>
     </div>
@@ -304,6 +368,11 @@ function handleInteraction(event: InteractionEvent): void {
         });
         return;
       }
+      const talk = getQuestTalk(npc.id, save);
+      if (talk) {
+        runQuestTalk(talk);
+        return;
+      }
       const defeated = save.defeatedNpcs.includes(npc.id);
       const reward = defeated ? npc.rewardDpRepeat : npc.rewardDpFirst;
       const tag = defeated
@@ -323,11 +392,16 @@ function handleInteraction(event: InteractionEvent): void {
       break;
     }
     case 'townsfolk': {
+      const talk = getQuestTalk(event.person.id, save);
+      if (talk) {
+        runQuestTalk(talk);
+        return;
+      }
       playClick();
       showDialog({
         title: event.person.name,
         tag: event.person.role,
-        text: `“${event.person.quote}”`,
+        text: `“${getQuestQuote(event.person.id, save) ?? event.person.quote}”`,
       });
       break;
     }
@@ -336,12 +410,17 @@ function handleInteraction(event: InteractionEvent): void {
         receiveDuelDisk();
         return;
       }
+      const talk = getQuestTalk(LINA_ID, save);
+      if (talk) {
+        runQuestTalk(talk);
+        return;
+      }
       showDialog({
         title: event.shop.name,
         tag: 'Loja de Cartas',
         text: `“${event.shop.quote}”`,
         primaryLabel: 'Abrir Loja de Pacotes',
-        primaryHref: '/deck.html?tab=shop&from=mapa',
+        primaryHref: SHOP_HREF,
       });
       break;
     }
@@ -366,6 +445,19 @@ function handleInteraction(event: InteractionEvent): void {
       showDialog({
         title: 'Placa',
         text: event.text.replace('{nome}', save.player?.name ?? 'duelista'),
+      });
+      break;
+    }
+    case 'pickup': {
+      const { flag, spot, itemName, count, total } = event.pickup;
+      save = markStoryFlag(flag);
+      overworld.syncSave(save);
+      renderHud();
+      playItemGet();
+      showDialog({
+        title: itemName,
+        tag: `${count} de ${total}`,
+        text: count === total ? `${spot.text} Era a última! Hora de devolver todas.` : spot.text,
       });
       break;
     }
@@ -506,11 +598,22 @@ function openJournalModal(): void {
     `;
   }).join('');
 
+  const quests = getQuestLog(save);
+  const questsHtml = quests
+    .map(
+      (q) => `
+      <article class="quest-entry ${q.finished ? 'finished' : ''}">
+        <h3>${escapeHtml(q.title)}${q.finished ? ' <span>Concluído</span>' : ''}</h3>
+        ${q.finished ? '' : `<ul>${q.steps.map((s) => `<li class="${s.done ? 'done' : ''}">${escapeHtml(s.text)}</li>`).join('')}</ul>`}
+      </article>`,
+    )
+    .join('');
+
   modalLayer.innerHTML = `
     <div class="region-modal-backdrop" id="journal-backdrop">
       <div class="region-modal journal-modal">
         <div class="region-modal-head">
-          <h2>Diário da Liga &amp; Relíquias Perdidas (${save.badges.length}/8)</h2>
+          <h2>Diário</h2>
           <button type="button" class="btn btn-sm" id="btn-close-journal">Fechar [Esc]</button>
         </div>
         <div class="journal-objective">
@@ -520,6 +623,9 @@ function openJournalModal(): void {
             <div class="muted">${escapeHtml(obj.detail)}</div>
           </div>
         </div>
+        <h2 class="journal-title">Pedidos dos moradores</h2>
+        <div class="quest-list">${questsHtml || '<p>Nenhum pedido por enquanto. Procure quem tem um balão verde com uma carta.</p>'}</div>
+        <h2 class="journal-title">Relíquias (${save.badges.length} de 8)</h2>
         <div class="relic-grid">${fragsHtml}</div>
       </div>
     </div>

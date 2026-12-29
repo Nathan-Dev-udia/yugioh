@@ -94,6 +94,13 @@
 - **Opções** (`src/game/options.ts`): volumes de música, efeitos e ambiente, som geral e controles. Abre pelo menu e no mapa com `[O]`. O volume 7 é o da mixagem original.
 - **Música do menu:** "Before the Great Journey" (`menu.mp3`, faixa `menu` em `musicData.ts`).
 
+### 16. Fundo do duelo pelo lugar e pedidos dos moradores (29/12/2026)
+- **Fundo do duelo** (#6): atrás do tabuleiro aparece o lugar do mapa onde o duelista está (`src/game/duelBackdrop.ts`). Cidades sem cenário LPC usam os tiles antigos. O tapete comprado agora colore o próprio tapete.
+- **Rostos no placar:** o jogador e o duelista aparecem ao lado dos LP; sem personagem definido, ficam as iniciais.
+- **Pedidos dos moradores** (`src/world/questData.ts`): "As encomendas da Lina", "O recado do mar" (Seu Nilo e Tito) e "As cartas da Duda". Balão verde com carta marca quem tem algo a tratar; o andamento fica na barra do topo e no Diário `[J]`.
+- **Para criar outro pedido:** incluir em `QUESTS`, com etapas de conversar, vencer alguém ou achar itens. O progresso usa `storyFlags` (prefixo `pedido/`), e `npm run test:mapas` confere pessoas e lugares.
+- **Próximos passos combinados:** brilhos no chão para explorar, pesca no píer, amizade com moradores e desafio do dia.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

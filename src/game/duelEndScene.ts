@@ -7,9 +7,9 @@ import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts'
 import { composeSheet, drawFrame } from '../character/characterSprite.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
 import { NPC_APPEARANCES } from '../world/npcAppearances.ts';
-import { CHAR_TO_TILE } from '../world/overworldEngine.ts';
+import { drawGround } from './duelBackdrop.ts';
 import type { Facing } from '../world/pixelSprites.ts';
-import { getBiomeTiles, TILE_SIZE } from '../world/pixelTiles.ts';
+import { TILE_SIZE } from '../world/pixelTiles.ts';
 import { getTownMap, isWalkable, type TownMapDef } from '../world/townMaps.ts';
 import { buildTownScene, type TownScene } from '../world/townScene.ts';
 
@@ -82,7 +82,6 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
   const cols = town.grid[0].length;
   const rows = town.grid.length;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const tiles = getBiomeTiles(town.biome);
   const started = performance.now();
   let scene: TownScene | null = null;
   let playerSheet: HTMLCanvasElement | null = null;
@@ -97,7 +96,8 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
       canvas.width = width;
       canvas.height = height;
     }
-    const time = still ? TURN_AT : (now - started) / 1000;
+    // O relógio do primeiro quadro pode ser anterior à abertura da cena
+    const time = still ? TURN_AT : Math.max(0, now - started) / 1000;
     // Escala par, como no mapa: cada pixel da arte ocupa um número inteiro de pixels da tela
     const scale = 2 * Math.max(2, Math.round(Math.min(width / 300, height / 230)));
     const snap = (v: number): number => Math.round(v * scale) / scale;
@@ -119,16 +119,7 @@ function startScene(canvas: HTMLCanvasElement, info: DuelEndInfo): () => void {
     ctx.scale(scale, scale);
     ctx.translate(-camX, -camY);
 
-    if (scene) {
-      const tide = [0, 1, 2, 1][Math.floor(time * 1.6) % 4];
-      ctx.drawImage(scene.ground[tide], 0, 0, cols * TILE_SIZE, rows * TILE_SIZE);
-    } else {
-      town.grid.forEach((row, y) => {
-        for (let x = 0; x < cols; x++) {
-          ctx.drawImage(tiles[CHAR_TO_TILE[row[x]] ?? 'grass'], x * TILE_SIZE, y * TILE_SIZE);
-        }
-      });
-    }
+    drawGround(ctx, town, scene, time);
 
     const person = (sheet: HTMLCanvasElement | null, spot: Spot, facing: Facing, hop: number): void => {
       if (!sheet) return;

@@ -4,6 +4,7 @@
  *
  * Uso: npm run test:mapas
  */
+import { QUESTS } from '../src/world/questData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
@@ -45,12 +46,22 @@ for (const [id, town] of Object.entries(TOWN_MAPS)) {
     if (!tiles.some((x) => beside(x, t.y))) problems.push(`${id}: objeto inalcançável (${t.title})`);
     if (tiles.some((x) => !blocked(x, t.y))) problems.push(`${id}: objeto sem móvel embaixo (${t.title})`);
   }
+  for (const spot of QUESTS.flatMap((q) => q.tasks.flatMap((t) => t.find?.spots ?? [])).filter((s) => s.zone === id)) {
+    if (!seen.has(`${spot.x},${spot.y}`)) problems.push(`${id}: item de pedido inalcançável (${spot.x}, ${spot.y})`);
+  }
   for (const ex of town.exits) {
     if (!seen.has(`${ex.x},${ex.y}`)) problems.push(`${id}: saída inalcançável (${ex.x}, ${ex.y})`);
     const arrival = getDirectionalSpawn(ex.targetNodeId, id);
     if (!arrival) problems.push(`${id}: ${ex.targetNodeId} não tem saída de volta`);
     else if (!isWalkable(TOWN_MAPS[ex.targetNodeId], arrival.x, arrival.y)) problems.push(`${id}: chegada bloqueada em ${ex.targetNodeId}`);
   }
+}
+
+const everyone = new Set(['lina', ...Object.values(TOWN_MAPS).flatMap((t) => [...t.npcs, ...(t.townsfolk ?? [])].map((p) => p.id))]);
+for (const q of QUESTS) {
+  const people = [q.giverId, ...q.tasks.flatMap((t) => [t.talk?.personId, t.defeat])].filter((p) => p !== undefined);
+  for (const p of people) if (!everyone.has(p)) problems.push(`pedido ${q.id}: ${p} não está em nenhum mapa`);
+  for (const t of q.tasks) for (const s of t.find?.spots ?? []) if (!TOWN_MAPS[s.zone]) problems.push(`pedido ${q.id}: mapa ${s.zone} não existe`);
 }
 
 if (problems.length > 0) {

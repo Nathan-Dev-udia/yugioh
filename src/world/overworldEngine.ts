@@ -9,6 +9,7 @@ import { hasDuelDisk, isNodeUnlocked, type SaveData } from '../game/progress.ts'
 import { DEFAULT_APPEARANCE, type Appearance } from '../character/appearance.ts';
 import { composeSheet, drawFrame, WALK_FRAMES } from '../character/characterSprite.ts';
 import { NPC_APPEARANCES } from './npcAppearances.ts';
+import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData.ts';
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
 import {
@@ -37,6 +38,7 @@ export type InteractionEvent =
   | { kind: 'sign'; text: string }
   | { kind: 'thing'; thing: MapThing }
   | { kind: 'chest'; chest: MapChest }
+  | { kind: 'pickup'; pickup: QuestPickup }
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
   | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
 
@@ -107,6 +109,10 @@ export class OverworldEngine {
   private scene: TownScene | null = null;
   private sceneReady: Promise<void> = Promise.resolve();
   private walkers: Walker[] = [];
+  /** Itens de pedidos caídos neste mapa */
+  private pickups: QuestPickup[] = [];
+  /** Quem tem algo a tratar sobre um pedido */
+  private readonly wanted = new Set<string>();
 
   // Posição em tiles
   private px = 10;
@@ -146,6 +152,7 @@ export class OverworldEngine {
     this.spawnWalkers();
     this.loadScene();
 
+    this.refreshQuests();
     this.playerDisk = hasDuelDisk(save);
     this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE, this.playerDisk);
     for (const [id, look] of Object.entries(NPC_APPEARANCES)) this.loadSheet(id, look, getNpcById(id) !== undefined);
@@ -184,6 +191,15 @@ export class OverworldEngine {
       Promise.all([this.sceneReady, ...ids.map((id) => this.sheetsReady.get(id))]),
       new Promise((resolve) => window.setTimeout(resolve, 5000)),
     ]);
+  }
+
+  private refreshQuests(): void {
+    const { town, save } = this;
+    this.pickups = getPickups(town.nodeId, save);
+    this.wanted.clear();
+    const ids = [...town.npcs, ...(town.townsfolk ?? [])].map((p) => p.id);
+    if (town.shopKeeper) ids.push(LINA_ID);
+    for (const id of ids) if (getQuestTalk(id, save)) this.wanted.add(id);
   }
 
   private spawnWalkers(): void {
@@ -281,7 +297,7 @@ export class OverworldEngine {
   }
 
   /** Balão sobre a cabeça, no mesmo tamanho de pixel dos personagens (meia unidade). */
-  private drawBalloon(tileX: number, tileY: number, kind: 'conversa' | 'desafio'): void {
+  private drawBalloon(tileX: number, tileY: number, kind: 'conversa' | 'desafio' | 'pedido'): void {
     const ctx = this.ctx;
     const x = tileX * TILE_SIZE + 2;
     const y = tileY * TILE_SIZE - 27 + (Math.sin(this.elapsed * 4) > 0 ? 0.5 : 0);
@@ -289,7 +305,7 @@ export class OverworldEngine {
       ctx.fillStyle = color;
       ctx.fillRect(x + dx / 2, y + dy / 2, w / 2, h / 2);
     };
-    const [paper, ink] = kind === 'desafio' ? ['#ffd166', '#9a3150'] : ['#fff6e2', '#2b2440'];
+    const [paper, ink] = { desafio: ['#ffd166', '#9a3150'], pedido: ['#a9e07c', '#1f4a2c'], conversa: ['#fff6e2', '#2b2440'] }[kind];
     rect(1, 0, 22, 18, '#2b2440');
     rect(0, 1, 24, 16, '#2b2440');
     rect(9, 18, 6, 2, '#2b2440');
@@ -299,9 +315,36 @@ export class OverworldEngine {
     if (kind === 'desafio') {
       rect(10, 4, 4, 6, ink);
       rect(10, 12, 4, 3, ink);
+    } else if (kind === 'pedido') {
+      // Cartinha: alguém tem um pedido para tratar
+      rect(6, 5, 12, 9, ink);
+      rect(7, 6, 10, 7, '#fff6e2');
+      for (const [dx, dy] of [[7, 6], [8, 7], [9, 8], [10, 9], [16, 6], [15, 7], [14, 8], [13, 9]]) rect(dx, dy, 1, 1, ink);
+      rect(11, 10, 2, 1, ink);
     } else {
       for (const dx of [5, 10, 15]) rect(dx, 8, 3, 3, ink);
     }
+  }
+
+  /** Carta caída no chão, com um brilho que chama a atenção. */
+  private drawPickup(tileX: number, tileY: number): void {
+    const ctx = this.ctx;
+    const rect = (dx: number, dy: number, w: number, h: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect(tileX * TILE_SIZE + dx / 2, tileY * TILE_SIZE + dy / 2, w / 2, h / 2);
+    };
+    rect(10, 25, 14, 3, 'rgba(15, 25, 35, 0.3)');
+    rect(10, 9, 12, 17, '#2b2440');
+    rect(11, 10, 10, 15, '#e9a93c');
+    rect(12, 11, 8, 13, '#a8642f');
+    rect(14, 14, 4, 7, '#7a3f1d');
+    rect(15, 16, 2, 3, '#f2c14e');
+    const t = (this.elapsed * 1.4 + tileX * 0.37) % 1;
+    const arm = [1, 3, 5, 3, 1, 0, 0, 0][Math.floor(t * 8)];
+    if (arm === 0) return;
+    rect(23 - arm, 7, arm * 2 + 1, 1, '#fffbe0');
+    rect(23, 7 - arm, 1, arm * 2 + 1, '#fffbe0');
+    if (arm > 1) rect(22, 6, 3, 3, '#ffffff');
   }
 
   /** Folhas caindo devagar por cima de tudo; a posição sai do tempo, sem guardar estado. */
@@ -330,6 +373,7 @@ export class OverworldEngine {
 
   public syncSave(save: SaveData): void {
     this.save = save;
+    this.refreshQuests();
     if (hasDuelDisk(save) !== this.playerDisk) {
       this.playerDisk = !this.playerDisk;
       this.loadSheet('player', save.player?.appearance ?? DEFAULT_APPEARANCE, this.playerDisk);
@@ -366,6 +410,7 @@ export class OverworldEngine {
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
     this.spawnWalkers();
+    this.refreshQuests();
     this.facing = spawnOverride?.facing ?? 'down';
     this.loadScene();
     this.resize();
@@ -451,6 +496,10 @@ export class OverworldEngine {
     return this.town.chests?.find((c) => c.x === x && c.y === y);
   }
 
+  private findPickupAt(x: number, y: number): QuestPickup | undefined {
+    return this.pickups.find((p) => p.spot.x === x && p.spot.y === y);
+  }
+
   private findThingAt(x: number, y: number): MapThing | undefined {
     return this.town.things?.find((t) => t.y === y && x >= t.x && x < t.x + (t.width ?? 1));
   }
@@ -501,6 +550,11 @@ export class OverworldEngine {
       this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
       return;
     }
+    const pickup = this.findPickupAt(tx, ty);
+    if (pickup && Math.abs(tx - this.targetX) + Math.abs(ty - this.targetY) <= 1) {
+      this.callbacks.onInteract({ kind: 'pickup', pickup });
+      return;
+    }
     const chest = this.findChestAt(tx, ty);
     if (chest) {
       this.callbacks.onInteract({ kind: 'chest', chest });
@@ -548,6 +602,11 @@ export class OverworldEngine {
     }
     if (this.isShopAt(fx, fy) && this.town.shopKeeper) {
       this.callbacks.onInteract({ kind: 'shop', shop: this.town.shopKeeper });
+      return;
+    }
+    const pickup = this.findPickupAt(fx, fy);
+    if (pickup) {
+      this.callbacks.onInteract({ kind: 'pickup', pickup });
       return;
     }
     const chest = this.findChestAt(fx, fy);
@@ -642,6 +701,8 @@ export class OverworldEngine {
         if (exit) {
           this.tryUseExit(exit.targetNodeId);
         }
+        const pickup = this.findPickupAt(this.px, this.py);
+        if (pickup) this.callbacks.onInteract({ kind: 'pickup', pickup });
       }
     } else if (!this.paused) {
       if (this.keys.has('w') || this.keys.has('arrowup')) this.tryStartStep('up');
@@ -769,6 +830,8 @@ export class OverworldEngine {
       });
     }
 
+    for (const { spot } of this.pickups) entities.push({ y: spot.y, draw: () => this.drawPickup(spot.x, spot.y) });
+
     // Jogador
     entities.push({
       y: this.py,
@@ -788,6 +851,7 @@ export class OverworldEngine {
         y: sk.y,
         draw: () => {
           this.drawCharacter('shop', 'down', sk.x, sk.y, null);
+          if (this.wanted.has(LINA_ID)) this.drawBalloon(sk.x, sk.y, 'pedido');
         },
       });
     }
@@ -802,7 +866,7 @@ export class OverworldEngine {
           const half = WALK_FRAMES / 2;
           const frame = w.progress < 1 ? (w.toggle ? 0 : half) + Math.min(half - 1, Math.floor(w.progress * half)) : null;
           this.drawCharacter(folkSheet(w.person), w.facing, x, y, frame);
-          this.drawBalloon(x, y, 'conversa');
+          this.drawBalloon(x, y, this.wanted.has(w.person.id) ? 'pedido' : 'conversa');
         },
       });
     }
@@ -815,7 +879,8 @@ export class OverworldEngine {
         draw: () => {
           this.drawCharacter(npc.id, npc.facing, npc.x, npc.y, null);
 
-          if (!defeated) this.drawBalloon(npc.x, npc.y, 'desafio');
+          if (this.wanted.has(npc.id)) this.drawBalloon(npc.x, npc.y, 'pedido');
+          else if (!defeated) this.drawBalloon(npc.x, npc.y, 'desafio');
         },
       });
     }

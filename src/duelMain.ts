@@ -13,6 +13,7 @@ import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './d
 import { getNpcById, type NpcDuelistDef } from './duel/npcs.ts';
 import { isSoundMuted, playClick, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
+import { drawFace, startDuelBackdrop } from './game/duelBackdrop.ts';
 import { closeDuelEnd, showDuelEnd } from './game/duelEndScene.ts';
 import { MusicPlayer } from './game/music.ts';
 import { duelTrack } from './game/musicData.ts';
@@ -23,6 +24,7 @@ import {
   type TutorialKind,
   type TutorialStepInfo,
 } from './duel/tutorial.ts';
+import { NPC_APPEARANCES } from './world/npcAppearances.ts';
 import type { DuelPrompt, DuelPromptKind, PlayerId } from './duel/types.ts';
 import {
   isValidCustomDeck,
@@ -68,6 +70,8 @@ let lastEarnedBadge: string | null = null;
 let activeNpc: NpcDuelistDef | null = null;
 let cameFromMap = false;
 let endTimer: number | null = null;
+/** Rostos no placar; sem eles, ficam as iniciais */
+const faces: { player?: string; opponent?: string } = {};
 const music = new MusicPlayer();
 
 // Estado dos 3 tutoriais práticos
@@ -1602,7 +1606,7 @@ function render(): void {
 
       <header class="hud-top">
         <div class="hud-player blue ${s.activePlayer === 'player' && !s.winner ? 'active-turn' : ''}">
-          <div class="hud-avatar">VC</div>
+          <div class="hud-avatar">${faces.player && !watchMode ? `<img src="${faces.player}" alt="" />` : 'VC'}</div>
           <div class="hud-info">
             <div class="hud-name-row">
               <span class="hud-name">${escapeHtml(ply.name)}</span>
@@ -1619,7 +1623,7 @@ function render(): void {
         </div>
 
         <div class="hud-player red ${s.activePlayer === 'opponent' && !s.winner ? 'active-turn' : ''} ${directAttackOptId ? 'targetable-attack' : ''}" ${directAttackOptId ? `data-target-opt-id="${escapeHtml(directAttackOptId)}" role="button" tabindex="0" title="Clique para Ataque Direto!"` : ''}>
-          <div class="hud-avatar">${escapeHtml(activeNpc ? activeNpc.avatarTag : tutorialMode ? 'IN' : 'IA')}</div>
+          <div class="hud-avatar">${faces.opponent ? `<img src="${faces.opponent}" alt="" />` : escapeHtml(activeNpc ? activeNpc.avatarTag : tutorialMode ? 'IN' : 'IA')}</div>
           <div class="hud-info">
             <div class="hud-name-row">
               <span class="hud-name">${escapeHtml(opp.name)}</span>
@@ -2013,6 +2017,19 @@ function bindEvents(): void {
   });
 }
 
+/** Cenário e rostos; se algo falhar, o duelo segue com o fundo do tapete. */
+async function prepareArena(): Promise<void> {
+  const save = loadProgress();
+  const look = activeNpc ? NPC_APPEARANCES[activeNpc.id] : undefined;
+  const warn = (err: unknown): void => console.warn(err);
+  await Promise.all([
+    startDuelBackdrop(activeNpc?.nodeId ?? save.currentNodeId, activeNpc?.id).catch(warn),
+    save.player ? drawFace(save.player.appearance).then((url) => void (faces.player = url)).catch(warn) : null,
+    look ? drawFace(look).then((url) => void (faces.opponent = url)).catch(warn) : null,
+  ]);
+  render();
+}
+
 async function bootstrap(): Promise<void> {
   render();
   try {
@@ -2059,7 +2076,7 @@ async function bootstrap(): Promise<void> {
       true,
     );
     // O "DUELO!" espera a cortina, senão passaria no escuro
-    await openCurtain();
+    await openCurtain(prepareArena());
     if (botParam !== 'auto' && !tutorialSelectOpen) showStartSplash();
     if (botParam === 'auto' && !activeNpc && !tutorialMode) {
       runBatchBotTest(12);

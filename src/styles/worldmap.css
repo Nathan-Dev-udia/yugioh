@@ -519,3 +519,78 @@
   border-top: 2px solid #2b2440;
   font-size: 1.1rem;
 }
+
+/* Pedidos dos moradores no diário e na barra do topo */
+.objective-strip.quest strong {
+  color: #a9e07c;
+}
+
+.journal-title {
+  margin: 0.3rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: #ffe08a;
+}
+
+.quest-list {
+  display: grid;
+  gap: 0.5rem;
+  color: #f3e3c0;
+}
+
+.quest-list > p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.quest-entry {
+  padding: 0.5rem 0.8rem 0.6rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.quest-entry h3 {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.quest-entry h3 span {
+  color: #3c7a34;
+}
+
+.quest-entry.finished {
+  background: var(--paper-dark);
+}
+
+.quest-entry ul {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.1rem;
+}
+
+.quest-entry li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.5rem;
+  border: 2px solid var(--ink);
+}
+
+.quest-entry li.done {
+  opacity: 0.6;
+}
+
+.quest-entry li.done::before {
+  background: #3c7a34;
+}
+
+.ds-dialog-portrait.card {
+  width: 168px;
+  height: auto;
+  image-rendering: auto;
+}
