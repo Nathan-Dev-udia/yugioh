@@ -19,9 +19,31 @@ import { FRIENDS, friendFlag, getFriendLog, getFriendTalk } from '../src/world/f
 import { BENTO_ID, countRumors, getRumor, rumorFlag, RUMORS } from '../src/world/rumorData.ts';
 import { PERIODS } from '../src/world/timeData.ts';
 import { finishFlag, getPickups, startFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
+import { AREA_COLS, AREA_PLACES, AREA_ROWS, AREA_ZONES, composeArea, locate, placeRect } from '../src/world/areaData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
 const problems: string[] = [];
+
+// Mapa dos arredores: as saídas de lugares vizinhos encostam, e todo lugar marcado existe
+for (const [id, at] of Object.entries(AREA_ZONES)) {
+  for (const ex of TOWN_MAPS[id].exits) {
+    const to = AREA_ZONES[ex.targetNodeId];
+    if (!to) continue;
+    const meets = TOWN_MAPS[ex.targetNodeId].exits.some(
+      (back) => back.targetNodeId === id && Math.abs(to.x + back.x - at.x - ex.x) + Math.abs(to.y + back.y - at.y - ex.y) === 1,
+    );
+    if (!meets) problems.push(`arredores: a saída de ${id} (${ex.x}, ${ex.y}) não encosta em ${ex.targetNodeId}`);
+  }
+}
+const area = composeArea();
+if (area.grid.length !== AREA_ROWS || area.grid.some((row) => row.length !== AREA_COLS)) problems.push('arredores: algum lugar passa da borda do mapa');
+for (const p of AREA_PLACES) {
+  const r = placeRect(p);
+  if (p.inside) {
+    const door = locate(p.inside, 0, 0);
+    if (!door || door.x < r.x || door.x >= r.x + r.w || door.y < r.y || door.y >= r.y + r.h) problems.push(`arredores: a porta de ${p.name} está fora do lugar marcado`);
+  }
+}
 
 for (const [id, town] of Object.entries(TOWN_MAPS)) {
   const { grid } = town;

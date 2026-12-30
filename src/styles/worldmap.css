@@ -152,8 +152,9 @@
   color: #f3e3c0;
 }
 
-/* Com um diálogo aberto, a dica de teclas só atrapalha */
-#map-root:has(#dialog-layer > *) .map-hint {
+/* Com um diálogo aberto, a dica de teclas e o minimapa só atrapalham */
+#map-root:has(#dialog-layer > *) .map-hint,
+#map-root:has(#dialog-layer > *) .minimap-card {
   display: none;
 }
 
@@ -218,7 +219,7 @@
   gap: 0.6rem;
 }
 
-/* Modal do Mapa da Região estilo Pokémon (`arq/map.jfif`) */
+/* Janela do mapa e do diário */
 .region-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -255,76 +256,157 @@
   color: #ffe08a;
 }
 
-.region-canvas-wrap {
-  width: 100%;
+/* Mapa ilustrado da vila e dos arredores */
+.map-tabs {
   display: flex;
-  justify-content: center;
-  background: #0d1a2c;
-  border: 2px solid #2b4c7e;
-  border-radius: 8px;
-  overflow: hidden;
+  gap: 0.35rem;
+  margin-right: auto;
 }
 
+.area-modal {
+  width: min(1240px, 100%);
+  height: min(820px, 100%);
+}
+
+.area-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 0.7rem;
+}
+
+.area-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 4px solid var(--gold);
+  background: #1d4e74;
+}
+
+#area-map-canvas,
 #region-map-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
+  cursor: grab;
+  touch-action: none;
 }
 
-.region-footer {
+.area-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.6rem;
-  background: #0e1929;
-  border: 1px solid #2b4c7e;
-  border-radius: 8px;
-  padding: 0.55rem 0.75rem;
+  gap: 0.35rem;
 }
 
-/* Minimapa ao vivo no canto inferior direito */
+.area-side {
+  width: 260px;
+  flex: none;
+  overflow-y: auto;
+  padding: 0.8rem 0.95rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.area-side h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.05;
+  color: var(--wine);
+}
+
+.area-side h4 {
+  margin: 0.9rem 0 0.2rem;
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: #8a5a14;
+}
+
+.area-side p {
+  margin: 0;
+}
+
+.area-side strong {
+  font-weight: 400;
+  color: var(--wine);
+}
+
+.area-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.area-side .btn {
+  width: 100%;
+  margin-top: 0.8rem;
+}
+
+.area-locked {
+  color: var(--wine);
+}
+
+.area-empty {
+  color: #6b5f7c;
+}
+
+.area-goal {
+  margin-top: 1rem;
+  border-top: 2px dashed var(--paper-dark);
+}
+
+/* Minimapa redondo no canto inferior direito; o aro é desenhado no canvas */
 .minimap-card {
   position: fixed;
-  right: 15px;
-  bottom: 15px;
+  right: 14px;
+  bottom: 12px;
   z-index: 12;
-  padding: 0.3rem;
-  background: var(--ink);
-  border: 3px solid var(--gold);
-  box-shadow: 0 0 0 3px var(--ink);
+  padding: 0;
+  border: 0;
+  background: none;
   color: #f3e3c0;
   font-family: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-}
-
-.minimap-card:hover {
-  border-color: #ffd166;
-}
-
-.minimap-head {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 1rem;
-  color: #ffe08a;
-  padding: 0 0.15rem;
-}
-
-.minimap-key {
-  padding: 0 0.4rem;
-  background: var(--gold);
-  color: var(--ink);
 }
 
 #minimap-canvas {
   display: block;
-  border-radius: 5px;
-  border: 1px solid #2b4c7e;
+  width: 184px;
+  height: 184px;
+}
+
+.minimap-card:hover #minimap-canvas {
+  filter: brightness(1.1);
+}
+
+.minimap-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: -10px;
+  padding: 0.05rem 0.55rem 0.15rem;
+  background: var(--ink);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 2px var(--ink);
+  font-size: 1.05rem;
+  white-space: nowrap;
+  color: #ffe08a;
+  z-index: 1;
+}
+
+.minimap-key {
+  padding: 0 0.35rem;
+  background: var(--gold);
+  color: var(--ink);
 }
 
 /* Transição suave ao trocar de cidade / rota */
@@ -439,9 +521,22 @@
     display: none;
   }
 
-  .map-stats-bar .badge,
-  .minimap-card canvas {
+  .map-stats-bar .badge {
     display: none;
+  }
+
+  #minimap-canvas {
+    width: 120px;
+    height: 120px;
+  }
+
+  .area-body {
+    flex-direction: column;
+  }
+
+  .area-side {
+    width: auto;
+    max-height: 38%;
   }
 
   .ds-dialog-portrait {

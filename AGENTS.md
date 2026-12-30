@@ -74,6 +74,8 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/caveArt.ts`: porta selada, pedra gravada e desenhos da gruta; passagens fechadas usam `seal` nas saídas de `townMaps.ts`
 - `src/world/questData.ts`: pedidos dos moradores (etapas, falas e recompensas)
 - `src/world/timeData.ts`: horário do dia (dia, tarde e noite; só passa na cama ou no café) e a cor da luz; quem aparece quando está em `periods`, em `townMaps.ts`
+- `src/world/areaData.ts` + `areaMapCanvas.ts`: mapa ilustrado da vila e arredores (`[M]`), montado a partir das grades de `townMaps.ts`; lugares e textos em `AREA_PLACES`. `minimapCanvas.ts` usa o mesmo desenho
+- `src/world/regionArt.ts` + `regionMapCanvas.ts`: continente da aba "Região" (biomas, estradas e marcos desenhados por código)
 - `src/world/rumorData.ts`: boatos do Café Maresia, por progresso
 - `src/world/friendData.ts`: amizade com os moradores (laços lidos do save, conversa e presente)
 - `src/duel/entrances.ts` + `summonScene.ts` + `summonSprites.ts`: entrada e golpe de cada tipo de monstro, cenas em canvas e animações em pixel art (`public/assets/sprites/`)

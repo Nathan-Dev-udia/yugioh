@@ -247,6 +247,13 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **Polimentos aplicados:** afastamento da base/poeira do Obelisco da borda da carta, centralização do Soldado do Lustro Negro no anel ritual dourado e aumento de escala do Dragão Milenar na pose final.
 - **Faltando na #36:** Jinzo e Dragão Cibernético (sem sprites nas sheets atuais) e integração dos 12 lendários ao catálogo/motor.
 
+## 32. Mapa ilustrado e minimapa novos (30/12/2026)
+
+- **Mapa `[M]`, aba "Vila e arredores":** Vila Porto, Rota 1, Bosque da Lâmina e Mirante num mundo contínuo, com a arte do jogo. Arrastar move, roda e botões aproximam, e cada lugar mostra descrição e quem está lá no horário atual. A estrela marca o objetivo, e nuvens cobrem o que ainda não abriu.
+- **Sempre atualizado:** `src/world/areaData.ts` junta as grades de `townMaps.ts`; mudar a vila muda o mapa. `npm run test:mapas` confere encaixe das saídas e portas.
+- **Minimapa:** aro de latão com o chão real em volta do jogador, moradores (verde = pedido, vermelho = desafio), portas, direção do objetivo e sol/lua do horário. Some durante os diálogos e, na gruta, só mostra o que a luz alcança.
+- **Aba "Região":** continente em pixel art com o bioma e o marco de cada cidade (`regionArt.ts`), viagem rápida no painel, névoa e cadeado nas cidades bloqueadas e o jogador andando pela rota em que está.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

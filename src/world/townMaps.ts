@@ -196,6 +196,8 @@ export interface TownMapDef {
     props: SceneProp[];
     /** Água doce, com margem de grama; sem isso a água é mar, com praia */
     rio?: boolean;
+    /** Só no mapa dos arredores (`areaData.ts`): linhas acima destas usam água doce e árvores do bosque */
+    bands?: { rio: number; forest: number };
     /** Cômodo fechado: sem vento nem pássaros. O valor escolhe piso e paredes em `interiorArt.ts` */
     interior?: 'loja' | 'casa' | 'vizinha' | 'cafe' | 'praia' | 'gruta';
   };
@@ -1956,6 +1958,22 @@ export function isWalkable(town: TownMapDef, x: number, y: number): boolean {
 
 export function getTownMap(nodeId: string): TownMapDef {
   return TOWN_MAPS[nodeId] ?? TOWN_MAPS['porto-inicial'];
+}
+
+/** O mapa só com quem está lá neste ponto da história e neste horário. */
+export function getTownNow(nodeId: string, save: SaveData): TownMapDef {
+  const town = getTownMap(nodeId);
+  const badges = save.badges.length;
+  const here = (p: Pick<MapTownsfolk, 'minBadges' | 'maxBadges' | 'when' | 'periods'>): boolean =>
+    (!p.periods || p.periods.includes(save.period)) &&
+    badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity) && (p.when?.(save) ?? true);
+  return { ...town, npcs: town.npcs.filter(here), townsfolk: town.townsfolk?.filter(here) };
+}
+
+/** Passagem ainda fechada para este save */
+export function isExitSealed({ seal }: MapExit, save: Pick<SaveData, 'badges' | 'storyFlags'>): boolean {
+  if (!seal) return false;
+  return 'needsBadges' in seal ? save.badges.length < seal.needsBadges : !save.storyFlags.includes(seal.flag);
 }
 
 export function getDirectionalSpawn(

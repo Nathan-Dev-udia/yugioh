@@ -54,6 +54,8 @@ import { friendFlag, getFriendLog, getFriendTalk } from './world/friendData.ts';
 import { BENTO_ID, getRumor, rumorFlag } from './world/rumorData.ts';
 import { getPeriod, PERIODS, type Period } from './world/timeData.ts';
 import { zoneTrack } from './game/musicData.ts';
+import { AREA_PLACES, AREA_ZONES, getObjectiveSpot, getPeopleAt, locate, type AreaPlace } from './world/areaData.ts';
+import { AreaMapCanvas } from './world/areaMapCanvas.ts';
 import { MinimapCanvas } from './world/minimapCanvas.ts';
 import { getNews, getStandings } from './world/newsData.ts';
 import { OverworldEngine, type InteractionEvent } from './world/overworldEngine.ts';
@@ -86,11 +88,8 @@ root.innerHTML = `
   </header>
   <div class="map-hint">WASD / Setas: andar • Shift: correr • E / Enter: interagir • M: Mapa • J: Diário • O: Opções</div>
   <button type="button" class="minimap-card" id="minimap-card" title="Abrir Mapa da Região [M]">
-    <div class="minimap-head">
-      <span id="minimap-label">Região</span>
-      <span class="minimap-key">M</span>
-    </div>
-    <canvas id="minimap-canvas" width="212" height="128"></canvas>
+    <canvas id="minimap-canvas" width="184" height="184"></canvas>
+    <span class="minimap-head"><span id="minimap-label">Região</span> <span class="minimap-key">M</span></span>
   </button>
   <div class="map-fade" id="map-fade"></div>
   <div id="dialog-layer"></div>
@@ -112,6 +111,8 @@ const SHOP_HREF = '/deck.html?tab=shop&from=mapa';
 
 let save: SaveData = loadProgress();
 let regionOpen = false;
+/** Aba do mapa: os arredores da vila ou a região toda */
+let mapTab: 'arredores' | 'regiao' = 'arredores';
 let journalOpen = false;
 let newsOpen = false;
 let storyPlaying = false;
@@ -136,7 +137,7 @@ const overworld = new OverworldEngine(canvas, save, {
   onFrame: (zoneId, px, py, timeSec) => {
     ambient.update(getTownMap(zoneId), px, py, save.period === 'noite');
     music.play(zoneTrack(zoneId));
-    minimap.render(save, zoneId, py, timeSec);
+    if (!regionOpen) minimap.render({ save, zone: zoneId, x: px, y: py, time: timeSec, people: overworld.getPeople() });
     // Perto da borda de cima, a barra não pode esconder o jogador
     hudTop.classList.toggle('faded', overworld.getPlayerScreenY() < hudTop.offsetHeight + 60);
   },
@@ -1053,7 +1054,108 @@ function openRegionModal(): void {
   regionOpen = true;
   overworld.setPaused(true);
   selectedRegionNode = getNodeById(save.currentNodeId) ?? WORLD_NODES[0];
-  renderRegionModal();
+  mapTab = locate(overworld.getActiveZoneId(), 0, 0) ? 'arredores' : 'regiao';
+  renderMapModal();
+}
+
+function renderMapModal(): void {
+  if (mapTab === 'arredores') renderAreaModal();
+  else renderRegionModal();
+}
+
+const mapTabsHtml = (): string => `
+  <div class="map-tabs" role="group" aria-label="Mapa">
+    <button type="button" class="btn btn-sm ${mapTab === 'arredores' ? 'btn-primary' : ''}" data-map-tab="arredores" aria-pressed="${mapTab === 'arredores'}">Vila e arredores</button>
+    <button type="button" class="btn btn-sm ${mapTab === 'regiao' ? 'btn-primary' : ''}" data-map-tab="regiao" aria-pressed="${mapTab === 'regiao'}">Região</button>
+  </div>
+  <button type="button" class="btn btn-sm" id="btn-close-region">Fechar [Esc]</button>
+`;
+
+function bindMapModal(): void {
+  modalLayer.querySelector('#btn-close-region')?.addEventListener('click', closeRegionModal);
+  modalLayer.querySelector('#region-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeRegionModal();
+  });
+  modalLayer.querySelectorAll<HTMLButtonElement>('[data-map-tab]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.mapTab === 'regiao' ? 'regiao' : 'arredores';
+      if (tab === mapTab) return;
+      playClick();
+      mapTab = tab;
+      renderMapModal();
+      modalLayer.querySelector<HTMLElement>(`[data-map-tab="${tab}"]`)?.focus({ preventScroll: true });
+    }),
+  );
+}
+
+/** Mapa ilustrado da vila, da Rota 1, do Bosque e do Mirante */
+function renderAreaModal(): void {
+  const pos = overworld.getPlayerPos();
+  const here = locate(overworld.getActiveZoneId(), pos.x, pos.y);
+  const goal = getObjectiveSpot(save);
+  modalLayer.innerHTML = `
+    <div class="region-modal-backdrop" id="region-backdrop">
+      <div class="region-modal area-modal" role="dialog" aria-label="Mapa da vila e dos arredores">
+        <div class="region-modal-head"><h2>Mapa</h2>${mapTabsHtml()}</div>
+        <div class="area-body">
+          <div class="area-view">
+            <canvas id="area-map-canvas" tabindex="0" aria-label="Mapa ilustrado. Setas movem, mais e menos aproximam."></canvas>
+            <div class="area-tools">
+              <button type="button" class="btn btn-sm" data-zoom="1.35" aria-label="Aproximar">+</button>
+              <button type="button" class="btn btn-sm" data-zoom="0.74" aria-label="Afastar">−</button>
+              <button type="button" class="btn btn-sm" id="btn-area-me">Onde estou</button>
+            </div>
+          </div>
+          <aside class="area-side" id="area-side" aria-live="polite"></aside>
+        </div>
+      </div>
+    </div>
+  `;
+  const side = modalLayer.querySelector<HTMLElement>('#area-side')!;
+  const showPlace = (place: AreaPlace | null): void => {
+    const obj = getCurrentObjective(save);
+    const people = place ? getPeopleAt(place, save) : [];
+    // Só as cidades recebem viagem rápida
+    const city = place ? getNodeById(place.zone) : undefined;
+    side.innerHTML = `
+      ${
+        place
+          ? `<h3>${escapeHtml(place.name)}</h3>
+             <p>${escapeHtml(place.text)}</p>
+             <h4>Quem está aqui agora</h4>
+             ${people.length ? `<ul>${people.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '<p class="area-empty">Ninguém por enquanto.</p>'}
+             ${city && here?.zone !== city.id ? `<button type="button" class="btn btn-primary" id="btn-area-travel">Viajar: ${escapeHtml(city.name)}</button>` : ''}`
+          : '<h3>Vila e arredores</h3><p>Escolha um lugar no mapa para ver o que tem lá.</p>'
+      }
+      <div class="area-goal"><h4>Objetivo (estrela)</h4><strong>${escapeHtml(obj.title)}</strong><p>${escapeHtml(obj.detail)}</p></div>
+    `;
+    side.querySelector('#btn-area-travel')?.addEventListener('click', () => city && travelToTown(city.id));
+  };
+  // Abre já no lugar em que o jogador está
+  const current =
+    AREA_PLACES.find((p) => p.inside === overworld.getActiveZoneId()) ??
+    AREA_PLACES.find(({ zone, rect }) => {
+      if (!here || zone !== here.zone) return false;
+      const [x, y] = [here.x - AREA_ZONES[zone].x, here.y - AREA_ZONES[zone].y];
+      return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+    }) ??
+    null;
+  showPlace(current);
+  const area = new AreaMapCanvas(modalLayer.querySelector<HTMLCanvasElement>('#area-map-canvas')!, {
+    save,
+    player: here,
+    face: overworld.getFace('player'),
+    objective: goal,
+    selected: current,
+    onSelect: (place) => {
+      playClick();
+      showPlace(place);
+    },
+  });
+  modalLayer.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((btn) => btn.addEventListener('click', () => area.zoomBy(Number(btn.dataset.zoom))));
+  modalLayer.querySelector('#btn-area-me')?.addEventListener('click', () => area.centerOnPlayer());
+  bindMapModal();
+  modalLayer.querySelector<HTMLElement>('#area-map-canvas')?.focus({ preventScroll: true });
 }
 
 /** Jornal da vila, no computador de casa */
@@ -1253,51 +1355,64 @@ function triggerPendingStory(): void {
   }
 }
 
+/** O continente todo, com as 10 cidades e a viagem rápida */
 function renderRegionModal(): void {
-  const unlocked = isNodeUnlocked(selectedRegionNode, save);
-  const isCurrent = save.currentNodeId === selectedRegionNode.id;
-
+  const zone = overworld.getActiveZoneId();
+  const pos = overworld.getPlayerPos();
+  const obj = getCurrentObjective(save);
   modalLayer.innerHTML = `
     <div class="region-modal-backdrop" id="region-backdrop">
-      <div class="region-modal">
-        <div class="region-modal-head">
-          <h2>Mapa da Região — A Liga dos Duelos</h2>
-          <button type="button" class="btn btn-sm" id="btn-close-region">Fechar [Esc]</button>
-        </div>
-        <div class="region-canvas-wrap">
-          <canvas id="region-map-canvas" width="760" height="400"></canvas>
-        </div>
-        <div class="region-footer">
-          <div style="min-width:0; flex:1;">
-            <strong style="color:#ffe08a;">${escapeHtml(selectedRegionNode.name)}</strong>
-            <div class="muted">${escapeHtml(selectedRegionNode.subtitle)} • ${escapeHtml(selectedRegionNode.description)}</div>
+      <div class="region-modal area-modal" role="dialog" aria-label="Mapa da região">
+        <div class="region-modal-head"><h2>Mapa</h2>${mapTabsHtml()}</div>
+        <div class="area-body">
+          <div class="area-view">
+            <canvas id="region-map-canvas" tabindex="0" aria-label="Mapa da região. As setas percorrem as cidades."></canvas>
           </div>
-          <button
-            type="button"
-            class="btn ${unlocked && !isCurrent ? 'btn-primary' : ''} btn-sm"
-            id="btn-travel-node"
-            ${unlocked && !isCurrent ? '' : 'disabled'}
-          >
-            ${isCurrent ? 'Você está aqui' : unlocked ? 'Viajar para cá' : `Bloqueada (${selectedRegionNode.requiresBadges} insíg.)`}
-          </button>
+          <aside class="area-side" id="area-side" aria-live="polite"></aside>
         </div>
       </div>
     </div>
   `;
-
-  const mapCanvas = modalLayer.querySelector<HTMLCanvasElement>('#region-map-canvas')!;
-  new RegionMapCanvas(mapCanvas, save, (node) => {
+  // Dentro de uma casa ou no Mirante, vale a cidade em volta
+  const hereId = getNodeById(zone) || getTownMap(zone).routeBetween ? zone : save.currentNodeId;
+  const side = modalLayer.querySelector<HTMLElement>('#area-side')!;
+  const showNode = (node: WorldNodeDef): void => {
     selectedRegionNode = node;
-    renderRegionModal();
+    const unlocked = isNodeUnlocked(node, save);
+    const relic = RELIC_FRAGMENTS.find((f) => f.nodeId === node.id);
+    const missing = node.requiresBadges - save.badges.length;
+    const action = !unlocked
+      ? `<p class="area-locked">Bloqueada: ${missing === 1 ? 'falta 1 insígnia' : `faltam ${missing} insígnias`}.</p>`
+      : hereId === node.id
+        ? '<p class="area-empty">Você está aqui.</p>'
+        : '<button type="button" class="btn btn-primary" id="btn-travel-node">Viajar para cá</button>';
+    side.innerHTML = `
+      <h3>${escapeHtml(node.name)}</h3>
+      <h4>${escapeHtml(node.subtitle)} • ${escapeHtml(node.biome)}</h4>
+      <p>${escapeHtml(node.description)}</p>
+      ${node.hasShop ? '<h4>Tem loja de cartas</h4>' : ''}
+      ${relic ? `<h4>${save.badges.includes(relic.badgeId) ? `Conquistado: ${escapeHtml(relic.name)}` : `Em jogo: ${escapeHtml(relic.name)}`}</h4>` : ''}
+      ${action}
+      <div class="area-goal"><h4>Objetivo (estrela)</h4><strong>${escapeHtml(obj.title)}</strong><p>${escapeHtml(obj.detail)}</p></div>
+    `;
+    side.querySelector('#btn-travel-node')?.addEventListener('click', () => travelToTown(node.id));
+  };
+  showNode(selectedRegionNode);
+  const mapCanvas = modalLayer.querySelector<HTMLCanvasElement>('#region-map-canvas')!;
+  new RegionMapCanvas(mapCanvas, {
+    save,
+    zone: hereId,
+    playerY: pos.y,
+    face: overworld.getFace('player'),
+    objectiveId: obj.targetNodeId,
+    selected: selectedRegionNode,
+    onSelect: (node) => {
+      playClick();
+      showNode(node);
+    },
   });
-
-  modalLayer.querySelector('#btn-close-region')?.addEventListener('click', closeRegionModal);
-  modalLayer.querySelector('#region-backdrop')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeRegionModal();
-  });
-  modalLayer.querySelector('#btn-travel-node')?.addEventListener('click', () => {
-    travelToTown(selectedRegionNode.id);
-  });
+  bindMapModal();
+  mapCanvas.focus({ preventScroll: true });
 }
 
 window.addEventListener('keydown', (e) => {

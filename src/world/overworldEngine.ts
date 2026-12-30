@@ -22,7 +22,8 @@ import { getPickups, getQuestTalk, LINA_ID, type QuestPickup } from './questData
 import { getNpcSprite, getPlayerSprite, type Facing } from './pixelSprites.ts';
 import { getBiomeTiles, TILE_SIZE, type TileKey } from './pixelTiles.ts';
 import {
-  getTownMap,
+  getTownNow,
+  isExitSealed,
   isCounterAt,
   isOpenDoor,
   isPropAt,
@@ -53,6 +54,12 @@ export type InteractionEvent =
   | { kind: 'locked_exit'; targetName: string; requiresBadges: number }
   | { kind: 'sealed_exit'; seal: NonNullable<MapExit['seal']> }
   | { kind: 'enter_exit'; targetNodeId: string; fromZoneId: string };
+
+export interface MapPerson {
+  x: number;
+  y: number;
+  mark: 'conversa' | 'desafio' | 'pedido';
+}
 
 export interface OverworldCallbacks {
   onInteract(event: InteractionEvent): void;
@@ -164,7 +171,7 @@ export class OverworldEngine {
     this.ctx = canvas.getContext('2d')!;
     this.save = save;
     this.callbacks = callbacks;
-    this.town = this.townNow(save.currentNodeId);
+    this.town = getTownNow(save.currentNodeId, save);
     this.placeAtSpawn(this.town.spawn.x, this.town.spawn.y);
     this.spawnWalkers();
     this.loadScene();
@@ -181,16 +188,6 @@ export class OverworldEngine {
     this.bindEvents();
     this.lastTime = performance.now();
     this.rafId = window.requestAnimationFrame(this.loop);
-  }
-
-  /** O mapa só com quem está lá neste ponto da história. */
-  private townNow(nodeId: string): TownMapDef {
-    const town = getTownMap(nodeId);
-    const badges = this.save.badges.length;
-    const here = (p: Pick<MapTownsfolk, 'minBadges' | 'maxBadges' | 'when' | 'periods'>): boolean =>
-      (!p.periods || p.periods.includes(this.save.period)) &&
-      badges >= (p.minBadges ?? 0) && badges <= (p.maxBadges ?? Infinity) && (p.when?.(this.save) ?? true);
-    return { ...town, npcs: town.npcs.filter(here), townsfolk: town.townsfolk?.filter(here) };
   }
 
   private get cols(): number {
@@ -574,13 +571,41 @@ export class OverworldEngine {
     return { x: this.px, y: this.py };
   }
 
+  /** Rosto de frente, recortado do personagem; `null` enquanto a folha não carrega */
+  public getFace(id: string): HTMLCanvasElement | null {
+    const sheet = this.sheets.get(id);
+    if (!sheet) return null;
+    const face = document.createElement('canvas');
+    face.width = face.height = 32;
+    drawFrame(face.getContext('2d')!, sheet, 'down', null, -16, -12, 64);
+    return face;
+  }
+
+  /** Quem está em cena agora, para o minimapa */
+  public getPeople(): MapPerson[] {
+    const mark = (id: string, duel: boolean): MapPerson['mark'] => (this.wanted.has(id) ? 'pedido' : duel ? 'desafio' : 'conversa');
+    const { save, town } = this;
+    return [
+      ...this.walkers.map((w) => {
+        const duel = getResidentDuel(w.person.id, save);
+        return {
+          x: w.fromX + (w.x - w.fromX) * w.progress,
+          y: w.fromY + (w.y - w.fromY) * w.progress,
+          mark: mark(w.person.id, duel !== null && !save.defeatedNpcs.includes(duel.id)),
+        };
+      }),
+      ...town.npcs.map((n) => ({ x: n.x, y: n.y, mark: mark(n.id, !save.defeatedNpcs.includes(n.id) && !isDuelLocked(n.id, save)) })),
+      ...(town.shopKeeper ? [{ x: town.shopKeeper.x, y: town.shopKeeper.y, mark: mark(LINA_ID, false) }] : []),
+    ];
+  }
+
   public getFacing(): Facing {
     return this.facing;
   }
 
   /** Volta a um ponto salvo; recusa se ele não existe mais ou está ocupado. */
   public restorePosition(nodeId: string, x: number, y: number, facing: Facing): void {
-    const town = TOWN_MAPS[nodeId] && this.townNow(nodeId);
+    const town = TOWN_MAPS[nodeId] && getTownNow(nodeId, this.save);
     const overWalker = town?.townsfolk?.some((t) => t.wander && t.x === x && t.y === y);
     if (!town || (!isWalkable(town, x, y) && !overWalker) || town.exits.some((ex) => ex.x === x && ex.y === y)) return;
     this.loadTown(nodeId, { x, y, facing });
@@ -592,7 +617,7 @@ export class OverworldEngine {
   }
 
   public loadTown(nodeId: string, spawnOverride?: { x: number; y: number; facing?: Facing }): void {
-    this.town = this.townNow(nodeId);
+    this.town = getTownNow(nodeId, this.save);
     const sp = spawnOverride ?? this.town.spawn;
     this.placeAtSpawn(sp.x, sp.y);
     this.spawnWalkers();
@@ -605,7 +630,7 @@ export class OverworldEngine {
   /** Recarrega o mapa no mesmo lugar, com quem está lá agora. */
   public reload(save: SaveData): void {
     this.save = save;
-    const town = this.townNow(this.town.nodeId);
+    const town = getTownNow(this.town.nodeId, this.save);
     const [x, y] = [Math.round(this.px), Math.round(this.py)];
     // Alguém pode ter chegado bem onde o jogador estava
     const spot = [[0, 0], [0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]
@@ -896,14 +921,8 @@ export class OverworldEngine {
     if (door && isOpenDoor(this.town, fx, fy)) this.tryUseExit(door.targetNodeId);
   }
 
-  private isSealed(exit: MapExit): boolean {
-    const { seal } = exit;
-    if (!seal) return false;
-    return 'needsBadges' in seal ? this.save.badges.length < seal.needsBadges : !this.save.storyFlags.includes(seal.flag);
-  }
-
   private tryUseExit(targetNodeId: string): void {
-    const sealed = this.town.exits.find((ex) => ex.targetNodeId === targetNodeId && this.isSealed(ex));
+    const sealed = this.town.exits.find((ex) => ex.targetNodeId === targetNodeId && isExitSealed(ex, this.save));
     if (sealed?.seal) {
       this.callbacks.onInteract({ kind: 'sealed_exit', seal: sealed.seal });
       return;
@@ -938,7 +957,7 @@ export class OverworldEngine {
 
     const exit = this.town.exits.find((ex) => ex.x === nx && ex.y === ny);
     if (exit) {
-      if (this.isSealed(exit)) {
+      if (isExitSealed(exit, this.save)) {
         this.keys.clear();
         this.tryUseExit(exit.targetNodeId);
         return;
@@ -1058,7 +1077,7 @@ export class OverworldEngine {
     const arrowBob = Math.round(Math.sin(this.elapsed * 5) * 1.5);
     for (const ex of this.town.exits) {
       const door = isOpenDoor(this.town, ex.x, ex.y);
-      if (this.isSealed(ex)) {
+      if (isExitSealed(ex, this.save)) {
         entities.push({
           y: ex.y,
           draw: () => {

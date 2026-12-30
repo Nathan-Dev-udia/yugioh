@@ -59,6 +59,10 @@ function loadSheets(): Promise<Sheets> {
   return sheetsPromise;
 }
 
+/** Água doce e bosque valem para o mapa todo, menos no mapa dos arredores, que junta vários lugares. */
+const isFresh = ({ scene }: TownMapDef, y: number): boolean => (scene?.bands ? y < scene.bands.rio : scene?.rio === true);
+const isForest = ({ scene, biome }: TownMapDef, y: number): boolean => (scene?.bands ? y < scene.bands.forest : biome === 'forest');
+
 /** Sorteio fixo por posição: o mapa sai sempre igual. */
 function hash(x: number, y: number, salt = 0): number {
   let h = Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663) ^ Math.imul(salt + 3, 83492791);
@@ -138,6 +142,7 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
         ctx.drawImage(sheets.terreno, tx * ART, ty * ART, ART, ART, i * ART - ART / 2, j * ART - ART / 2, ART, ART);
       };
       const roll = hash(i, j);
+      const fresh = isFresh(town, j);
 
       const water = maskOf((x, y) => terrainAt(x, y) === 'W');
       const wet = maskOf(isWet);
@@ -145,16 +150,16 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
       const sand = maskOf((x, y) => terrainAt(x, y) === 'S');
       const grass = maskOf((x, y) => terrainAt(x, y) === 'G');
 
-      const bank = water !== 0 && water !== 15 && town.scene?.rio === true;
+      const bank = water !== 0 && water !== 15 && fresh;
       if (bank) {
         const river = dirt ? RIVER[frame].dirt : RIVER[frame].grass;
         patchTiles(water, river.patch, river.hole).forEach(tile);
       } else if (water === 15) {
         tile(WATER);
-        if (!town.scene?.rio) patchTiles(maskOf(isDeep), [0, 23], [3, 23]).forEach(tile);
+        if (!fresh) patchTiles(maskOf(isDeep), [0, 23], [3, 23]).forEach(tile);
       } else if (water) {
         patchTiles(water, TIDE[frame].patch, TIDE[frame].hole).forEach(tile);
-      } else if (wet && !town.scene?.rio) {
+      } else if (wet && !fresh) {
         patchTiles(wet, [9, 5], [9, 8]).forEach(tile);
       } else if (dirt && sand) {
         patchTiles(sand, [9, 0], [9, 3]).forEach(tile);
@@ -178,12 +183,12 @@ function buildGround(town: TownMapDef, sheets: Sheets, frame: number): HTMLCanva
       const ch = grid[y][x];
       if ((ch === '.' || ch === ',') && hash(x, y, 2) < 0.1) {
         const [sx, sy] = [Math.floor(hash(x, y, 3) * 4), Math.floor(hash(x, y, 4) * 5)];
-        if (town.biome === 'forest' && sx < 2) {
+        if (isForest(town, y) && sx < 2) {
           ctx.drawImage(sheets.cogumelos, (3 + sx) * ART, (sy % 2) * ART, ART, ART, x * ART, y * ART, ART, ART);
         } else {
           ctx.drawImage(sheets.florzinhas, sx * ART, sy * ART, ART, ART, x * ART, y * ART, ART, ART);
         }
-      } else if (ch === '~' && town.scene?.rio && hash(x, y, 2) < 0.16) {
+      } else if (ch === '~' && isFresh(town, y) && hash(x, y, 2) < 0.16) {
         // Vitória-régia ou junco
         const sx = (hash(x, y, 3) < 0.6 ? 12 : 14) + Math.floor(hash(x, y, 4) * 2);
         ctx.drawImage(sheets.plantas, sx * ART, 2 * ART, ART, ART, x * ART, y * ART, ART, ART);
@@ -367,7 +372,7 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
       const roll = hash(x, y, 5);
       switch (row[x]) {
         case 'T':
-          add('arvores', [128, town.biome === 'forest' ? 264 : 8, 96, 102], x, y, -32, -74);
+          add('arvores', [128, isForest(town, y) ? 264 : 8, 96, 102], x, y, -32, -74);
           break;
         case 'Y':
           add('arvores', [128, 384, 96, 110], x, y, -32, -82);
@@ -717,6 +722,16 @@ function buildObjects(town: TownMapDef, sheets: Sheets): SceneObject[] {
     }
   }
   return objects;
+}
+
+/** Lugar ao ar livre num desenho só, parado, com 32 px por tile: usado pelos mapas. */
+export async function paintTownScene(town: TownMapDef): Promise<HTMLCanvasElement> {
+  const sheets = await loadSheets();
+  const canvas = buildGround(town, sheets, 0);
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(ART / TILE_WORLD, ART / TILE_WORLD);
+  for (const o of buildObjects(town, sheets).sort((a, b) => a.y - b.y)) o.draw(ctx, 0);
+  return canvas;
 }
 
 export async function buildTownScene(town: TownMapDef): Promise<TownScene> {
