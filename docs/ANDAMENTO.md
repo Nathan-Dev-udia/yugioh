@@ -278,6 +278,7 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - ⏳ **#33** Mundo: transporte entre as regiões
 - ⏳ **#34** Mundo: estoque rotativo, coleta e casas de jogos
 - ⏳ **#35** História: trocar a Ordem das Sombras pela versão nova
+- ⏳ **#36** Arte: animar cartas restantes em pixel art (chefes, clássicas e magias/armadilhas)
 
 ## Próximas etapas
 1. **Nathan testar** a primeira fase completa (`/inicio.html` → Vila Porto → Rota 1 → Bosque da Lâmina) e as demais rotas/eventos em `/mapa.html`.
