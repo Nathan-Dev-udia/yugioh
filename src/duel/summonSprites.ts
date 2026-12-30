@@ -38,7 +38,25 @@ export type SpriteSheetId =
   | 'gaia'
   | 'thousandDragon'
   | 'timeWizard'
-  | 'timeMagic';
+  | 'timeMagic'
+  | 'kuriboh'
+  | 'magicianOfFaith'
+  | 'spiritReaper'
+  | 'marshmallon'
+  | 'marshmallonBoom'
+  | 'millenniumShield'
+  | 'penguinSoldier'
+  | 'mysticalElf'
+  | 'mysticalElfFx'
+  | 'celticGuardian'
+  | 'laJinn'
+  | 'laJinnWind'
+  | 'mirrorForce'
+  | 'swordsOfLight'
+  | 'mysticalTyphoon'
+  | 'monsterReborn'
+  | 'ringOfDestruction'
+  | 'ringFire';
 
 export const SPRITE_SHEETS: Record<SpriteSheetId, SpriteSheetDef> = {
   blueEyes: {
@@ -203,6 +221,114 @@ export const SPRITE_SHEETS: Record<SpriteSheetId, SpriteSheetDef> = {
     frameH: 85,
     frames: 6,
   },
+  kuriboh: {
+    src: '/assets/sprites/kuriboh.png',
+    frameW: 53,
+    frameH: 57,
+    frames: 5,
+  },
+  magicianOfFaith: {
+    src: '/assets/sprites/magician-of-faith.png',
+    frameW: 34,
+    frameH: 73,
+    frames: 3,
+  },
+  spiritReaper: {
+    src: '/assets/sprites/spirit-reaper.png',
+    frameW: 126,
+    frameH: 126,
+    frames: 5,
+  },
+  marshmallon: {
+    src: '/assets/sprites/marshmallon.png',
+    frameW: 28,
+    frameH: 37,
+    frames: 2,
+  },
+  marshmallonBoom: {
+    src: '/assets/sprites/marshmallon-boom.png',
+    frameW: 46,
+    frameH: 50,
+    frames: 8,
+  },
+  millenniumShield: {
+    src: '/assets/sprites/millennium-shield.png',
+    frameW: 62,
+    frameH: 78,
+    frames: 2,
+  },
+  penguinSoldier: {
+    src: '/assets/sprites/penguin-soldier.png',
+    frameW: 57,
+    frameH: 47,
+    frames: 4,
+  },
+  mysticalElf: {
+    src: '/assets/sprites/mystical-elf.png',
+    frameW: 32,
+    frameH: 70,
+    frames: 5,
+  },
+  mysticalElfFx: {
+    src: '/assets/sprites/mystical-elf-fx.png',
+    frameW: 31,
+    frameH: 54,
+    frames: 5,
+  },
+  celticGuardian: {
+    src: '/assets/sprites/celtic-guardian.png',
+    frameW: 67,
+    frameH: 50,
+    frames: 6,
+  },
+  laJinn: {
+    src: '/assets/sprites/la-jinn.png',
+    frameW: 84,
+    frameH: 73,
+    frames: 6,
+  },
+  laJinnWind: {
+    src: '/assets/sprites/la-jinn-wind.png',
+    frameW: 75,
+    frameH: 70,
+    frames: 4,
+  },
+  mirrorForce: {
+    src: '/assets/sprites/mirror-force.png',
+    frameW: 154,
+    frameH: 93,
+    frames: 10,
+  },
+  swordsOfLight: {
+    src: '/assets/sprites/swords-of-light.png',
+    frameW: 82,
+    frameH: 97,
+    frames: 6,
+  },
+  mysticalTyphoon: {
+    src: '/assets/sprites/mystical-typhoon.png',
+    frameW: 54,
+    frameH: 104,
+    frames: 7,
+  },
+  monsterReborn: {
+    src: '/assets/sprites/monster-reborn.png',
+    frameW: 82,
+    frameH: 99,
+    frames: 12,
+  },
+  ringOfDestruction: {
+    src: '/assets/sprites/ring-of-destruction.png',
+    frameW: 32,
+    frameH: 36,
+    frames: 3,
+  },
+  ringFire: {
+    src: '/assets/sprites/ring-fire.png',
+    frameW: 58,
+    frameH: 32,
+    frames: 8,
+  },
 };
 
 export type MonsterSpriteSceneKind =
@@ -224,7 +350,21 @@ export type MonsterSpriteSceneKind =
   | 'black-luster'
   | 'gaia'
   | 'thousand-dragon'
-  | 'time-wizard';
+  | 'time-wizard'
+  | 'kuriboh'
+  | 'magician-of-faith'
+  | 'spirit-reaper'
+  | 'marshmallon'
+  | 'millennium-shield'
+  | 'penguin-soldier'
+  | 'mystical-elf'
+  | 'celtic-guardian'
+  | 'la-jinn'
+  | 'mirror-force'
+  | 'swords-of-light'
+  | 'mystical-typhoon'
+  | 'monster-reborn'
+  | 'ring-of-destruction';
 
 export interface MonsterSpriteSceneConfig {
   kind: MonsterSpriteSceneKind;
@@ -261,6 +401,22 @@ export const MONSTER_SPRITE_SCENES: Record<number, MonsterSpriteSceneConfig> = {
   6368038: { kind: 'gaia', durationMs: 4350 },                // Gaia, o Cavaleiro Impetuoso
   41462083: { kind: 'thousand-dragon', durationMs: 4700 },    // Dragão Milenar
   71625222: { kind: 'time-wizard', durationMs: 4450 },        // Mago do Tempo
+  // Monstros clássicos do catálogo
+  40640058: { kind: 'kuriboh', durationMs: 2900 },            // Kuriboh
+  31560081: { kind: 'magician-of-faith', durationMs: 2850 },  // Maga da Fé
+  23205979: { kind: 'spirit-reaper', durationMs: 3100 },      // Ceifeiro de Espíritos
+  31305911: { kind: 'marshmallon', durationMs: 3000 },        // Marshmallon
+  32012842: { kind: 'millennium-shield', durationMs: 3050 },  // Escudo do Milênio
+  93920745: { kind: 'penguin-soldier', durationMs: 2900 },    // Soldado Pinguim
+  15025844: { kind: 'mystical-elf', durationMs: 3000 },       // Elfa Mística
+  91152256: { kind: 'celtic-guardian', durationMs: 3000 },    // Guardião Celta
+  97590748: { kind: 'la-jinn', durationMs: 3150 },            // La Jinn, o Gênio Místico da Lâmpada
+  // Magias e Armadilhas icônicas
+  44095762: { kind: 'mirror-force', durationMs: 3150 },       // Força do Espelho
+  72302403: { kind: 'swords-of-light', durationMs: 3100 },    // Espadas da Luz Reveladora
+  5318639: { kind: 'mystical-typhoon', durationMs: 2950 },    // Tufão Espacial Místico
+  83764719: { kind: 'monster-reborn', durationMs: 3250 },     // Reviver Monstro
+  83555666: { kind: 'ring-of-destruction', durationMs: 3100 }, // Anel da Destruição
 };
 
 export function getMonsterSpriteScene(cardId: number): MonsterSpriteSceneConfig | null {

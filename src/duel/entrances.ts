@@ -6,6 +6,7 @@
 
 import type { CardDef } from '../cards/types.ts';
 import { getBossSummonConfig } from './bossSummons.ts';
+import { getMonsterSpriteScene } from './summonSprites.ts';
 
 export type EntranceKind =
   | 'corte'
@@ -89,15 +90,21 @@ const COLORS: Record<string, [string, string]> = {
 export const SUMMON_MS: Record<EntranceTier, number> = { 1: 2100, 2: 2800 };
 export const ATTACK_MS = 1050;
 
-/** Só estes têm cena; os monstros comuns entram e atacam direto no tabuleiro. */
+/** Só estes têm cena; os demais monstros comuns entram e atacam direto no tabuleiro. */
 export function hasScene(def: CardDef): boolean {
-  return getBossSummonConfig(def.id) !== null || (def.level ?? 0) >= 5;
+  return getBossSummonConfig(def.id) !== null || getMonsterSpriteScene(def.id) !== null || (def.level ?? 0) >= 5;
 }
 
 export function entranceOf(def: CardDef): Entrance {
   const boss = getBossSummonConfig(def.id);
-  const kind = KIND_BY_RACE[def.race] ?? 'luz';
-  const [main, light] = COLORS[def.attribute ?? 'LIGHT'] ?? COLORS.LIGHT;
+  const kind = KIND_BY_RACE[def.race] ?? (def.frameType === 'spell' ? 'circulo' : def.frameType === 'trap' ? 'raio' : 'luz');
+  const fallbackColor: [string, string] =
+    def.frameType === 'spell'
+      ? ['#14b8a6', '#99f6e4']
+      : def.frameType === 'trap'
+        ? ['#ec4899', '#fbcfe8']
+        : COLORS.LIGHT;
+  const [main, light] = def.attribute ? (COLORS[def.attribute] ?? fallbackColor) : fallbackColor;
   return {
     kind,
     strike: STRIKE_BY_KIND[kind],

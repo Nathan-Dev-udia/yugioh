@@ -15,6 +15,7 @@ KAIBA_PATH = ROOT / "public" / "kaibaasset.png"
 YUGI_PATH = ROOT / "public" / "yami_yugi_atem_sprites_jus_sheet_by_xmaygrrr_dbwfsws.png"
 MAIS_YUGI_PATH = ROOT / "public" / "MAISDOYUGI.png"
 CARTAS_ALEAT_PATH = ROOT / "public" / "cartasaleatorias.png"
+MAIS_ALEAT_PATH = ROOT / "public" / "maisaleatorios.png"
 OUT_DIR = ROOT / "public" / "assets" / "sprites"
 CARDS_OUT_DIR = OUT_DIR / "cards"
 
@@ -96,6 +97,7 @@ def main() -> None:
     yugi = Image.open(YUGI_PATH).convert("RGBA")
     mais_yugi = Image.open(MAIS_YUGI_PATH).convert("RGBA")
     cartas_aleat = Image.open(CARTAS_ALEAT_PATH).convert("RGBA")
+    mais_aleat = Image.open(MAIS_ALEAT_PATH).convert("RGBA")
 
     # 1. Dragão Branco de Olhos Azuis (17 frames: esfera -> silhueta -> dragão -> rajada branca)
     bewd_boxes = [
@@ -534,6 +536,250 @@ def main() -> None:
     strip, cw, ch = build_strip(time_fx_frames, align="center")
     strip.save(OUT_DIR / "time-magic.png")
     print(f"time-magic.png: {len(time_fx_frames)} frames ({cw}x{ch})")
+
+    # 23. Kuriboh (5 frames: silhueta -> 5 silhuetas -> 5 kuribohs -> 5 pulando -> 1 kuriboh)
+    kuriboh_boxes = [
+        (132, 2282, 153, 2338),
+        (160, 2282, 211, 2338),
+        (218, 2282, 269, 2338),
+        (280, 2282, 333, 2338),
+        (353, 2282, 374, 2338),
+    ]
+    kuriboh_frames = [clean_crop(cartas_aleat, b, tighten_y=True) for b in kuriboh_boxes]
+    strip, cw, ch = build_strip(kuriboh_frames, align="center")
+    strip.save(OUT_DIR / "kuriboh.png")
+    print(f"kuriboh.png: {len(kuriboh_frames)} frames ({cw}x{ch})")
+
+    # 24. Maga da Fé (3 frames: silhueta -> pose -> erguendo o cajado)
+    mof_boxes = [
+        (145, 2148, 174, 2217),
+        (185, 2148, 214, 2217),
+        (223, 2148, 257, 2217),
+    ]
+    mof_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in mof_boxes]
+    strip, cw, ch = build_strip(mof_frames, align="bottom-center")
+    strip.save(OUT_DIR / "magician-of-faith.png")
+    print(f"magician-of-faith.png: {len(mof_frames)} frames ({cw}x{ch})")
+
+    # 25. Ceifeiro de Espíritos (5 frames: silhueta -> postura -> grande corte de foice -> pós-corte -> recuo)
+    reaper_boxes = [
+        (2536, 1891, 2600, 2013),
+        (2605, 1891, 2669, 2013),
+        (2683, 1891, 2799, 2013),
+        (2805, 1891, 2899, 2013),
+        (2900, 1891, 2996, 2013),
+    ]
+    reaper_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in reaper_boxes]
+    reaper_anchors = [30, 30, 36, 36, 46]
+    strip, cw, ch = build_strip(reaper_frames, align="custom-bottom", anchor_x_per_frame=reaper_anchors)
+    strip.save(OUT_DIR / "spirit-reaper.png")
+    print(f"spirit-reaper.png: {len(reaper_frames)} frames ({cw}x{ch})")
+
+    # 26. Marshmallon (2 frames do corpo + 8 frames de explosão de fogo e fumaça)
+    marsh_boxes = [
+        (129, 3005, 157, 3038),
+        (159, 3005, 187, 3038),
+    ]
+    marsh_frames = [clean_crop(cartas_aleat, b, tighten_y=False) for b in marsh_boxes]
+    strip, cw, ch = build_strip(marsh_frames, align="bottom-center")
+    strip.save(OUT_DIR / "marshmallon.png")
+    print(f"marshmallon.png: {len(marsh_frames)} frames ({cw}x{ch})")
+
+    marsh_boom_boxes = [
+        (195, 2982, 220, 3038),
+        (228, 2982, 262, 3038),
+        (271, 2982, 317, 3038),
+        (321, 2982, 367, 3038),
+        (374, 2982, 416, 3038),
+        (424, 2982, 457, 3038),
+        (465, 2982, 497, 3038),
+        (507, 2982, 538, 3038),
+    ]
+    marsh_boom_frames = [clean_crop(cartas_aleat, b, tighten_y=True) for b in marsh_boom_boxes]
+    strip, cw, ch = build_strip(marsh_boom_frames, align="center")
+    strip.save(OUT_DIR / "marshmallon-boom.png")
+    print(f"marshmallon-boom.png: {len(marsh_boom_frames)} frames ({cw}x{ch})")
+
+    # 27. Escudo do Milênio (2 frames: silhueta + escudo dourado)
+    shield_boxes = [
+        (2523, 38, 2585, 112),
+        (2590, 38, 2652, 112),
+    ]
+    shield_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in shield_boxes]
+    strip, cw, ch = build_strip(shield_frames, align="bottom-center")
+    strip.save(OUT_DIR / "millennium-shield.png")
+    print(f"millennium-shield.png: {len(shield_frames)} frames ({cw}x{ch})")
+
+    # 28. Soldado Pinguim (4 frames: silhueta -> pose -> corte gelo 1 -> corte gelo 2)
+    penguin_boxes = [
+        (2530, 160, 2564, 203),
+        (2568, 160, 2602, 203),
+        (2604, 160, 2651, 203),
+        (2655, 160, 2712, 203),
+    ]
+    penguin_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in penguin_boxes]
+    penguin_anchors = [16, 16, 18, 20]
+    strip, cw, ch = build_strip(penguin_frames, align="custom-bottom", anchor_x_per_frame=penguin_anchors)
+    strip.save(OUT_DIR / "penguin-soldier.png")
+    print(f"penguin-soldier.png: {len(penguin_frames)} frames ({cw}x{ch})")
+
+    # 29. Elfa Mística (5 frames da elfa + 5 frames de brilhos celestes)
+    elf_boxes = [
+        (133, 985, 165, 1051),
+        (171, 985, 203, 1051),
+        (209, 985, 241, 1051),
+        (245, 985, 277, 1051),
+        (280, 985, 311, 1051),
+    ]
+    elf_frames = [clean_crop(cartas_aleat, b, tighten_y=False) for b in elf_boxes]
+    strip, cw, ch = build_strip(elf_frames, align="bottom-center")
+    strip.save(OUT_DIR / "mystical-elf.png")
+    print(f"mystical-elf.png: {len(elf_frames)} frames ({cw}x{ch})")
+
+    elf_fx_boxes = [
+        (355, 992, 383, 1046),
+        (395, 992, 427, 1046),
+        (442, 992, 465, 1046),
+        (476, 992, 498, 1046),
+        (505, 992, 526, 1046),
+    ]
+    elf_fx_frames = [clean_crop(cartas_aleat, b, tighten_y=True) for b in elf_fx_boxes]
+    strip, cw, ch = build_strip(elf_fx_frames, align="center")
+    strip.save(OUT_DIR / "mystical-elf-fx.png")
+    print(f"mystical-elf-fx.png: {len(elf_fx_frames)} frames ({cw}x{ch})")
+
+    # 30. Guardião Celta (6 frames: silhueta -> postura -> avanço -> corte 1 -> grande corte ciano -> pose final)
+    celtic_boxes = [
+        (132, 151, 173, 197),
+        (179, 151, 220, 197),
+        (222, 151, 266, 197),
+        (268, 151, 311, 197),
+        (312, 151, 379, 197),
+        (380, 151, 436, 197),
+    ]
+    celtic_frames = [clean_crop(cartas_aleat, b, tighten_y=False) for b in celtic_boxes]
+    celtic_anchors = [19, 19, 20, 20, 22, 22]
+    strip, cw, ch = build_strip(celtic_frames, align="custom-bottom", anchor_x_per_frame=celtic_anchors)
+    strip.save(OUT_DIR / "celtic-guardian.png")
+    print(f"celtic-guardian.png: {len(celtic_frames)} frames ({cw}x{ch})")
+
+    # 31. La Jinn, o Gênio Místico da Lâmpada (6 frames do gênio + 4 frames da rajada de vento)
+    lajinn_boxes = [
+        (2521, 2618, 2583, 2687),
+        (2583, 2618, 2643, 2687),
+        (2643, 2618, 2703, 2687),
+        (2704, 2618, 2786, 2687),
+        (2788, 2618, 2853, 2687),
+        (2863, 2618, 2933, 2687),
+    ]
+    lajinn_frames = [clean_crop(cartas_aleat, b, tighten_y=False) for b in lajinn_boxes]
+    strip, cw, ch = build_strip(lajinn_frames, align="bottom-center")
+    strip.save(OUT_DIR / "la-jinn.png")
+    print(f"la-jinn.png: {len(lajinn_frames)} frames ({cw}x{ch})")
+
+    lajinn_wind_boxes = [
+        (2955, 2618, 3022, 2684),
+        (3045, 2618, 3092, 2684),
+        (3105, 2618, 3176, 2684),
+        (3204, 2618, 3275, 2684),
+    ]
+    lajinn_wind_frames = [clean_crop(cartas_aleat, b, tighten_y=True) for b in lajinn_wind_boxes]
+    strip, cw, ch = build_strip(lajinn_wind_frames, align="center")
+    strip.save(OUT_DIR / "la-jinn-wind.png")
+    print(f"la-jinn-wind.png: {len(lajinn_wind_frames)} frames ({cw}x{ch})")
+
+    # 32. Força do Espelho (10 frames: anel -> domo de barreira -> brilho rosa -> dissipando)
+    mirror_boxes = [
+        (5097, 1188, 5166, 1277),
+        (5179, 1188, 5265, 1277),
+        (5266, 1188, 5351, 1277),
+        (5370, 1188, 5522, 1277),
+        (5530, 1188, 5682, 1277),
+        (5701, 1188, 5851, 1277),
+        (5866, 1188, 6016, 1277),
+        (6031, 1188, 6183, 1277),
+        (6190, 1188, 6342, 1277),
+        (6352, 1188, 6506, 1277),
+    ]
+    mirror_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in mirror_boxes]
+    strip, cw, ch = build_strip(mirror_frames, align="bottom-center")
+    strip.save(OUT_DIR / "mirror-force.png")
+    print(f"mirror-force.png: {len(mirror_frames)} frames ({cw}x{ch})")
+
+    # 33. Espadas da Luz Reveladora (6 frames: faíscas -> espadas surgindo -> caindo -> cravadas -> sumindo)
+    swords_boxes = [
+        (5098, 1552, 5180, 1645),
+        (5190, 1552, 5272, 1645),
+        (5288, 1552, 5365, 1645),
+        (5384, 1552, 5466, 1645),
+        (5481, 1552, 5558, 1645),
+        (5566, 1552, 5642, 1645),
+    ]
+    swords_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in swords_boxes]
+    strip, cw, ch = build_strip(swords_frames, align="bottom-center")
+    strip.save(OUT_DIR / "swords-of-light.png")
+    print(f"swords-of-light.png: {len(swords_frames)} frames ({cw}x{ch})")
+
+    # 34. Tufão Espacial Místico (7 frames do tornado girando)
+    mst_boxes = [
+        (5089, 22, 5132, 122),
+        (5146, 22, 5193, 122),
+        (5207, 22, 5261, 122),
+        (5268, 22, 5317, 122),
+        (5326, 22, 5371, 122),
+        (5382, 22, 5426, 122),
+        (5443, 22, 5461, 122),
+    ]
+    mst_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in mst_boxes]
+    strip, cw, ch = build_strip(mst_frames, align="bottom-center")
+    strip.save(OUT_DIR / "mystical-typhoon.png")
+    print(f"mystical-typhoon.png: {len(mst_frames)} frames ({cw}x{ch})")
+
+    # 35. Reviver Monstro (12 frames: Ankh azul girando com brilhos -> orbe de luz -> estrelas)
+    reborn_boxes = [
+        (2525, 1687, 2607, 1782),
+        (2625, 1687, 2697, 1782),
+        (2713, 1687, 2784, 1782),
+        (2795, 1687, 2863, 1782),
+        (2876, 1687, 2932, 1782),
+        (2946, 1687, 3004, 1782),
+        (3013, 1687, 3091, 1782),
+        (3109, 1687, 3159, 1782),
+        (3170, 1687, 3222, 1782),
+        (3230, 1687, 3266, 1782),
+        (3274, 1687, 3348, 1782),
+        (3361, 1687, 3434, 1782),
+    ]
+    reborn_frames = [clean_crop(mais_aleat, b, tighten_y=False) for b in reborn_boxes]
+    strip, cw, ch = build_strip(reborn_frames, align="center")
+    strip.save(OUT_DIR / "monster-reborn.png")
+    print(f"monster-reborn.png: {len(reborn_frames)} frames ({cw}x{ch})")
+
+    # 36. Anel da Destruição (3 frames do anel de granadas + 8 frames da bola de fogo)
+    ring_boxes = [
+        (2518, 1567, 2548, 1605),
+        (2549, 1567, 2580, 1605),
+        (2581, 1567, 2613, 1605),
+    ]
+    ring_frames = [clean_crop(mais_aleat, b, tighten_y=True) for b in ring_boxes]
+    strip, cw, ch = build_strip(ring_frames, align="center")
+    strip.save(OUT_DIR / "ring-of-destruction.png")
+    print(f"ring-of-destruction.png: {len(ring_frames)} frames ({cw}x{ch})")
+
+    ring_fire_boxes = [
+        (2618, 1573, 2654, 1605),
+        (2655, 1573, 2691, 1605),
+        (2693, 1573, 2727, 1605),
+        (2729, 1573, 2773, 1605),
+        (2775, 1573, 2833, 1605),
+        (2836, 1573, 2888, 1605),
+        (2891, 1573, 2942, 1605),
+        (2943, 1573, 2980, 1605),
+    ]
+    ring_fire_frames = [clean_crop(mais_aleat, b, tighten_y=True) for b in ring_fire_boxes]
+    strip, cw, ch = build_strip(ring_fire_frames, align="center")
+    strip.save(OUT_DIR / "ring-fire.png")
+    print(f"ring-fire.png: {len(ring_fire_frames)} frames ({cw}x{ch})")
 
 
 if __name__ == "__main__":

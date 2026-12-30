@@ -983,6 +983,44 @@ function playSpriteSummonScene(
       [1380, playMonsterStrike],
       [revealAt, playSceneReveal],
     ];
+  } else if (
+    spriteCfg.kind === 'kuriboh' ||
+    spriteCfg.kind === 'magician-of-faith' ||
+    spriteCfg.kind === 'penguin-soldier' ||
+    spriteCfg.kind === 'mystical-elf' ||
+    spriteCfg.kind === 'celtic-guardian' ||
+    spriteCfg.kind === 'marshmallon'
+  ) {
+    revealAt = 1580;
+    cues = [
+      [180, playSceneFlip],
+      [920, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (
+    spriteCfg.kind === 'spirit-reaper' ||
+    spriteCfg.kind === 'millennium-shield' ||
+    spriteCfg.kind === 'la-jinn'
+  ) {
+    revealAt = 1720;
+    cues = [
+      [180, playSceneFlip],
+      [980, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (
+    spriteCfg.kind === 'mirror-force' ||
+    spriteCfg.kind === 'swords-of-light' ||
+    spriteCfg.kind === 'mystical-typhoon' ||
+    spriteCfg.kind === 'monster-reborn' ||
+    spriteCfg.kind === 'ring-of-destruction'
+  ) {
+    revealAt = 1740;
+    cues = [
+      [160, playSceneFlip],
+      [880, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
   } else {
     revealAt = 1520;
     cues = [
@@ -1078,6 +1116,25 @@ function playSpriteSummonScene(
     } else if (spriteCfg.kind === 'time-wizard') {
       shake(stage, t, 1380, 520, 4);
       shake(stage, t, revealAt, 240, 3);
+    } else if (
+      spriteCfg.kind === 'spirit-reaper' ||
+      spriteCfg.kind === 'millennium-shield' ||
+      spriteCfg.kind === 'la-jinn' ||
+      spriteCfg.kind === 'mirror-force' ||
+      spriteCfg.kind === 'ring-of-destruction' ||
+      spriteCfg.kind === 'mystical-typhoon'
+    ) {
+      shake(stage, t, 920, 440, 5);
+      shake(stage, t, revealAt, 220, 3);
+    } else if (
+      spriteCfg.kind === 'marshmallon' ||
+      spriteCfg.kind === 'celtic-guardian' ||
+      spriteCfg.kind === 'penguin-soldier' ||
+      spriteCfg.kind === 'swords-of-light' ||
+      spriteCfg.kind === 'monster-reborn'
+    ) {
+      shake(stage, t, 900, 360, 4);
+      shake(stage, t, revealAt, 200, 3);
     } else {
       shake(stage, t, 760, 400, 4);
       shake(stage, t, revealAt, 240, 3);
@@ -1359,7 +1416,8 @@ function playSpriteSummonScene(
       const zoom = heroZoom + (restZoom - heroZoom) * moveP;
       const bodyOffset = dir * 16 * zoom;
       const actX = cx + bodyOffset * (1 - moveP);
-      const sx = actX + (spriteRestX + dir * 13 * restZoom - actX) * moveP;
+      // Afasta levemente a poeira/base do Obelisco da borda da carta na pose final
+      const sx = actX + (spriteRestX + dir * 24 * restZoom - actX) * moveP;
       const sy = bottomY + (h * 0.68 - bottomY) * moveP;
 
       if (leaving === 0) {
@@ -1394,7 +1452,8 @@ function playSpriteSummonScene(
       const zoom = heroZoom + (restZoom - heroZoom) * moveP;
       const bodyOffset = dir * 16 * zoom;
       const actX = cx + bodyOffset * (1 - moveP);
-      const sx = actX + (spriteRestX + dir * 13 * restZoom - actX) * moveP;
+      // Afasta levemente a poeira/base do Obelisco da borda da carta na pose final
+      const sx = actX + (spriteRestX + dir * 24 * restZoom - actX) * moveP;
       const sy = bottomY + (h * 0.68 - bottomY) * moveP;
 
       if (leaving === 0) {
@@ -1687,8 +1746,9 @@ function playSpriteSummonScene(
       const sy = bottomY + (h * 0.67 - bottomY) * moveP;
 
       if (leaving === 0) {
-        drawRing(ctx, e, sx - dir * 24 * zoom, sy - 38 * zoom, 52 * zoom, t, span(t, 60, 720));
-        drawEnergyBurst(stage, e, sx - dir * 18 * zoom, sy - 38 * zoom, 56 * zoom, t, t >= 1560 && t < 2540 ? 0.85 : 0.28);
+        // Célula bottom-left (160px): o corpo do guerreiro fica à esquerda do centro da célula
+        drawRing(ctx, e, sx - dir * 48 * zoom, sy - 38 * zoom, 52 * zoom, t, span(t, 60, 720));
+        drawEnergyBurst(stage, e, sx - dir * 44 * zoom, sy - 38 * zoom, 56 * zoom, t, t >= 1560 && t < 2540 ? 0.85 : 0.28);
         let frame = 0;
         if (t < 820) frame = 0;
         else if (t < 1560) frame = seqFrame([1, 2, 3, 4], span(t, 820, 1560));
@@ -1727,7 +1787,7 @@ function playSpriteSummonScene(
     } else if (spriteCfg.kind === 'thousand-dragon') {
       // Dragão Milenar: 3 esferas de luz -> silhueta -> dragão ruge -> baforada gigante de chamas!
       const heroZoom = Math.min((w * 0.88) / SPRITE_SHEETS.thousandDragon.frameW, (h * 0.56) / SPRITE_SHEETS.thousandDragon.frameH);
-      const restZoom = heroZoom * 0.88;
+      const restZoom = heroZoom * 1.12;
       const moveP = easeOut(revealed);
       const zoom = heroZoom + (restZoom - heroZoom) * moveP;
       // O corpo do Dragão Milenar fica à esquerda da célula larga (296px) por causa da chama à direita
@@ -1777,6 +1837,275 @@ function playSpriteSummonScene(
       }
       if (t >= 660 && t < 900) drawFlash(stage, '#ffffff', 0.72 * (1 - span(t, 660, 900)));
       if (t >= 1380 && t < 1720) drawFlash(stage, e.light, 0.76 * (1 - span(t, 1380, 1720)));
+    } else if (spriteCfg.kind === 'kuriboh') {
+      // Kuriboh: silhueta -> multiplica em 5 Kuribohs saltitando -> pousa ao lado da carta!
+      const heroZoom = Math.min((w * 0.44) / SPRITE_SHEETS.kuriboh.frameW, (h * 0.44) / SPRITE_SHEETS.kuriboh.frameH);
+      const restZoom = heroZoom * 0.92;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const hover = Math.sin(t / 150) * 5;
+      const sy = h * 0.46 + (cy - h * 0.46) * moveP + hover;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy, 48 * zoom, t, t < revealAt ? 0.65 : 0.25);
+        let frame = 0;
+        if (t < 320) frame = 0;
+        else if (t < 640) frame = 1;
+        else if (t < 1520) frame = Math.floor(t / 180) % 2 === 0 ? 2 : 3;
+        else frame = Math.floor(t / 260) % 2 === 0 ? 2 : 3;
+        if (stage.calm && t < revealAt) frame = 2;
+        drawSprite(ctx, 'kuriboh', frame, sx, sy, zoom, dir, 'center');
+      }
+      if (t >= 620 && t < 860) drawFlash(stage, e.light, 0.65 * (1 - span(t, 620, 860)));
+    } else if (spriteCfg.kind === 'magician-of-faith') {
+      // Maga da Fé: anel arcano -> silhueta -> ergue o cajado lunar com brilho dourado!
+      const heroZoom = Math.min((w * 0.36) / SPRITE_SHEETS.magicianOfFaith.frameW, (h * 0.48) / SPRITE_SHEETS.magicianOfFaith.frameH);
+      const restZoom = heroZoom * 0.9;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawRing(ctx, e, sx, sy - 36 * zoom, 44 * zoom, t, span(t, 40, 560));
+        drawEnergyBurst(stage, e, sx, sy - 42 * zoom, 48 * zoom, t, t >= 820 && t < 1560 ? 0.78 : 0.28);
+        let frame = 0;
+        if (t < 460) frame = 0;
+        else if (t < 900) frame = 1;
+        else if (t < 1560) frame = 2;
+        else frame = Math.floor(t / 280) % 2 === 0 ? 2 : 1;
+        if (stage.calm && t < revealAt) frame = 1;
+        drawSprite(ctx, 'magicianOfFaith', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 880 && t < 1140) drawFlash(stage, e.light, 0.72 * (1 - span(t, 880, 1140)));
+    } else if (spriteCfg.kind === 'spirit-reaper') {
+      // Ceifeiro de Espíritos: névoa sombria -> silhueta -> golpe gigante de foice prateada!
+      const heroZoom = Math.min((w * 0.68) / SPRITE_SHEETS.spiritReaper.frameW, (h * 0.56) / SPRITE_SHEETS.spiritReaper.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 48 * zoom, 56 * zoom, t, t >= 920 && t < 1680 ? 0.82 : 0.3);
+        let frame = 0;
+        if (t < 480) frame = 0;
+        else if (t < 940) frame = 1;
+        else if (t < 1680) frame = seqFrame([2, 2, 3, 4], span(t, 940, 1680));
+        else frame = Math.floor(t / 280) % 2 === 0 ? 1 : 4;
+        if (stage.calm && t < revealAt) frame = 1;
+        drawSprite(ctx, 'spiritReaper', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 940 && t < 1200) drawFlash(stage, '#ffffff', 0.76 * (1 - span(t, 940, 1200)));
+    } else if (spriteCfg.kind === 'marshmallon') {
+      // Marshmallon: silhueta -> Marshmallon saltita -> explosão surpresa de fogo e fumaça!
+      const heroZoom = Math.min((w * 0.36) / SPRITE_SHEETS.marshmallon.frameW, (h * 0.36) / SPRITE_SHEETS.marshmallon.frameH);
+      const restZoom = heroZoom * 0.92;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const bounce = Math.abs(Math.sin(t / 160)) * 8;
+      const sy = bottomY - 12 + (h * 0.64 - (bottomY - 12)) * moveP - bounce;
+      if (leaving === 0) {
+        const frame = t < 440 ? 0 : 1;
+        drawSprite(ctx, 'marshmallon', frame, sx, sy, zoom, dir, 'bottom');
+        const boomP = span(t, 860, 1560);
+        if (boomP > 0 && boomP < 1 && !stage.calm) {
+          const bf = seqFrame([0, 1, 2, 3, 4, 5, 6, 7], boomP);
+          drawSprite(ctx, 'marshmallonBoom', bf, sx + dir * 24 * zoom, sy - 20 * zoom, zoom * 1.15, dir, 'center');
+        }
+      }
+      if (t >= 920 && t < 1180) drawFlash(stage, '#ffc36b', 0.72 * (1 - span(t, 920, 1180)));
+    } else if (spriteCfg.kind === 'millennium-shield') {
+      // Escudo do Milênio: cai do alto com impacto pesado -> muralha dourada impenetrável!
+      const heroZoom = Math.min((w * 0.44) / SPRITE_SHEETS.millenniumShield.frameW, (h * 0.5) / SPRITE_SHEETS.millenniumShield.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const drop = 1 - easeOut(span(t, 120, 620));
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY - drop * h * 0.55 + (h * 0.68 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 38 * zoom, 56 * zoom, t, t >= 620 && t < 1660 ? 0.75 : 0.25);
+        const frame = t < 620 ? 0 : 1;
+        drawSprite(ctx, 'millenniumShield', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 620 && t < 900) drawFlash(stage, '#fef08a', 0.78 * (1 - span(t, 620, 900)));
+    } else if (spriteCfg.kind === 'penguin-soldier') {
+      // Soldado Pinguim: silhueta -> investida ágil -> corte giratório de gelo!
+      const heroZoom = Math.min((w * 0.46) / SPRITE_SHEETS.penguinSoldier.frameW, (h * 0.44) / SPRITE_SHEETS.penguinSoldier.frameH);
+      const restZoom = heroZoom * 0.9;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.66 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 24 * zoom, 44 * zoom, t, t >= 860 && t < 1540 ? 0.72 : 0.22);
+        let frame = 0;
+        if (t < 420) frame = 0;
+        else if (t < 860) frame = 1;
+        else if (t < 1540) frame = seqFrame([2, 3, 2, 3], span(t, 860, 1540));
+        else frame = Math.floor(t / 240) % 2 === 0 ? 1 : 3;
+        if (stage.calm && t < revealAt) frame = 1;
+        drawSprite(ctx, 'penguinSoldier', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 880 && t < 1120) drawFlash(stage, '#a9e4ff', 0.7 * (1 - span(t, 880, 1120)));
+    } else if (spriteCfg.kind === 'mystical-elf') {
+      // Elfa Mística: coluna de luz celeste -> silhueta -> prece com estrelas brilhantes!
+      const heroZoom = Math.min((w * 0.34) / SPRITE_SHEETS.mysticalElf.frameW, (h * 0.48) / SPRITE_SHEETS.mysticalElf.frameH);
+      const restZoom = heroZoom * 0.9;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 38 * zoom, 50 * zoom, t, t >= 760 && t < 1540 ? 0.75 : 0.28);
+        let frame = 0;
+        if (t < 420) frame = 0;
+        else if (t < 960) frame = seqFrame([1, 2, 3], span(t, 420, 960));
+        else if (t < 1220) frame = 4;
+        else frame = Math.floor(t / 260) % 2 === 0 ? 2 : 3;
+        if (stage.calm && t < revealAt) frame = 2;
+        drawSprite(ctx, 'mysticalElf', frame, sx, sy, zoom, dir, 'bottom');
+        const fxP = span(t, 760, 1560);
+        if (fxP > 0 && fxP < 1 && !stage.calm) {
+          const ff = seqFrame([0, 1, 2, 3, 4], fxP);
+          drawSprite(ctx, 'mysticalElfFx', ff, sx - 14 * zoom, sy - 44 * zoom, zoom * 1.1, 1, 'center');
+          drawSprite(ctx, 'mysticalElfFx', (ff + 2) % 5, sx + 14 * zoom, sy - 28 * zoom, zoom * 1.1, -1, 'center');
+        }
+      }
+      if (t >= 940 && t < 1200) drawFlash(stage, '#bae6fd', 0.72 * (1 - span(t, 940, 1200)));
+    } else if (spriteCfg.kind === 'celtic-guardian') {
+      // Guardião Celta: entrada veloz -> sequência de cortes com grande arco ciano da espada!
+      const heroZoom = Math.min((w * 0.48) / SPRITE_SHEETS.celticGuardian.frameW, (h * 0.46) / SPRITE_SHEETS.celticGuardian.frameH);
+      const restZoom = heroZoom * 0.9;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const dash = 1 - easeOut(span(t, 100, 560));
+      const sx = cx - dir * w * 0.42 * dash + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 28 * zoom, 46 * zoom, t, t >= 860 && t < 1540 ? 0.74 : 0.24);
+        let frame = 0;
+        if (t < 420) frame = 0;
+        else if (t < 820) frame = seqFrame([1, 2], span(t, 420, 820));
+        else if (t < 1540) frame = seqFrame([3, 4, 4, 5], span(t, 820, 1540));
+        else frame = Math.floor(t / 260) % 2 === 0 ? 5 : 1;
+        if (stage.calm && t < revealAt) frame = 5;
+        drawSprite(ctx, 'celticGuardian', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 880 && t < 1140) drawFlash(stage, '#bae6fd', 0.72 * (1 - span(t, 880, 1140)));
+    } else if (spriteCfg.kind === 'la-jinn') {
+      // La Jinn, o Gênio Místico da Lâmpada: silhueta -> poses do gênio -> rajada de vento cortante!
+      const heroZoom = Math.min((w * 0.56) / SPRITE_SHEETS.laJinn.frameW, (h * 0.5) / SPRITE_SHEETS.laJinn.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 38 * zoom, 52 * zoom, t, t >= 920 && t < 1680 ? 0.78 : 0.28);
+        let frame = 0;
+        if (t < 420) frame = 0;
+        else if (t < 920) frame = seqFrame([1, 2, 3, 4], span(t, 420, 920));
+        else if (t < 1680) frame = 5;
+        else frame = Math.floor(t / 260) % 2 === 0 ? 3 : 4;
+        if (stage.calm && t < revealAt) frame = 3;
+        drawSprite(ctx, 'laJinn', frame, sx, sy, zoom, dir, 'bottom');
+        const windP = span(t, 920, 1680);
+        if (windP > 0 && windP < 1 && !stage.calm) {
+          const wf = seqFrame([0, 1, 2, 3], windP);
+          const wx = sx + dir * (28 + windP * 68) * zoom;
+          drawSprite(ctx, 'laJinnWind', wf, wx, sy - 36 * zoom, zoom * 1.15, dir, 'center');
+        }
+      }
+      if (t >= 940 && t < 1200) drawFlash(stage, e.light, 0.74 * (1 - span(t, 940, 1200)));
+    } else if (spriteCfg.kind === 'mirror-force') {
+      // Força do Espelho: anel no chão -> domo brilhante sobe e explode em clarão rosa-branco!
+      const heroZoom = Math.min((w * 0.78) / SPRITE_SHEETS.mirrorForce.frameW, (h * 0.56) / SPRITE_SHEETS.mirrorForce.frameH);
+      const restZoom = heroZoom * 0.72;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.66 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 38 * zoom, 62 * zoom, t, t >= 680 && t < 1680 ? 0.85 : 0.3);
+        let frame = 0;
+        if (t < 1680) frame = seqFrame([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], span(t, 100, 1680));
+        else frame = Math.floor(t / 220) % 2 === 0 ? 7 : 6;
+        if (stage.calm && t < revealAt) frame = 7;
+        drawSprite(ctx, 'mirrorForce', frame, sx, sy, zoom, 1, 'bottom');
+      }
+      if (t >= 860 && t < 1220) drawFlash(stage, '#fbcfe8', 0.82 * (1 - span(t, 860, 1220)));
+    } else if (spriteCfg.kind === 'swords-of-light') {
+      // Espadas da Luz Reveladora: faíscas no céu -> espadas douradas descem e cravam no chão!
+      const heroZoom = Math.min((w * 0.58) / SPRITE_SHEETS.swordsOfLight.frameW, (h * 0.56) / SPRITE_SHEETS.swordsOfLight.frameH);
+      const restZoom = heroZoom * 0.82;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 46 * zoom, 56 * zoom, t, t >= 620 && t < 1660 ? 0.82 : 0.28);
+        let frame = 0;
+        if (t < 1680) frame = seqFrame([0, 1, 2, 3, 3, 4, 5], span(t, 100, 1680));
+        else frame = Math.floor(t / 240) % 2 === 0 ? 3 : 4;
+        if (stage.calm && t < revealAt) frame = 3;
+        drawSprite(ctx, 'swordsOfLight', frame, sx, sy, zoom, 1, 'bottom');
+      }
+      if (t >= 840 && t < 1180) drawFlash(stage, '#fef08a', 0.78 * (1 - span(t, 840, 1180)));
+    } else if (spriteCfg.kind === 'mystical-typhoon') {
+      // Tufão Espacial Místico: tornado branco gigante varrendo a tela em alta rotação!
+      const heroZoom = Math.min((w * 0.44) / SPRITE_SHEETS.mysticalTyphoon.frameW, (h * 0.58) / SPRITE_SHEETS.mysticalTyphoon.frameH);
+      const restZoom = heroZoom * 0.84;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sweep = Math.sin(span(t, 100, 1660) * Math.PI * 1.5) * 26 * (1 - moveP);
+      const sx = cx + sweep + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 50 * zoom, 54 * zoom, t, t < revealAt ? 0.72 : 0.28);
+        const frame = t < 1680 ? seqFrame([0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 6], span(t, 100, 1680)) : Math.floor(t / 140) % 5;
+        drawSprite(ctx, 'mysticalTyphoon', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 860 && t < 1140) drawFlash(stage, '#99f6e4', 0.72 * (1 - span(t, 860, 1140)));
+    } else if (spriteCfg.kind === 'monster-reborn') {
+      // Reviver Monstro: Ankh azul girando em brilho sagrado -> explosão de luz e estrelas!
+      const heroZoom = Math.min((w * 0.52) / SPRITE_SHEETS.monsterReborn.frameW, (h * 0.56) / SPRITE_SHEETS.monsterReborn.frameH);
+      const restZoom = heroZoom * 0.84;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = h * 0.45 + (cy - h * 0.45) * moveP;
+      if (leaving === 0) {
+        drawRing(ctx, e, sx, sy, 52 * zoom, t, span(t, 40, 620));
+        drawEnergyBurst(stage, e, sx, sy, 58 * zoom, t, t >= 820 && t < 1700 ? 0.88 : 0.32);
+        let frame = 0;
+        if (t < 1700) frame = seqFrame([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], span(t, 100, 1700));
+        else frame = Math.floor(t / 200) % 4;
+        if (stage.calm && t < revealAt) frame = 0;
+        drawSprite(ctx, 'monsterReborn', frame, sx, sy, zoom, 1, 'center');
+      }
+      if (t >= 1100 && t < 1440) drawFlash(stage, '#bae6fd', 0.84 * (1 - span(t, 1100, 1440)));
+    } else if (spriteCfg.kind === 'ring-of-destruction') {
+      // Anel da Destruição: anel flamejante girando -> explosões de fogo em cadeia!
+      const heroZoom = Math.min((w * 0.44) / SPRITE_SHEETS.ringOfDestruction.frameW, (h * 0.44) / SPRITE_SHEETS.ringOfDestruction.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = h * 0.45 + (cy - h * 0.45) * moveP;
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy, 54 * zoom, t, t >= 760 && t < 1680 ? 0.85 : 0.3);
+        const rf = Math.floor(t / 130) % 3;
+        drawSprite(ctx, 'ringOfDestruction', rf, sx, sy, zoom, 1, 'center');
+        const fireP = span(t, 760, 1680);
+        if (fireP > 0 && fireP < 1 && !stage.calm) {
+          const ff = seqFrame([0, 1, 2, 3, 4, 5, 6, 7], fireP);
+          drawSprite(ctx, 'ringFire', ff, sx + dir * 22 * zoom, sy, zoom * 1.15, dir, 'center');
+          drawSprite(ctx, 'ringFire', (ff + 3) % 8, sx - dir * 22 * zoom, sy - 6 * zoom, zoom * 1.05, (-dir) as 1 | -1, 'center');
+        }
+      }
+      if (t >= 860 && t < 1200) drawFlash(stage, '#ffc36b', 0.8 * (1 - span(t, 860, 1200)));
     } else {
       // Maldição do Dragão: rasante diagonal veloz com rastro dourado
       const swoopP = span(t, 160, 1480);
@@ -1817,8 +2146,13 @@ function playSpriteSummonScene(
 
     drawBars(stage, e, power);
     if (leaving === 0) {
-      const stats = `ATK ${def.atk ?? 0}   DEF ${def.def ?? 0}`;
-      drawPlate(stage, e, def.name, e.line || stats, span(t, revealAt, revealAt + 240), dir);
+      const subtitle =
+        def.frameType === 'spell'
+          ? 'Magia ativada!'
+          : def.frameType === 'trap'
+            ? 'Armadilha ativada!'
+            : `ATK ${def.atk ?? 0}   DEF ${def.def ?? 0}`;
+      drawPlate(stage, e, def.name, e.line || subtitle, span(t, revealAt, revealAt + 240), dir);
     }
   }, cues, onEnd);
   return total;
@@ -2117,6 +2451,59 @@ export function playAttackScene(
           if (p > 0 && p < 1) {
             drawSprite(ctx, 'timeMagic', seqFrame([0, 1, 2, 3, 4, 5], p), foeX, cy, z * 1.1, 1, 'center');
           }
+        } else if (spriteCfg.kind === 'celtic-guardian') {
+          const z = Math.min(1.25, (h * 0.42) / SPRITE_SHEETS.celticGuardian.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'celticGuardian', t < hit ? 2 : seqFrame([3, 4, 4, 5], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 18 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'la-jinn') {
+          const z = Math.min(1.05, (h * 0.44) / SPRITE_SHEETS.laJinn.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'laJinn', t < hit ? 3 : 5, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            const wx = sx + (foeX - sx) * easeOut(p);
+            drawSprite(ctx, 'laJinnWind', seqFrame([0, 1, 2, 3], p), wx, cy, z * 1.1, dir, 'center');
+          }
+        } else if (spriteCfg.kind === 'spirit-reaper') {
+          const z = Math.min(0.9, (h * 0.46) / SPRITE_SHEETS.spiritReaper.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'spiritReaper', t < hit ? 1 : seqFrame([2, 2, 3, 4], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 22 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'penguin-soldier') {
+          const z = Math.min(1.25, (h * 0.4) / SPRITE_SHEETS.penguinSoldier.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'penguinSoldier', t < hit ? 1 : seqFrame([2, 3, 2, 3], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 16 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'mystical-elf') {
+          const z = Math.min(1.0, (h * 0.44) / SPRITE_SHEETS.mysticalElf.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'mysticalElf', t < hit ? 2 : 3, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            drawSprite(ctx, 'mysticalElfFx', seqFrame([0, 1, 2, 3, 4], p), foeX, cy, z * 1.15, 1, 'center');
+          }
+          drawStrike(stage, e, sx + dir * 16 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'magician-of-faith') {
+          const z = Math.min(1.0, (h * 0.44) / SPRITE_SHEETS.magicianOfFaith.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'magicianOfFaith', t < hit ? 1 : 2, sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 16 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'marshmallon') {
+          const z = Math.min(1.3, (h * 0.36) / SPRITE_SHEETS.marshmallon.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'marshmallon', 1, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            drawSprite(ctx, 'marshmallonBoom', seqFrame([0, 1, 2, 3, 4, 5, 6, 7], p), foeX, cy, z * 1.15, dir, 'center');
+          }
+        } else if (spriteCfg.kind === 'kuriboh') {
+          const z = Math.min(1.1, (h * 0.4) / SPRITE_SHEETS.kuriboh.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'kuriboh', t < hit ? 2 : 3, sx, cy, z, dir, 'center');
+          drawStrike(stage, e, sx + dir * 16 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'millennium-shield') {
+          const z = Math.min(1.0, (h * 0.44) / SPRITE_SHEETS.millenniumShield.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'millenniumShield', 1, sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 18 * z, foeX, cy, t, p);
         } else {
           drawStrike(stage, e, x + (dir * card.cw) / 2, foeX, cy, t, p);
         }

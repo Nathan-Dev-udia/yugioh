@@ -235,12 +235,17 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **NPCs:** Bruno trocou o 2º Jinzo por um 3º Dragão Cibernético, e Sofia trocou a 2ª D.D. Lady por Neo. `npm run test:duel` recusa decks de NPC fora da regra.
 - **Fora da regra de propósito:** tutoriais e desafios, que têm mesa montada.
 
-## 31. Animações em pixel art dos monstros principais (29/12/2026)
+## 31. Animações em pixel art dos monstros principais e cartas clássicas (29–30/12/2026)
 
-- **Extração (`scripts/extract-sprites.py`):** remove o fundo verde (`#006600`) das sprite sheets JUS em `public/` e gera faixas horizontais alinhadas com transparência em `public/assets/sprites/` (requer Python + Pillow).
-- **Configuração e cena (`src/duel/summonSprites.ts`, `src/duel/summonScene.ts`, `src/duel/bossSummons.ts`):** 19 monstros com animação dedicada de invocação e ataque em pixel art, com ritmo cadenciado e exibição lado a lado da carta oficial e do monstro ao final da cena.
-- **Já ativos no catálogo atual (7 cartas):** Dragão Branco de Olhos Azuis, Mago Negro, Pequena Maga Negra, Caveira Invocada, Maldição do Dragão, Dragão Negro de Olhos Vermelhos e Blader Notável.
+- **Extração (`scripts/extract-sprites.py`):** remove o fundo verde (`#006600`) das sprite sheets JUS em `public/` (`kaibaasset.png`, `yami_yugi_atem_sprites_jus_sheet_by_xmaygrrr_dbwfsws.png`, `MAISDOYUGI.png`, `cartasaleatorias.png` e `maisaleatorios.png`) e gera faixas horizontais alinhadas com transparência em `public/assets/sprites/` (requer Python + Pillow).
+- **Configuração e cena (`src/duel/summonSprites.ts`, `src/duel/summonScene.ts`, `src/duel/entrances.ts`, `src/duel/fx.ts`):** **33 cartas** com animação dedicada em pixel art, com exibição lado a lado da carta oficial e do sprite ao final da cena.
+- **Ativos no catálogo atual (21 cartas):**
+  - *Chefes e tributos (7):* Dragão Branco de Olhos Azuis, Mago Negro, Pequena Maga Negra, Caveira Invocada, Maldição do Dragão, Dragão Negro de Olhos Vermelhos e Blader Notável.
+  - *Monstros clássicos (9):* Kuriboh, Maga da Fé, Ceifeiro de Espíritos, Marshmallon, Escudo do Milênio, Soldado Pinguim, Elfa Mística, Guardião Celta e La Jinn, o Gênio Místico da Lâmpada (com gatilhos em invocação, Virar/Flip, ataque e descarte do Kuriboh).
+  - *Magias e Armadilhas icônicas (5):* Força do Espelho, Espadas da Luz Reveladora, Tufão Espacial Místico, Reviver Monstro e Anel da Destruição (disparadas ao ativar da mão ou do campo).
 - **Prontos para expansão futura (12 cartas, testáveis via `/duelo.html?cena=<id>`):** Dragão Definitivo de Olhos Azuis, Slifer, Obelisco, Rá, Exodia (montagem das 5 peças oficiais no pentagrama dourado + feixe *Obliterar*), Mago do Caos Negro, Paladino Negro, Dragão Brilhante de Olhos Azuis, Soldado do Lustro Negro, Gaia, Dragão Milenar e Mago do Tempo (com cartas oficiais em `public/assets/sprites/cards/*.jpg`).
+- **Polimentos aplicados:** afastamento da base/poeira do Obelisco da borda da carta, centralização do Soldado do Lustro Negro no anel ritual dourado e aumento de escala do Dragão Milenar na pose final.
+- **Faltando na #36:** Jinzo e Dragão Cibernético (sem sprites nas sheets atuais) e integração dos 12 lendários ao catálogo/motor.
 
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*

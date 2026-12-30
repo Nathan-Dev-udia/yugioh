@@ -20,6 +20,7 @@ import {
 } from './sound.ts';
 import { hasScene } from './entrances.ts';
 import { playAttackScene, playSummonScene } from './summonScene.ts';
+import { getMonsterSpriteScene } from './summonSprites.ts';
 import type { DuelState, Phase, PlayerId } from './types.ts';
 
 interface RectBox {
@@ -609,6 +610,7 @@ export function playTransitionFx(
   const newLogs = nextState.log.slice(prev.logLength);
   const arenaCenter = getArenaCenter(root);
 
+  let playedScene = false;
   const registerShowcase = (
     cardId: number,
     img: string | null,
@@ -619,8 +621,16 @@ export function playTransitionFx(
   ): void => {
     if (centralShowcaseShown) return;
     centralShowcaseShown = true;
-    showcaseMs = 2200;
     activatedCardId = cardId;
+    const def = catalog[cardId];
+    if (def && getMonsterSpriteScene(cardId)) {
+      playedScene = true;
+      showcaseMs = playSummonScene(def, owner, { cx: arenaCenter.x, cy: arenaCenter.y }, () => {
+        pulseElement(root.querySelector('.arena-shell'), 'fx-arena-shake', 420);
+      });
+      return;
+    }
+    showcaseMs = 2200;
     spawnCardActivationShowcase(
       img,
       name,
@@ -669,7 +679,6 @@ export function playTransitionFx(
   }
   const drawDelays: number[] = [];
   let playedSummon = false;
-  let playedScene = false;
   let playedSet = false;
   let playedSpell = false;
   let playedTrap = false;
@@ -789,7 +798,22 @@ export function playTransitionFx(
     for (const m of nextState.players[owner].monsters) {
       if (!m) continue;
       const oldMeta = prev.fieldCards.get(m.card.uid);
-      if (oldMeta && oldMeta.zone === 'monster') continue;
+      if (oldMeta && oldMeta.zone === 'monster') {
+        // Monstro que estava virado para baixo e foi revelado (ex.: Marshmallon, Maga da Fé, Escudo do Milênio)
+        const def = catalog[m.card.cardId];
+        if (!oldMeta.faceUp && m.position !== 'SET' && def && getMonsterSpriteScene(def.id) && !centralShowcaseShown) {
+          centralShowcaseShown = true;
+          activatedCardId = def.id;
+          playedScene = true;
+          const slotUid = m.card.uid;
+          const toRect = nextUidRects.get(m.card.uid) ?? null;
+          showcaseMs = playSummonScene(def, owner, toRect, () => {
+            pulseElement(root.querySelector('.arena-shell'), 'fx-arena-shake', 420);
+            pulseElement(root.querySelector(`[data-card-uid="${slotUid}"]`), 'fx-pile-pulse', 780);
+          });
+        }
+        continue;
+      }
       const def = catalog[m.card.cardId];
       const fromRect = oldMeta?.rect ?? prev.handRects[owner] ?? fallbackCenter;
       const toRect = nextUidRects.get(m.card.uid) ?? null;
