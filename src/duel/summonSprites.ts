@@ -1,0 +1,272 @@
+/**
+ * Definição dos spritesheets pixel art dos principais monstros para `summonScene.ts`.
+ * Puro (sem DOM) — seguro para importar em scripts Node (`--experimental-strip-types`).
+ * Gerados a partir das sheets em `public/` por `scripts/extract-sprites.py`.
+ */
+
+export interface SpriteSheetDef {
+  src: string;
+  frameW: number;
+  frameH: number;
+  frames: number;
+}
+
+export type SpriteSheetId =
+  | 'blueEyes'
+  | 'blueEyesBeam'
+  | 'blueEyesUltimate'
+  | 'darkMagician'
+  | 'magicCircle'
+  | 'darkMagicianGirl'
+  | 'dmgOrb'
+  | 'summonedSkull'
+  | 'summonedLightning'
+  | 'curseOfDragon'
+  | 'slifer'
+  | 'obelisk'
+  | 'ra'
+  | 'exodia'
+  | 'exodiaBeam'
+  | 'blackChaos'
+  | 'darkPaladin'
+  | 'shiningDragon'
+  | 'shiningNova'
+  | 'redEyes'
+  | 'redEyesFire'
+  | 'busterBlader'
+  | 'blackLuster'
+  | 'gaia'
+  | 'thousandDragon'
+  | 'timeWizard'
+  | 'timeMagic';
+
+export const SPRITE_SHEETS: Record<SpriteSheetId, SpriteSheetDef> = {
+  blueEyes: {
+    src: '/assets/sprites/blue-eyes.png',
+    frameW: 140,
+    frameH: 89,
+    frames: 17,
+  },
+  blueEyesBeam: {
+    src: '/assets/sprites/blue-eyes-beam.png',
+    frameW: 25,
+    frameH: 34,
+    frames: 5,
+  },
+  blueEyesUltimate: {
+    src: '/assets/sprites/blue-eyes-ultimate.png',
+    frameW: 130,
+    frameH: 116,
+    frames: 11,
+  },
+  darkMagician: {
+    src: '/assets/sprites/dark-magician.png',
+    frameW: 108,
+    frameH: 96,
+    frames: 10,
+  },
+  magicCircle: {
+    src: '/assets/sprites/magic-circle.png',
+    frameW: 68,
+    frameH: 68,
+    frames: 4,
+  },
+  darkMagicianGirl: {
+    src: '/assets/sprites/dark-magician-girl.png',
+    frameW: 56,
+    frameH: 62,
+    frames: 9,
+  },
+  dmgOrb: {
+    src: '/assets/sprites/dmg-orb.png',
+    frameW: 36,
+    frameH: 36,
+    frames: 2,
+  },
+  summonedSkull: {
+    src: '/assets/sprites/summoned-skull.png',
+    frameW: 94,
+    frameH: 122,
+    frames: 3,
+  },
+  summonedLightning: {
+    src: '/assets/sprites/summoned-lightning.png',
+    frameW: 188,
+    frameH: 311,
+    frames: 7,
+  },
+  curseOfDragon: {
+    src: '/assets/sprites/curse-of-dragon.png',
+    frameW: 65,
+    frameH: 43,
+    frames: 3,
+  },
+  slifer: {
+    src: '/assets/sprites/slifer.png',
+    frameW: 135,
+    frameH: 122,
+    frames: 12,
+  },
+  obelisk: {
+    src: '/assets/sprites/obelisk.png',
+    frameW: 136,
+    frameH: 85,
+    frames: 16,
+  },
+  ra: {
+    src: '/assets/sprites/ra.png',
+    frameW: 146,
+    frameH: 89,
+    frames: 14,
+  },
+  exodia: {
+    src: '/assets/sprites/exodia.png',
+    frameW: 86,
+    frameH: 106,
+    frames: 14,
+  },
+  exodiaBeam: {
+    src: '/assets/sprites/exodia-beam.png',
+    frameW: 94,
+    frameH: 60,
+    frames: 5,
+  },
+  blackChaos: {
+    src: '/assets/sprites/black-chaos.png',
+    frameW: 83,
+    frameH: 122,
+    frames: 14,
+  },
+  darkPaladin: {
+    src: '/assets/sprites/dark-paladin.png',
+    frameW: 85,
+    frameH: 141,
+    frames: 10,
+  },
+  shiningDragon: {
+    src: '/assets/sprites/shining-dragon.png',
+    frameW: 125,
+    frameH: 120,
+    frames: 1,
+  },
+  shiningNova: {
+    src: '/assets/sprites/shining-nova.png',
+    frameW: 128,
+    frameH: 127,
+    frames: 10,
+  },
+  redEyes: {
+    src: '/assets/sprites/red-eyes.png',
+    frameW: 87,
+    frameH: 108,
+    frames: 3,
+  },
+  redEyesFire: {
+    src: '/assets/sprites/red-eyes-fire.png',
+    frameW: 92,
+    frameH: 92,
+    frames: 7,
+  },
+  busterBlader: {
+    src: '/assets/sprites/buster-blader.png',
+    frameW: 109,
+    frameH: 68,
+    frames: 5,
+  },
+  blackLuster: {
+    src: '/assets/sprites/black-luster.png',
+    frameW: 160,
+    frameH: 78,
+    frames: 9,
+  },
+  gaia: {
+    src: '/assets/sprites/gaia.png',
+    frameW: 107,
+    frameH: 68,
+    frames: 4,
+  },
+  thousandDragon: {
+    src: '/assets/sprites/thousand-dragon.png',
+    frameW: 296,
+    frameH: 114,
+    frames: 8,
+  },
+  timeWizard: {
+    src: '/assets/sprites/time-wizard.png',
+    frameW: 78,
+    frameH: 107,
+    frames: 3,
+  },
+  timeMagic: {
+    src: '/assets/sprites/time-magic.png',
+    frameW: 176,
+    frameH: 85,
+    frames: 6,
+  },
+};
+
+export type MonsterSpriteSceneKind =
+  | 'blue-eyes'
+  | 'blue-eyes-ultimate'
+  | 'dark-magician'
+  | 'dark-magician-girl'
+  | 'summoned-skull'
+  | 'curse-of-dragon'
+  | 'slifer'
+  | 'obelisk'
+  | 'ra'
+  | 'exodia'
+  | 'black-chaos'
+  | 'dark-paladin'
+  | 'shining-dragon'
+  | 'red-eyes'
+  | 'buster-blader'
+  | 'black-luster'
+  | 'gaia'
+  | 'thousand-dragon'
+  | 'time-wizard';
+
+export interface MonsterSpriteSceneConfig {
+  kind: MonsterSpriteSceneKind;
+  durationMs: number;
+}
+
+/** As 5 peças oficiais do Exodia em ordem de montagem na animação (pernas -> braços -> cabeça). */
+export const EXODIA_PIECE_CARDS = [
+  '/assets/sprites/cards/8124921.jpg',  // Perna Direita
+  '/assets/sprites/cards/44519536.jpg', // Perna Esquerda
+  '/assets/sprites/cards/70903634.jpg', // Braço Direito
+  '/assets/sprites/cards/7902349.jpg',  // Braço Esquerdo
+  '/assets/sprites/cards/33396948.jpg', // Exodia, o Proibido (Cabeça)
+] as const;
+
+/** Monstros principais que possuem animação dedicada com sprites pixel art. */
+export const MONSTER_SPRITE_SCENES: Record<number, MonsterSpriteSceneConfig> = {
+  89631140: { kind: 'blue-eyes', durationMs: 4550 },          // Dragão Branco de Olhos Azuis
+  23995346: { kind: 'blue-eyes-ultimate', durationMs: 4850 }, // Dragão Definitivo de Olhos Azuis
+  46986415: { kind: 'dark-magician', durationMs: 4500 },      // Mago Negro
+  38033123: { kind: 'dark-magician-girl', durationMs: 4350 }, // Pequena Maga Negra
+  70781055: { kind: 'summoned-skull', durationMs: 4300 },     // Caveira Invocada
+  28279543: { kind: 'curse-of-dragon', durationMs: 3600 },    // Maldição do Dragão
+  10000020: { kind: 'slifer', durationMs: 4850 },             // Slifer, o Dragão Celeste
+  10000000: { kind: 'obelisk', durationMs: 4850 },            // Obelisco, o Atormentador
+  10000010: { kind: 'ra', durationMs: 4900 },                 // O Dragão Alado de Rá
+  33396948: { kind: 'exodia', durationMs: 6400 },             // Exodia, o Proibido
+  30208479: { kind: 'black-chaos', durationMs: 4750 },        // Mago do Caos Negro
+  98502113: { kind: 'dark-paladin', durationMs: 4800 },       // Paladino Negro
+  53347303: { kind: 'shining-dragon', durationMs: 4700 },     // Dragão Brilhante de Olhos Azuis
+  74677427: { kind: 'red-eyes', durationMs: 4600 },           // Dragão Negro de Olhos Vermelhos
+  78193832: { kind: 'buster-blader', durationMs: 4450 },      // Blader Notável
+  5405694: { kind: 'black-luster', durationMs: 4700 },        // Soldado do Lustro Negro
+  6368038: { kind: 'gaia', durationMs: 4350 },                // Gaia, o Cavaleiro Impetuoso
+  41462083: { kind: 'thousand-dragon', durationMs: 4700 },    // Dragão Milenar
+  71625222: { kind: 'time-wizard', durationMs: 4450 },        // Mago do Tempo
+};
+
+export function getMonsterSpriteScene(cardId: number): MonsterSpriteSceneConfig | null {
+  return MONSTER_SPRITE_SCENES[cardId] ?? null;
+}
+
+export function allSpriteSources(): string[] {
+  return [...Object.values(SPRITE_SHEETS).map((s) => s.src), ...EXODIA_PIECE_CARDS];
+}

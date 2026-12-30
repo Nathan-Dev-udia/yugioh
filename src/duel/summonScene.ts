@@ -6,6 +6,14 @@
 import type { CardDef } from '../cards/types.ts';
 import { ATTACK_MS, entranceOf, SUMMON_MS, type Entrance } from './entrances.ts';
 import { playMonsterStrike, playSceneFlip, playSceneReveal } from './sound.ts';
+import {
+  allSpriteSources,
+  EXODIA_PIECE_CARDS,
+  getMonsterSpriteScene,
+  SPRITE_SHEETS,
+  type MonsterSpriteSceneConfig,
+  type SpriteSheetId,
+} from './summonSprites.ts';
 import type { PlayerId } from './types.ts';
 
 const INK = '#1b1630';
@@ -24,10 +32,86 @@ function getImage(src: string): HTMLImageElement {
   return img;
 }
 
-/** Adianta a fonte e as artes das cartas deste duelo. */
+/** Adianta a fonte, as artes das cartas e os sprites dos monstros principais. */
 export function preloadScenes(sources: Iterable<string>): void {
   for (const src of sources) getImage(src);
+  for (const src of allSpriteSources()) getImage(src);
   void document.fonts?.load("20px 'Jersey 15'");
+}
+
+/** Desenha um quadro de spritesheet em pixel art nítido, com âncora centralizada ou na base. */
+function drawSprite(
+  ctx: CanvasRenderingContext2D,
+  sheetId: SpriteSheetId,
+  frameIndex: number,
+  x: number,
+  y: number,
+  zoom: number,
+  facing: 1 | -1,
+  anchor: 'center' | 'bottom' = 'bottom',
+  rotate = 0,
+): boolean {
+  const def = SPRITE_SHEETS[sheetId];
+  const img = getImage(def.src);
+  if (!img.complete || img.naturalWidth === 0) return false;
+  const idx = Math.max(0, Math.min(def.frames - 1, Math.floor(frameIndex)));
+  const dw = def.frameW * zoom;
+  const dh = def.frameH * zoom;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y));
+  if (rotate) ctx.rotate(rotate);
+  if (facing < 0) ctx.scale(-1, 1);
+  const dy = anchor === 'bottom' ? -dh : -dh / 2;
+  ctx.drawImage(
+    img,
+    idx * def.frameW, 0, def.frameW, def.frameH,
+    Math.round(-dw / 2), Math.round(dy), Math.round(dw), Math.round(dh),
+  );
+  ctx.restore();
+  return true;
+}
+
+/** Escolhe um quadro dentro de uma lista conforme o progresso `p` (0..1). */
+function seqFrame(frames: readonly number[], p: number): number {
+  const i = Math.min(frames.length - 1, Math.max(0, Math.floor(clamp01(p) * frames.length)));
+  return frames[i];
+}
+
+/** Estende a Rajada Branca do Dragão Branco até a borda da tela sem corte seco. */
+function drawBlueEyesBeamTail(
+  stage: Stage,
+  dragonX: number,
+  dragonBottomY: number,
+  zoom: number,
+  facing: 1 | -1,
+  beamFrame: number,
+): void {
+  const { ctx, w } = stage;
+  const sheet = SPRITE_SHEETS.blueEyesBeam;
+  const img = getImage(sheet.src);
+  if (!img.complete || img.naturalWidth === 0) return;
+  const idx = Math.max(0, Math.min(sheet.frames - 1, beamFrame));
+  const segW = Math.max(4, Math.round(sheet.frameW * zoom));
+  const segH = Math.max(4, Math.round(sheet.frameH * zoom));
+  // O feixe sai da boca do Dragão Branco na borda direita da célula (frameW=140, centro=70)
+  const startX = dragonX + facing * (SPRITE_SHEETS.blueEyes.frameW * 0.49 * zoom);
+  const beamY = dragonBottomY - 47 * zoom;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  let cur = startX;
+  for (let n = 0; n < 18; n++) {
+    if (facing > 0 && cur > w + segW) break;
+    if (facing < 0 && cur < -segW) break;
+    const drawX = facing > 0 ? Math.round(cur) : Math.round(cur - segW);
+    ctx.drawImage(
+      img,
+      idx * sheet.frameW, 0, sheet.frameW, sheet.frameH,
+      drawX, Math.round(beamY - segH / 2), segW + 1, segH,
+    );
+    cur += facing * segW;
+  }
+  ctx.restore();
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -549,6 +633,1197 @@ function drawEntrance(stage: Stage, e: Entrance, c: CardPiece, cx: number, cy: n
   }
 }
 
+/** Pentagrama dourado amplo e bem proporcionado para a invocação do Exodia. */
+function drawExodiaPentagram(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  litEdges: number,
+  glow: number,
+  t: number,
+): void {
+  // 5 vértices da estrela (topo, dir-cima, dir-baixo, esq-baixo, esq-cima)
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+    pts.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]);
+  }
+  ctx.save();
+  // Círculo externo e interno do selo
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = glow > 0.6 ? '#fef9c3' : '#eab308';
+  ctx.globalAlpha = 0.35 + glow * 0.55;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 1.08, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.25 + glow * 0.45;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 0.96, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 5 linhas do pentagrama (ordem da estrela: 0->2->4->1->3->0)
+  const order = [0, 2, 4, 1, 3, 0];
+  const edges = Math.min(5, Math.max(0, litEdges));
+  for (let i = 0; i < edges; i++) {
+    const [x0, y0] = pts[order[i]];
+    const [x1, y1] = pts[order[i + 1]];
+    // Halo dourado
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.45 + glow * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    // Miolo brilhante
+    ctx.strokeStyle = glow > 0.75 ? '#ffffff' : '#fef08a';
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.8 + glow * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+  // Pontos de luz nos vértices
+  for (let i = 0; i < 5; i++) {
+    const [vx, vy] = pts[i];
+    const pulse = 2 + Math.sin(t / 110 + i) * 1;
+    ctx.fillStyle = '#fef9c3';
+    ctx.globalAlpha = 0.45 + glow * 0.5;
+    ctx.fillRect(Math.round(vx - pulse), Math.round(vy - pulse), Math.round(pulse * 2), Math.round(pulse * 2));
+  }
+  ctx.restore();
+}
+
+/** Desenha uma carta em miniatura nítida (usada na montagem das 5 peças do Exodia). */
+function drawMiniCard(
+  ctx: CanvasRenderingContext2D,
+  src: string,
+  cx: number,
+  cy: number,
+  height: number,
+  scale = 1,
+  alpha = 1,
+): void {
+  const img = getImage(src);
+  if (!img.complete || img.naturalWidth === 0) return;
+  const ch = Math.round(height * scale);
+  const cw = Math.round(ch * RATIO);
+  const x = Math.round(cx - cw / 2);
+  const y = Math.round(cy - ch / 2);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 2, y - 2, cw + 4, ch + 4);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(x - 1, y - 1, cw + 2, ch + 2);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, x, y, cw, ch);
+  ctx.restore();
+}
+
+/** Feixe dourado contínuo e poderoso do "Exodia, Obliterar!". */
+function drawObliterateBeam(
+  stage: Stage,
+  originX: number,
+  originY: number,
+  dir: 1 | -1,
+  p: number,
+  t: number,
+): void {
+  if (p <= 0 || p >= 1) return;
+  const { ctx, w } = stage;
+  const reach = w * 1.15 * easeOut(span(p, 0, 0.24));
+  const fade = 1 - span(p, 0.78, 1);
+  const pulse = Math.sin(t / 32) * 3;
+  const x0 = dir > 0 ? originX : originX - reach;
+
+  ctx.save();
+  // Camadas do feixe (halo âmbar -> ouro -> amarelo-claro -> miolo branco)
+  const layers: [number, string, number][] = [
+    [28 + pulse, '#ca8a04', 0.55],
+    [20 + pulse * 0.7, '#facc15', 0.85],
+    [13 + pulse * 0.4, '#fef08a', 0.95],
+    [7, '#ffffff', 1],
+  ];
+  for (const [half, color, alpha] of layers) {
+    const hHalf = Math.max(1, Math.round(half * fade));
+    ctx.globalAlpha = alpha * fade;
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x0), Math.round(originY - hHalf), Math.round(reach), hHalf * 2);
+  }
+
+  // Esfera de disparo incandescente nas mãos do Exodia
+  const orbR = Math.round((20 + pulse) * fade);
+  ctx.globalAlpha = 0.85 * fade;
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(Math.round(originX), Math.round(originY), orbR + 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(Math.round(originX), Math.round(originY), Math.max(2, orbR - 4), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Anéis de choque dourados correndo ao longo do feixe
+  for (let i = 0; i < 4; i++) {
+    const rp = ((p * 2.6 + i * 0.25) % 1);
+    const rx = originX + dir * rp * reach;
+    const ry = Math.round((24 + (1 - rp) * 10) * fade);
+    ctx.globalAlpha = (1 - rp) * 0.85 * fade;
+    ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(rx), Math.round(originY), 4, Math.max(2, ry), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Brilho radial pixelado atrás do monstro durante a materialização. */
+function drawEnergyBurst(
+  { ctx, calm }: Stage,
+  e: Entrance,
+  cx: number,
+  cy: number,
+  radius: number,
+  t: number,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  ctx.save();
+  const rays = 14;
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2 + (calm ? 0 : t * 0.0022 * e.side);
+    const len = radius * (0.7 + 0.35 * ((i + Math.floor(t / 70)) % 2));
+    ctx.globalAlpha = alpha * (i % 2 === 0 ? 0.45 : 0.25);
+    ctx.fillStyle = i % 2 === 0 ? e.light : e.main;
+    const steps = 8;
+    for (let s = 2; s <= steps; s++) {
+      const k = s / steps;
+      const sz = Math.max(2, Math.round((1 - k * 0.6) * 6));
+      ctx.fillRect(
+        Math.round(cx + Math.cos(a) * len * k - sz / 2),
+        Math.round(cy + Math.sin(a) * len * k - sz / 2),
+        sz,
+        sz,
+      );
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/** Cena de invocação com sprites pixel art completos para os monstros principais. */
+function playSpriteSummonScene(
+  def: CardDef,
+  owner: PlayerId,
+  target: { cx: number; cy: number } | null,
+  spriteCfg: MonsterSpriteSceneConfig,
+  onEnd: () => void,
+): number {
+  const e = entranceOf(def);
+  const dir: 1 | -1 = owner === 'player' ? 1 : -1;
+  const total = spriteCfg.durationMs;
+  const outAt = total - 300;
+
+  // Tempos-chave por monstro (ritmo mais cadenciado + ~1.9s exibindo carta e monstro juntos)
+  let revealAt = 2400;
+  let cues: [number, () => void][] = [];
+  if (spriteCfg.kind === 'blue-eyes') {
+    revealAt = 2450;
+    cues = [
+      [320, playSceneFlip],
+      [940, playSceneReveal],
+      [1680, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'blue-eyes-ultimate') {
+    revealAt = 2720;
+    cues = [
+      [300, playSceneFlip],
+      [980, playSceneReveal],
+      [1820, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'dark-magician') {
+    revealAt = 2380;
+    cues = [
+      [220, playSceneFlip],
+      [720, playSceneReveal],
+      [1420, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'dark-magician-girl') {
+    revealAt = 2280;
+    cues = [
+      [220, playSceneFlip],
+      [560, playSceneReveal],
+      [1400, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'summoned-skull') {
+    revealAt = 2220;
+    cues = [
+      [240, playSceneFlip],
+      [620, playSceneReveal],
+      [1200, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'slifer') {
+    revealAt = 2720;
+    cues = [
+      [260, playSceneFlip],
+      [960, playSceneReveal],
+      [1960, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'obelisk') {
+    revealAt = 2720;
+    cues = [
+      [260, playSceneFlip],
+      [940, playSceneReveal],
+      [1820, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'ra') {
+    revealAt = 2780;
+    cues = [
+      [260, playSceneFlip],
+      [1080, playSceneReveal],
+      [2040, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'exodia') {
+    revealAt = 4420;
+    cues = [
+      [120, playSceneFlip],
+      [480, playSceneFlip],
+      [840, playSceneFlip],
+      [1200, playSceneFlip],
+      [1580, playSceneReveal],
+      [2400, playSceneReveal],
+      [3340, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'black-chaos') {
+    revealAt = 2640;
+    cues = [
+      [240, playSceneFlip],
+      [1020, playSceneReveal],
+      [1820, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'dark-paladin') {
+    revealAt = 2680;
+    cues = [
+      [240, playSceneFlip],
+      [1140, playSceneReveal],
+      [1780, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'shining-dragon') {
+    revealAt = 2560;
+    cues = [
+      [260, playSceneFlip],
+      [960, playSceneReveal],
+      [1660, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'red-eyes') {
+    revealAt = 2500;
+    cues = [
+      [240, playSceneFlip],
+      [820, playSceneReveal],
+      [1520, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'buster-blader') {
+    revealAt = 2360;
+    cues = [
+      [220, playSceneFlip],
+      [700, playSceneReveal],
+      [1460, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'black-luster') {
+    revealAt = 2600;
+    cues = [
+      [240, playSceneFlip],
+      [820, playSceneReveal],
+      [1580, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'gaia') {
+    revealAt = 2280;
+    cues = [
+      [200, playSceneFlip],
+      [760, playSceneReveal],
+      [1380, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'thousand-dragon') {
+    revealAt = 2580;
+    cues = [
+      [240, playSceneFlip],
+      [920, playSceneReveal],
+      [1680, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else if (spriteCfg.kind === 'time-wizard') {
+    revealAt = 2360;
+    cues = [
+      [220, playSceneFlip],
+      [680, playSceneReveal],
+      [1380, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  } else {
+    revealAt = 1520;
+    cues = [
+      [200, playSceneFlip],
+      [760, playMonsterStrike],
+      [revealAt, playSceneReveal],
+    ];
+  }
+
+  let card: CardPiece | null = null;
+
+  runScene(total, (stage, t) => {
+    const { ctx, w, h } = stage;
+    const cardTall = Math.min(h * 0.56, (w * 0.36) / RATIO);
+    card ??= makeCard(stage, def, e, cardTall);
+    const leaving = span(t, outAt, total);
+    const power = span(t, 0, 160) * (1 - leaving);
+    const cx = w / 2;
+    const cy = h * 0.425;
+    const bottomY = h * 0.69;
+
+    // Na revelação, a carta fica de um lado e o monstro posa ao lado dela por bastante tempo
+    const split = Math.min(w * 0.21, 66);
+    const cardHomeX = cx - dir * split;
+    const spriteRestX = cx + dir * Math.min(w * 0.19, 60);
+    const revealed = span(t, revealAt, revealAt + 300);
+
+    ctx.save();
+    // Tremor sincronizado com os clímax de cada monstro
+    if (spriteCfg.kind === 'blue-eyes') {
+      shake(stage, t, 940, 280, 3);
+      shake(stage, t, 1680, 560, 5);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'blue-eyes-ultimate') {
+      shake(stage, t, 980, 320, 4);
+      shake(stage, t, 1820, 680, 6);
+      shake(stage, t, revealAt, 320, 5);
+    } else if (spriteCfg.kind === 'dark-magician') {
+      shake(stage, t, 1420, 520, 5);
+      shake(stage, t, revealAt, 260, 3);
+    } else if (spriteCfg.kind === 'dark-magician-girl') {
+      shake(stage, t, 1400, 360, 3);
+      shake(stage, t, revealAt, 240, 3);
+    } else if (spriteCfg.kind === 'summoned-skull') {
+      shake(stage, t, 1200, 700, 6);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'slifer') {
+      shake(stage, t, 960, 320, 4);
+      shake(stage, t, 1960, 620, 6);
+      shake(stage, t, revealAt, 320, 5);
+    } else if (spriteCfg.kind === 'obelisk') {
+      shake(stage, t, 940, 360, 5);
+      shake(stage, t, 1820, 660, 7);
+      shake(stage, t, revealAt, 320, 5);
+    } else if (spriteCfg.kind === 'ra') {
+      shake(stage, t, 1080, 340, 4);
+      shake(stage, t, 2040, 620, 6);
+      shake(stage, t, revealAt, 320, 5);
+    } else if (spriteCfg.kind === 'exodia') {
+      shake(stage, t, 1580, 220, 3);
+      shake(stage, t, 2400, 360, 5);
+      shake(stage, t, 3340, 860, 7);
+      shake(stage, t, revealAt, 320, 5);
+    } else if (spriteCfg.kind === 'black-chaos') {
+      shake(stage, t, 1020, 300, 4);
+      shake(stage, t, 1820, 540, 5);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'dark-paladin') {
+      shake(stage, t, 1140, 320, 4);
+      shake(stage, t, 1780, 560, 5);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'shining-dragon') {
+      shake(stage, t, 960, 280, 3);
+      shake(stage, t, 1660, 600, 5);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'red-eyes') {
+      shake(stage, t, 820, 280, 4);
+      shake(stage, t, 1520, 660, 6);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'buster-blader') {
+      shake(stage, t, 1460, 480, 5);
+      shake(stage, t, revealAt, 260, 4);
+    } else if (spriteCfg.kind === 'black-luster') {
+      shake(stage, t, 1580, 640, 6);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'gaia') {
+      shake(stage, t, 1380, 480, 5);
+      shake(stage, t, revealAt, 260, 4);
+    } else if (spriteCfg.kind === 'thousand-dragon') {
+      shake(stage, t, 920, 260, 3);
+      shake(stage, t, 1680, 680, 6);
+      shake(stage, t, revealAt, 280, 4);
+    } else if (spriteCfg.kind === 'time-wizard') {
+      shake(stage, t, 1380, 520, 4);
+      shake(stage, t, revealAt, 240, 3);
+    } else {
+      shake(stage, t, 760, 400, 4);
+      shake(stage, t, revealAt, 240, 3);
+    }
+
+    drawBackdrop(stage, e, t * 1.1, power, dir);
+
+    // --- ATO 1 & 2: Coreografia dedicada com sprites ---
+    if (spriteCfg.kind === 'blue-eyes') {
+      if (t < 960 && !stage.calm) {
+        const beat = Math.floor(t / 150);
+        if (t % 150 < 75) {
+          bolt(ctx, w * (0.12 + rand(beat + e.seed) * 0.76), 0, h, beat * 17 + e.seed, e);
+          drawFlash(stage, e.light, 0.18);
+        }
+      }
+
+      const heroZoom = Math.min((w * 0.78) / SPRITE_SHEETS.blueEyes.frameW, (h * 0.56) / SPRITE_SHEETS.blueEyes.frameH);
+      const restZoom = heroZoom * 0.84;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const bodyOffset = dir * 18 * zoom;
+      const actX = cx + bodyOffset * (1 - moveP);
+      const sx = actX + (spriteRestX + dir * 10 * restZoom - actX) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        const burstAlpha = t < 940 ? span(t, 280, 920) : 0.55 * (1 - span(t, revealAt + 140, total));
+        drawEnergyBurst(stage, e, sx - dir * 18 * zoom, sy - 42 * zoom, 56 * zoom, t, burstAlpha);
+
+        let frame = 0;
+        let beamTail: number | null = null;
+        if (t < 360) {
+          frame = 0;
+        } else if (t < 920) {
+          frame = seqFrame([0, 1, 2], span(t, 360, 920));
+        } else if (t < 1120) {
+          frame = 3; // Silhueta branca dourada
+        } else if (t < 1580) {
+          frame = seqFrame([4, 5, 6, 7, 8, 9], span(t, 1120, 1580));
+        } else if (t < 1740) {
+          frame = 10; // Esfera carregada na boca
+        } else if (t < 2420) {
+          const bf = seqFrame([11, 12, 13, 12, 13, 14, 15], span(t, 1740, 2420));
+          frame = bf;
+          beamTail = bf <= 13 ? (bf - 11) % 2 : bf === 14 ? 2 : 3;
+        } else {
+          // Posa rugindo suavemente ao lado da carta
+          frame = Math.floor(t / 190) % 2 === 0 ? 16 : 6;
+        }
+
+        if (stage.calm && t < revealAt) {
+          frame = 6;
+          beamTail = null;
+        }
+
+        if (beamTail !== null) {
+          drawBlueEyesBeamTail(stage, sx, sy, zoom, dir, beamTail);
+        }
+        drawSprite(ctx, 'blueEyes', frame, sx, sy, zoom, dir, 'bottom');
+      }
+
+      if (t >= 920 && t < 1140) drawFlash(stage, '#ffffff', 0.75 * (1 - span(t, 920, 1140)));
+      if (t >= 1740 && t < 2040) drawFlash(stage, e.light, 0.55 * (1 - span(t, 1740, 2040)));
+    } else if (spriteCfg.kind === 'blue-eyes-ultimate') {
+      // Tempestade azul intensa -> 3 Dragões Brancos se fundindo -> Esfera de fusão -> 3 cabeças + Nêutron!
+      if (t < 1020 && !stage.calm) {
+        const beat = Math.floor(t / 135);
+        if (t % 135 < 75) {
+          bolt(ctx, w * (0.1 + rand(beat + e.seed) * 0.8), 0, h, beat * 23 + e.seed, e);
+          bolt(ctx, w * (0.15 + rand(beat + 7 + e.seed) * 0.7), 0, h, beat * 29 + e.seed, e);
+          drawFlash(stage, e.light, 0.22);
+        }
+      }
+
+      const heroZoom = Math.min((w * 0.74) / SPRITE_SHEETS.blueEyesUltimate.frameW, (h * 0.58) / SPRITE_SHEETS.blueEyesUltimate.frameH);
+      const restZoom = heroZoom * 0.85;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        const burstAlpha = t < 1900 ? 0.75 : 0.45 * (1 - span(t, revealAt + 140, total));
+        drawEnergyBurst(stage, e, sx, sy - 48 * zoom, 66 * zoom, t, burstAlpha);
+
+        let frame = 0;
+        let showBeam = false;
+        if (t < 820) {
+          frame = seqFrame([0, 1, 2], span(t, 140, 820));
+        } else if (t < 1460) {
+          // Os 3 Dragões Brancos aparecem e brilham em fusão dourada
+          frame = seqFrame([3, 4, 4, 5], span(t, 820, 1460));
+        } else if (t < 1860) {
+          // Esfera branca de fusão implodindo
+          frame = seqFrame([6, 7, 8], span(t, 1460, 1860));
+        } else if (t < 2680) {
+          // Dragão Definitivo de 3 cabeças ruge e dispara o feixe de nêutrons
+          frame = Math.floor(t / 150) % 2 === 0 ? 10 : 9;
+          showBeam = t >= 2040 && t < 2620 && !stage.calm;
+        } else {
+          frame = Math.floor(t / 210) % 2 === 0 ? 10 : 9;
+        }
+
+        if (stage.calm && t < revealAt) {
+          frame = 9;
+          showBeam = false;
+        }
+
+        if (showBeam) {
+          const beamIdx = Math.floor(t / 70) % 2;
+          drawBlueEyesBeamTail(stage, sx - dir * 24 * zoom, sy - 6 * zoom, zoom * 1.15, dir, beamIdx);
+        }
+        drawSprite(ctx, 'blueEyesUltimate', frame, sx, sy, zoom, dir, 'bottom');
+      }
+
+      if (t >= 860 && t < 1100) drawFlash(stage, '#ffffff', 0.72 * (1 - span(t, 860, 1100)));
+      if (t >= 1820 && t < 2140) drawFlash(stage, '#ffffff', 0.88 * (1 - span(t, 1820, 2140)));
+    } else if (spriteCfg.kind === 'dark-magician') {
+      const heroZoom = Math.min((w * 0.68) / SPRITE_SHEETS.darkMagician.frameW, (h * 0.56) / SPRITE_SHEETS.darkMagician.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        // Círculo Mágico dourado girando atrás do Mago Negro
+        const circleGrow = easeOut(span(t, 80, 680));
+        const circleFrame = t < 680
+          ? seqFrame([0, 1, 2, 3], span(t, 80, 680))
+          : 2 + (Math.floor(t / 140) % 2);
+        const circleZoom = (1.15 + 0.35 * circleGrow) * (1 - 0.18 * moveP);
+        ctx.globalAlpha = (t < revealAt ? 0.95 : 0.65) * circleGrow;
+        drawSprite(
+          ctx,
+          'magicCircle',
+          circleFrame,
+          sx - dir * 18 * zoom,
+          sy - 44 * zoom,
+          circleZoom,
+          1,
+          'center',
+          stage.calm ? 0 : t * 0.0012 * dir,
+        );
+        ctx.globalAlpha = 1;
+
+        if (t >= 680) {
+          let frame = 0;
+          if (t < 860) frame = 0;
+          else if (t < 1340) frame = seqFrame([1, 2], span(t, 860, 1340));
+          else if (t < 2360) frame = seqFrame([3, 4, 5, 5, 6, 7, 8], span(t, 1340, 2360));
+          else frame = 9;
+          if (stage.calm && t < revealAt) frame = 9;
+
+          drawEnergyBurst(stage, e, sx + dir * 8 * zoom, sy - 46 * zoom, 44 * zoom, t, t >= 1420 && t < 2240 ? 0.85 : 0.28);
+          drawSprite(ctx, 'darkMagician', frame, sx, sy, zoom, dir, 'bottom');
+        }
+      }
+
+      if (t >= 680 && t < 900) drawFlash(stage, e.light, 0.7 * (1 - span(t, 680, 900)));
+      if (t >= 1480 && t < 1780) drawFlash(stage, '#ffffff', 0.65 * (1 - span(t, 1480, 1780)));
+    } else if (spriteCfg.kind === 'dark-magician-girl') {
+      const heroZoom = Math.min((w * 0.44) / SPRITE_SHEETS.darkMagicianGirl.frameW, (h * 0.5) / SPRITE_SHEETS.darkMagicianGirl.frameH);
+      const restZoom = heroZoom * 0.9;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawRing(ctx, e, sx, sy - 30 * zoom, 46 * zoom, t, span(t, 60, 580));
+        if (t >= 480) {
+          let frame = 0;
+          if (t < 660) frame = 0;
+          else if (t < 1360) frame = seqFrame([1, 2, 3, 2], span(t, 660, 1360));
+          else if (t < 2240) frame = seqFrame([4, 5, 6, 7, 8], span(t, 1360, 2240));
+          else frame = Math.floor(t / 280) % 2 === 0 ? 8 : 3;
+          if (stage.calm && t < revealAt) frame = 8;
+
+          drawEnergyBurst(stage, e, sx, sy - 30 * zoom, 40 * zoom, t, t >= 1380 && t < 2140 ? 0.75 : 0.25);
+          drawSprite(ctx, 'darkMagicianGirl', frame, sx, sy, zoom, dir, 'bottom');
+
+          // Orbe mágico rosa disparado da ponta do cajado
+          const orbP = span(t, 1460, 2180);
+          if (orbP > 0 && orbP < 1 && !stage.calm) {
+            const ox = sx + dir * (22 * zoom + easeOut(orbP) * w * 0.38);
+            const oy = sy - 24 * zoom - Math.sin(orbP * Math.PI) * 14;
+            const orbFrame = Math.floor(t / 80) % 2;
+            drawSprite(ctx, 'dmgOrb', orbFrame, ox, oy, zoom * (0.9 + 0.35 * Math.sin(orbP * Math.PI)), dir, 'center');
+          }
+        }
+      }
+
+      if (t >= 500 && t < 720) drawFlash(stage, e.light, 0.65 * (1 - span(t, 500, 720)));
+      if (t >= 1460 && t < 1700) drawFlash(stage, '#ffffff', 0.55 * (1 - span(t, 1460, 1700)));
+    } else if (spriteCfg.kind === 'summoned-skull') {
+      // Caveira Invocada (sprite de MAISDOYUGI.png) + Pilar de Relâmpago gigante!
+      if (t < 640 && !stage.calm) {
+        const beat = Math.floor(t / 130);
+        if (t % 130 < 65) {
+          bolt(ctx, w * (0.15 + rand(beat + e.seed) * 0.7), 0, h, beat * 19 + e.seed, e);
+          drawFlash(stage, e.main, 0.22);
+        }
+      }
+      const heroZoom = Math.min((w * 0.48) / SPRITE_SHEETS.summonedSkull.frameW, (h * 0.56) / SPRITE_SHEETS.summonedSkull.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        // Pilar de relâmpago gigante atrás/ao lado da Caveira Invocada
+        const strikeP = span(t, 1180, 2320);
+        if (strikeP > 0 && strikeP < 1 && !stage.calm) {
+          const boltZoom = (h * 1.04) / SPRITE_SHEETS.summonedLightning.frameH;
+          const bFrame = seqFrame([0, 1, 2, 0, 1, 3, 4, 5, 6], strikeP);
+          ctx.globalAlpha = strikeP < 0.72 ? 1 : 1 - span(strikeP, 0.72, 1);
+          drawSprite(ctx, 'summonedLightning', bFrame, sx + dir * 22 * zoom, h * 0.5, boltZoom, dir, 'center');
+          ctx.globalAlpha = 1;
+        }
+        if (t >= 380) {
+          let frame = 0;
+          if (t < 640) frame = 0; // Silhueta branca
+          else if (t < 1180) frame = 1; // Caveira Invocada surge
+          else if (t < 2240) frame = 2; // Ruge invocando o trovão
+          else frame = Math.floor(t / 260) % 2 === 0 ? 2 : 1;
+          if (stage.calm && t < revealAt) frame = 1;
+
+          drawEnergyBurst(stage, e, sx, sy - 54 * zoom, 48 * zoom, t, t >= 1180 && t < 2200 ? 0.8 : 0.3);
+          drawSprite(ctx, 'summonedSkull', frame, sx, sy, zoom, dir, 'bottom');
+        }
+      }
+      if (t >= 620 && t < 840) drawFlash(stage, e.light, 0.68 * (1 - span(t, 620, 840)));
+      if (t >= 1180 && t < 1480) drawFlash(stage, '#ffffff', 0.88 * (1 - span(t, 1180, 1480)));
+    } else if (spriteCfg.kind === 'slifer') {
+      // Slifer, o Dragão Celeste: nuvens rubras + vórtice celeste -> silhueta -> Slifer serpenteando e carregando Thunderforce!
+      if (t < 960 && !stage.calm) {
+        const beat = Math.floor(t / 130);
+        if (t % 130 < 70) {
+          bolt(ctx, w * (0.14 + rand(beat + e.seed) * 0.72), 0, h, beat * 31 + e.seed, e);
+          drawFlash(stage, e.main, 0.24);
+        }
+      }
+      const heroZoom = Math.min((w * 0.74) / SPRITE_SHEETS.slifer.frameW, (h * 0.58) / SPRITE_SHEETS.slifer.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 52 * zoom, 64 * zoom, t, t < revealAt ? 0.72 : 0.35);
+        let frame = 0;
+        if (t < 720) {
+          frame = seqFrame([0, 1, 0, 1], span(t, 120, 720));
+        } else if (t < 980) {
+          frame = 2; // Silhueta branca gigante
+        } else if (t < 1940) {
+          frame = seqFrame([3, 4, 5, 6, 7, 8, 9], span(t, 980, 1940));
+        } else if (t < 2700) {
+          // Segunda boca carregando o Raio da Força (azul brilhante)
+          frame = seqFrame([9, 10, 11, 10, 11], span(t, 1940, 2700));
+        } else {
+          frame = Math.floor(t / 200) % 2 === 0 ? 11 : 7;
+        }
+        if (stage.calm && t < revealAt) frame = 7;
+
+        drawSprite(ctx, 'slifer', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 940 && t < 1200) drawFlash(stage, '#ffffff', 0.82 * (1 - span(t, 940, 1200)));
+      if (t >= 1960 && t < 2280) drawFlash(stage, e.light, 0.65 * (1 - span(t, 1960, 2280)));
+    } else if (spriteCfg.kind === 'obelisk') {
+      // Obelisco, o Atormentador: tremor no chão -> silhueta erguendo-se -> carga dourada -> Punho do Destino!
+      const heroZoom = Math.min((w * 0.74) / SPRITE_SHEETS.obelisk.frameW, (h * 0.56) / SPRITE_SHEETS.obelisk.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const bodyOffset = dir * 16 * zoom;
+      const actX = cx + bodyOffset * (1 - moveP);
+      const sx = actX + (spriteRestX + dir * 13 * restZoom - actX) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx - dir * 14 * zoom, sy - 42 * zoom, 58 * zoom, t, t >= 1500 && t < 2600 ? 0.85 : 0.32);
+        let frame = 0;
+        if (t < 680) {
+          frame = seqFrame([0, 1, 2], span(t, 100, 680));
+        } else if (t < 1040) {
+          frame = seqFrame([3, 4], span(t, 680, 1040));
+        } else if (t < 1460) {
+          frame = seqFrame([5, 6], span(t, 1040, 1460));
+        } else if (t < 1820) {
+          // Carregando esfera dourada no punho
+          frame = seqFrame([7, 8, 9, 10], span(t, 1460, 1820));
+        } else if (t < 2680) {
+          // Punho do Destino!
+          frame = seqFrame([11, 12, 13, 14, 13, 14, 15], span(t, 1820, 2680));
+        } else {
+          frame = Math.floor(t / 220) % 2 === 0 ? 15 : 6;
+        }
+        if (stage.calm && t < revealAt) frame = 6;
+
+        drawSprite(ctx, 'obelisk', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 940 && t < 1180) drawFlash(stage, '#ffffff', 0.78 * (1 - span(t, 940, 1180)));
+      if (t >= 1820 && t < 2160) drawFlash(stage, e.light, 0.78 * (1 - span(t, 1820, 2160)));
+    } else if (spriteCfg.kind === 'ra') {
+      // O Dragão Alado de Rá: Modo Esfera solar -> asas abrindo em chamas -> Rá dourado -> rajada de fogo!
+      const heroZoom = Math.min((w * 0.74) / SPRITE_SHEETS.ra.frameW, (h * 0.56) / SPRITE_SHEETS.ra.frameH);
+      const restZoom = heroZoom * 0.85;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const bodyOffset = dir * 16 * zoom;
+      const actX = cx + bodyOffset * (1 - moveP);
+      const sx = actX + (spriteRestX + dir * 13 * restZoom - actX) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx - dir * 12 * zoom, sy - 44 * zoom, 66 * zoom, t, t < revealAt ? 0.85 : 0.42);
+        let frame = 0;
+        if (t < 1020) {
+          // Modo Esfera solar crescendo em chamas
+          frame = seqFrame([0, 1, 2, 3, 4], span(t, 100, 1020));
+        } else if (t < 1500) {
+          // Silhueta branca abrindo as asas de fogo
+          frame = seqFrame([5, 6, 7], span(t, 1020, 1500));
+        } else if (t < 2040) {
+          // Dragão Alado de Rá em chamas douradas
+          frame = seqFrame([8, 9, 10, 11], span(t, 1500, 2040));
+        } else if (t < 2740) {
+          // Rajada solar / Fênix de fogo
+          frame = seqFrame([12, 13, 12, 13], span(t, 2040, 2740));
+        } else {
+          frame = Math.floor(t / 190) % 2 === 0 ? 10 : 8;
+        }
+        if (stage.calm && t < revealAt) frame = 9;
+
+        drawSprite(ctx, 'ra', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 1040 && t < 1300) drawFlash(stage, '#ffffff', 0.85 * (1 - span(t, 1040, 1300)));
+      if (t >= 2040 && t < 2360) drawFlash(stage, e.light, 0.72 * (1 - span(t, 2040, 2360)));
+    } else if (spriteCfg.kind === 'exodia') {
+      // ATO 1 (0..2420ms): As 5 cartas oficiais do Exodia vão se montando no pentagrama dourado amplo!
+      // ATO 2 (2420..3340ms): Clarão dourado -> Exodia rompe o selo e carrega poder nas mãos!
+      // ATO 3 (3340..4420ms): EXODIA, OBLITERAR! Feixe dourado contínuo atravessando a tela!
+      // ATO 4 (4420..6100ms): Carta oficial + Exodia posando lado a lado sobre o pentagrama!
+      const sealRadius = Math.min(w * 0.26, h * 0.29);
+      const sealY = h * 0.5;
+      const heroZoom = Math.min((w * 0.56) / SPRITE_SHEETS.exodia.frameW, (h * 0.58) / SPRITE_SHEETS.exodia.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        if (t < 2440) {
+          // Tempos de chegada de cada peça (perna dir, perna esq, braço dir, braço esq, cabeça)
+          const times = [120, 480, 840, 1200, 1580];
+          const lit = times.filter((ms) => t >= ms).length;
+          const converge = easeOut(span(t, 2000, 2400));
+          const pentGlow = lit >= 5 ? 0.85 + 0.15 * Math.sin(t / 60) : lit * 0.14;
+          drawExodiaPentagram(ctx, cx, sealY, sealRadius * (1 - converge * 0.35), lit, pentGlow, t);
+
+          // Posições das 5 cartas ao redor do pentagrama (em formação anatômica clássica, sem cortar nas barras)
+          const pieceTargets: [number, number][] = [
+            [cx - sealRadius * 0.64, sealY + sealRadius * 0.68], // Perna Direita (inf-esq)
+            [cx + sealRadius * 0.64, sealY + sealRadius * 0.68], // Perna Esquerda (inf-dir)
+            [cx - sealRadius * 1.02, sealY - sealRadius * 0.14], // Braço Direito (esq)
+            [cx + sealRadius * 1.02, sealY - sealRadius * 0.14], // Braço Esquerdo (dir)
+            [cx, sealY - sealRadius * 0.72],                     // Cabeça (topo)
+          ];
+          const miniH = Math.min(h * 0.26, (w * 0.14) / RATIO);
+
+          for (let i = 0; i < 5; i++) {
+            const arrive = span(t, times[i], times[i] + 220);
+            if (arrive <= 0) continue;
+            const q = easeOut(arrive);
+            const [tx, ty] = pieceTargets[i];
+            const px = tx + (cx - tx) * converge;
+            const py = ty + (sealY - ty) * converge;
+            const popScale = (1.55 - 0.55 * q) * (1 - converge * 0.35);
+            const alpha = 1 - span(t, 2240, 2420);
+            drawMiniCard(ctx, EXODIA_PIECE_CARDS[i], px, py, miniH, popScale, alpha);
+            // Flash curto em cada peça que bate na tela
+            if (t >= times[i] && t < times[i] + 150) {
+              drawFlash(stage, '#fef08a', 0.28 * (1 - span(t, times[i], times[i] + 150)));
+            }
+          }
+          if (t >= 1580 && t < 1880) {
+            drawFlash(stage, '#fef9c3', 0.6 * (1 - span(t, 1580, 1880)));
+          }
+        } else {
+          // Pentagrama dourado brilhando suavemente atrás do Exodia
+          drawExodiaPentagram(ctx, sx, sy - 46 * zoom, sealRadius * (0.82 - 0.18 * moveP), 5, t < revealAt ? 0.85 : 0.45, t);
+          drawEnergyBurst(stage, e, sx, sy - 48 * zoom, 66 * zoom, t, t < revealAt ? 0.85 : 0.35);
+
+          let frame = 6;
+          if (t < 3120) {
+            // Exodia rompendo o selo com as 5 luzes elementais
+            frame = seqFrame([6, 7, 8, 9], span(t, 2440, 3120));
+          } else if (t < 3340) {
+            // Carregando a esfera dourada nas mãos
+            frame = seqFrame([10, 11], span(t, 3120, 3340));
+          } else if (t < 4380) {
+            // Disparando Exodia, Obliterar!
+            frame = Math.floor(t / 110) % 2 === 0 ? 13 : 12;
+          } else {
+            // Posando triunfante ao lado da carta
+            frame = Math.floor(t / 240) % 2 === 0 ? 13 : 10;
+          }
+          if (stage.calm && t < revealAt) frame = 10;
+
+          drawSprite(ctx, 'exodia', frame, sx, sy, zoom, dir, 'bottom');
+
+          // Feixe dourado contínuo "EXODIA, OBLITERAR!" saindo das mãos dele
+          const beamP = span(t, 3340, 4380);
+          if (beamP > 0 && beamP < 1 && !stage.calm) {
+            drawObliterateBeam(stage, sx + dir * 24 * zoom, sy - 32 * zoom, dir, beamP, t);
+          }
+        }
+      }
+      if (t >= 2380 && t < 2680) drawFlash(stage, '#ffffff', 0.92 * (1 - span(t, 2380, 2680)));
+      if (t >= 3340 && t < 3720) drawFlash(stage, '#fef08a', 0.78 * (1 - span(t, 3340, 3720)));
+    } else if (spriteCfg.kind === 'black-chaos') {
+      // Mago do Caos Negro: tochas do ritual + chamas roxas -> silhueta -> Mago do Caos -> Orbe do Caos!
+      const heroZoom = Math.min((w * 0.56) / SPRITE_SHEETS.blackChaos.frameW, (h * 0.58) / SPRITE_SHEETS.blackChaos.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawRing(ctx, e, sx, sy - 46 * zoom, 52 * zoom, t, span(t, 60, 620));
+        drawEnergyBurst(stage, e, sx, sy - 54 * zoom, 56 * zoom, t, t >= 1760 && t < 2580 ? 0.85 : 0.3);
+        let frame = 0;
+        if (t < 960) {
+          // Altar do ritual, tochas roxas e silhueta branca subindo
+          frame = seqFrame([0, 1, 2, 3, 4], span(t, 80, 960));
+        } else if (t < 1760) {
+          // Mago do Caos Negro surge do ritual e ergue o cajado
+          frame = seqFrame([5, 6, 7, 8], span(t, 960, 1760));
+        } else if (t < 2600) {
+          // Orbe gigante de Magia do Caos
+          frame = seqFrame([9, 10, 11, 12, 11, 12], span(t, 1760, 2600));
+        } else {
+          frame = Math.floor(t / 240) % 2 === 0 ? 13 : 7;
+        }
+        if (stage.calm && t < revealAt) frame = 13;
+
+        drawSprite(ctx, 'blackChaos', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 960 && t < 1220) drawFlash(stage, e.light, 0.78 * (1 - span(t, 960, 1220)));
+      if (t >= 1820 && t < 2140) drawFlash(stage, '#ffffff', 0.72 * (1 - span(t, 1820, 2140)));
+    } else if (spriteCfg.kind === 'dark-paladin') {
+      // Paladino Negro: Mago Negro + Blader Notável -> fusão brilhante -> Paladino Negro + esfera violeta!
+      const heroZoom = Math.min((w * 0.56) / SPRITE_SHEETS.darkPaladin.frameW, (h * 0.6) / SPRITE_SHEETS.darkPaladin.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.69 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        // Círculo Mágico dourado atrás durante a fusão
+        const circleGrow = easeOut(span(t, 80, 620));
+        ctx.globalAlpha = (t < revealAt ? 0.8 : 0.45) * circleGrow;
+        drawSprite(
+          ctx,
+          'magicCircle',
+          t < 620 ? seqFrame([0, 1, 2, 3], span(t, 80, 620)) : 2 + (Math.floor(t / 150) % 2),
+          sx,
+          sy - 56 * zoom,
+          1.25 * (1 - 0.18 * moveP),
+          1,
+          'center',
+          stage.calm ? 0 : t * 0.0014 * dir,
+        );
+        ctx.globalAlpha = 1;
+
+        drawEnergyBurst(stage, e, sx, sy - 62 * zoom, 58 * zoom, t, t >= 1720 && t < 2620 ? 0.85 : 0.3);
+        let frame = 0;
+        if (t < 1080) {
+          // Mago Negro + Blader Notável surgindo e fundindo em luz branca
+          frame = seqFrame([0, 1, 1, 2, 3], span(t, 120, 1080));
+        } else if (t < 1720) {
+          // Paladino Negro se materializa
+          frame = seqFrame([3, 4, 4], span(t, 1080, 1720));
+        } else if (t < 2640) {
+          // Esfera violeta girando acima da lança dupla!
+          frame = seqFrame([5, 6, 7, 8, 6, 7, 8], span(t, 1720, 2640));
+        } else {
+          frame = Math.floor(t / 240) % 2 === 0 ? 9 : 4;
+        }
+        if (stage.calm && t < revealAt) frame = 9;
+
+        drawSprite(ctx, 'darkPaladin', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 1080 && t < 1360) drawFlash(stage, '#ffffff', 0.85 * (1 - span(t, 1080, 1360)));
+      if (t >= 1780 && t < 2100) drawFlash(stage, e.light, 0.72 * (1 - span(t, 1780, 2100)));
+    } else if (spriteCfg.kind === 'shining-dragon') {
+      // Dragão Brilhante de Olhos Azuis: raios de luz -> anéis dourados Nova Brilhante -> dragão planando!
+      if (t < 960 && !stage.calm) {
+        const beat = Math.floor(t / 135);
+        if (t % 135 < 70) {
+          bolt(ctx, w * (0.14 + rand(beat + e.seed) * 0.72), 0, h, beat * 23 + e.seed, e);
+          drawFlash(stage, e.light, 0.2);
+        }
+      }
+      const heroZoom = Math.min((w * 0.66) / SPRITE_SHEETS.shiningDragon.frameW, (h * 0.56) / SPRITE_SHEETS.shiningDragon.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const hover = stage.calm ? 0 : Math.sin(t / 200) * 4;
+      const sy = cy + hover;
+
+      if (leaving === 0) {
+        // Ondas concêntricas douradas da Nova Brilhante expandindo por trás do dragão
+        const novaP = t < 2520 ? span(t, 180, 2520) : ((t - 2520) % 1400) / 1400;
+        const novaFrame = seqFrame([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], novaP);
+        ctx.globalAlpha = t < revealAt ? 0.95 : 0.62;
+        drawSprite(ctx, 'shiningNova', novaFrame, sx, sy, zoom * (t < revealAt ? 1.35 : 1.05), 1, 'center');
+        ctx.globalAlpha = 1;
+
+        if (t >= 760) {
+          const rise = easeOut(span(t, 760, 1280));
+          drawEnergyBurst(stage, e, sx, sy, 62 * zoom, t, t < revealAt ? 0.78 : 0.35);
+          ctx.globalAlpha = rise;
+          drawSprite(ctx, 'shiningDragon', 0, sx, sy - (1 - rise) * 28, zoom * (0.7 + 0.3 * rise), dir, 'center');
+          ctx.globalAlpha = 1;
+        }
+      }
+      if (t >= 940 && t < 1220) drawFlash(stage, '#ffffff', 0.82 * (1 - span(t, 940, 1220)));
+      if (t >= 1660 && t < 2000) drawFlash(stage, e.light, 0.74 * (1 - span(t, 1660, 2000)));
+    } else if (spriteCfg.kind === 'red-eyes') {
+      // Dragão Negro de Olhos Vermelhos: silhueta -> dragão estende a garra -> Inferno Fire Blast!
+      const heroZoom = Math.min((w * 0.56) / SPRITE_SHEETS.redEyes.frameW, (h * 0.58) / SPRITE_SHEETS.redEyes.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 48 * zoom, 58 * zoom, t, t >= 1460 && t < 2460 ? 0.88 : 0.3);
+        let frame = 0;
+        if (t < 820) frame = 0;
+        else if (t < 1460) frame = 1;
+        else if (t < 2480) frame = 2;
+        else frame = Math.floor(t / 260) % 2 === 0 ? 2 : 1;
+        if (stage.calm && t < revealAt) frame = 1;
+
+        drawSprite(ctx, 'redEyes', frame, sx, sy, zoom, dir, 'bottom');
+
+        // Bola de fogo gigante Inferno Fire Blast voando à frente da garra
+        const fireP = span(t, 1520, 2460);
+        if (fireP > 0 && fireP < 1 && !stage.calm) {
+          const fx = sx + dir * (44 * zoom + easeOut(fireP) * w * 0.34);
+          const fy = sy - 50 * zoom;
+          const ff = seqFrame([0, 1, 2, 3, 4, 5, 6], fireP);
+          drawSprite(ctx, 'redEyesFire', ff, fx, fy, zoom * (0.95 + 0.3 * Math.sin(fireP * Math.PI)), dir, 'center');
+        }
+      }
+      if (t >= 800 && t < 1060) drawFlash(stage, '#ffffff', 0.78 * (1 - span(t, 800, 1060)));
+      if (t >= 1520 && t < 1860) drawFlash(stage, e.light, 0.74 * (1 - span(t, 1520, 1860)));
+    } else if (spriteCfg.kind === 'buster-blader') {
+      // Blader Notável: silhueta -> saca a espada -> grande corte ciano horizontal!
+      const heroZoom = Math.min((w * 0.66) / SPRITE_SHEETS.busterBlader.frameW, (h * 0.5) / SPRITE_SHEETS.busterBlader.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.66 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 34 * zoom, 52 * zoom, t, t >= 1420 && t < 2300 ? 0.82 : 0.28);
+        let frame = 0;
+        if (t < 700) frame = 0;
+        else if (t < 1140) frame = 1;
+        else if (t < 1460) frame = 2;
+        else if (t < 2320) frame = seqFrame([3, 4, 4, 3], span(t, 1460, 2320));
+        else frame = Math.floor(t / 280) % 2 === 0 ? 1 : 2;
+        if (stage.calm && t < revealAt) frame = 1;
+
+        drawSprite(ctx, 'busterBlader', frame, sx, sy, zoom, dir, 'bottom');
+
+        const sp = span(t, 1480, 1980);
+        if (sp > 0 && sp < 1 && !stage.calm) {
+          slash(ctx, sx - dir * 70, sy - 46 * zoom, sx + dir * 90, sy - 16 * zoom, sp, 6, e);
+        }
+      }
+      if (t >= 680 && t < 920) drawFlash(stage, '#ffffff', 0.72 * (1 - span(t, 680, 920)));
+      if (t >= 1460 && t < 1760) drawFlash(stage, '#bae6fd', 0.7 * (1 - span(t, 1460, 1760)));
+    } else if (spriteCfg.kind === 'black-luster') {
+      // Soldado do Lustro Negro: anel ritual -> silhueta -> corte crescente -> onda de chamas!
+      const heroZoom = Math.min((w * 0.8) / SPRITE_SHEETS.blackLuster.frameW, (h * 0.54) / SPRITE_SHEETS.blackLuster.frameH);
+      const restZoom = heroZoom * 0.84;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const bodyOffset = dir * 24 * zoom;
+      const actX = cx + bodyOffset * (1 - moveP);
+      const sx = actX + (spriteRestX + dir * 18 * restZoom - actX) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawRing(ctx, e, sx - dir * 24 * zoom, sy - 38 * zoom, 52 * zoom, t, span(t, 60, 720));
+        drawEnergyBurst(stage, e, sx - dir * 18 * zoom, sy - 38 * zoom, 56 * zoom, t, t >= 1560 && t < 2540 ? 0.85 : 0.28);
+        let frame = 0;
+        if (t < 820) frame = 0;
+        else if (t < 1560) frame = seqFrame([1, 2, 3, 4], span(t, 820, 1560));
+        else if (t < 2560) frame = seqFrame([5, 6, 7, 6, 7, 8], span(t, 1560, 2560));
+        else frame = Math.floor(t / 260) % 2 === 0 ? 1 : 2;
+        if (stage.calm && t < revealAt) frame = 1;
+
+        drawSprite(ctx, 'blackLuster', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 800 && t < 1040) drawFlash(stage, '#ffffff', 0.78 * (1 - span(t, 800, 1040)));
+      if (t >= 1580 && t < 1920) drawFlash(stage, e.light, 0.76 * (1 - span(t, 1580, 1920)));
+    } else if (spriteCfg.kind === 'gaia') {
+      // Gaia, o Cavaleiro Impetuoso: galope veloz entrando de lado -> Lança Espiral!
+      const heroZoom = Math.min((w * 0.68) / SPRITE_SHEETS.gaia.frameW, (h * 0.5) / SPRITE_SHEETS.gaia.frameH);
+      const restZoom = heroZoom * 0.86;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const enterP = easeOut(span(t, 140, 1280));
+      const gallopX = cx - dir * w * 0.52 * (1 - enterP);
+      const sx = gallopX + (spriteRestX - gallopX) * moveP;
+      const sy = bottomY + (h * 0.66 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx, sy - 32 * zoom, 52 * zoom, t, t >= 1340 && t < 2240 ? 0.82 : 0.25);
+        let frame = 0;
+        if (t < 640) frame = 0;
+        else if (t < 1360) frame = 1;
+        else if (t < 2260) frame = Math.floor(t / 110) % 2 === 0 ? 2 : 3;
+        else frame = Math.floor(t / 220) % 2 === 0 ? 3 : 1;
+        if (stage.calm && t < revealAt) frame = 1;
+
+        drawSprite(ctx, 'gaia', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 740 && t < 960) drawFlash(stage, '#ffffff', 0.7 * (1 - span(t, 740, 960)));
+      if (t >= 1380 && t < 1700) drawFlash(stage, e.light, 0.74 * (1 - span(t, 1380, 1700)));
+    } else if (spriteCfg.kind === 'thousand-dragon') {
+      // Dragão Milenar: 3 esferas de luz -> silhueta -> dragão ruge -> baforada gigante de chamas!
+      const heroZoom = Math.min((w * 0.88) / SPRITE_SHEETS.thousandDragon.frameW, (h * 0.56) / SPRITE_SHEETS.thousandDragon.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      // O corpo do Dragão Milenar fica à esquerda da célula larga (296px) por causa da chama à direita
+      const bodyOffset = dir * 92 * zoom;
+      const actX = cx + bodyOffset * (1 - moveP);
+      const sx = actX + (spriteRestX + dir * 74 * restZoom - actX) * moveP;
+      const sy = bottomY + (h * 0.68 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawEnergyBurst(stage, e, sx - dir * 86 * zoom, sy - 44 * zoom, 56 * zoom, t, t >= 1640 && t < 2520 ? 0.85 : 0.32);
+        let frame = 0;
+        if (t < 820) frame = seqFrame([0, 1, 2], span(t, 120, 820));
+        else if (t < 1040) frame = 3;
+        else if (t < 1660) frame = seqFrame([4, 5, 6], span(t, 1040, 1660));
+        else if (t < 2540) frame = 7; // Grande baforada de fogo!
+        else frame = Math.floor(t / 240) % 2 === 0 ? 6 : 5;
+        if (stage.calm && t < revealAt) frame = 5;
+
+        drawSprite(ctx, 'thousandDragon', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 900 && t < 1140) drawFlash(stage, '#ffffff', 0.78 * (1 - span(t, 900, 1140)));
+      if (t >= 1680 && t < 2040) drawFlash(stage, e.light, 0.75 * (1 - span(t, 1680, 2040)));
+    } else if (spriteCfg.kind === 'time-wizard') {
+      // Mago do Tempo: anel temporal -> silhueta -> ergue cajado -> explosão temporal + raios dourados!
+      const heroZoom = Math.min((w * 0.48) / SPRITE_SHEETS.timeWizard.frameW, (h * 0.5) / SPRITE_SHEETS.timeWizard.frameH);
+      const restZoom = heroZoom * 0.88;
+      const moveP = easeOut(revealed);
+      const zoom = heroZoom + (restZoom - heroZoom) * moveP;
+      const sx = cx + (spriteRestX - cx) * moveP;
+      const sy = bottomY + (h * 0.67 - bottomY) * moveP;
+
+      if (leaving === 0) {
+        drawRing(ctx, e, sx, sy - 42 * zoom, 52 * zoom, t, span(t, 60, 620));
+        const fxP = span(t, 1340, 2340);
+        if (fxP > 0 && fxP < 1 && !stage.calm) {
+          const ff = seqFrame([0, 1, 2, 3, 4, 5, 5], fxP);
+          drawSprite(ctx, 'timeMagic', ff, sx, sy - 58 * zoom, zoom * 1.15, 1, 'center');
+        }
+        let frame = 0;
+        if (t < 680) frame = 0;
+        else if (t < 1260) frame = 1;
+        else if (t < 2340) frame = 2;
+        else frame = Math.floor(t / 260) % 2 === 0 ? 2 : 1;
+        if (stage.calm && t < revealAt) frame = 1;
+
+        drawSprite(ctx, 'timeWizard', frame, sx, sy, zoom, dir, 'bottom');
+      }
+      if (t >= 660 && t < 900) drawFlash(stage, '#ffffff', 0.72 * (1 - span(t, 660, 900)));
+      if (t >= 1380 && t < 1720) drawFlash(stage, e.light, 0.76 * (1 - span(t, 1380, 1720)));
+    } else {
+      // Maldição do Dragão: rasante diagonal veloz com rastro dourado
+      const swoopP = span(t, 160, 1480);
+      const restZoom = Math.min((w * 0.36) / SPRITE_SHEETS.curseOfDragon.frameW, (h * 0.32) / SPRITE_SHEETS.curseOfDragon.frameH);
+      if (leaving === 0) {
+        if (swoopP > 0 && t < revealAt) {
+          const q = easeOut(swoopP);
+          const sx = cx - dir * w * 0.62 + dir * w * 0.62 * q;
+          const sy = h * 0.14 + (h * 0.48 - h * 0.14) * q + Math.sin(q * Math.PI) * 14;
+          const frame = swoopP < 0.2 ? 0 : Math.floor(t / 95) % 2 === 0 ? 2 : 1;
+          drawEnergyBurst(stage, e, sx, sy, 36, t, 0.55);
+          drawSprite(ctx, 'curseOfDragon', frame, sx, sy, restZoom * (1.25 - 0.15 * q), dir, 'center');
+        } else if (t >= revealAt) {
+          const hover = Math.sin(t / 180) * 4;
+          drawSprite(ctx, 'curseOfDragon', Math.floor(t / 170) % 2 === 0 ? 1 : 2, spriteRestX, cy + hover, restZoom, dir, 'center');
+        }
+      }
+      if (t >= 760 && t < 980) drawFlash(stage, e.light, 0.6 * (1 - span(t, 760, 980)));
+    }
+
+    // --- CARTA: surge no clímax e permanece exibida junto do monstro até a saída ---
+    if (card) {
+      if (leaving > 0) {
+        const p = leaving * leaving;
+        const unit = w / window.innerWidth;
+        const gx = target ? target.cx * unit : cx;
+        const gy = target ? target.cy * unit : cy;
+        whole(ctx, card, cardHomeX + (gx - cardHomeX) * p, cy + (gy - cy) * p, 1 - p * 0.78);
+      } else if (t >= revealAt) {
+        const pop = easeOut(span(t, revealAt, revealAt + 260));
+        drawAura(stage, e, card, cardHomeX, cy, t);
+        whole(ctx, card, cardHomeX, cy, 1.18 - 0.18 * pop);
+      }
+    }
+
+    if (t >= revealAt) drawFlash(stage, '#ffffff', 0.85 * (1 - span(t, revealAt, revealAt + 260)));
+    ctx.restore();
+
+    drawBars(stage, e, power);
+    if (leaving === 0) {
+      const stats = `ATK ${def.atk ?? 0}   DEF ${def.def ?? 0}`;
+      drawPlate(stage, e, def.name, e.line || stats, span(t, revealAt, revealAt + 240), dir);
+    }
+  }, cues, onEnd);
+  return total;
+}
+
 /** Mostra a chegada do monstro e devolve quanto a cena dura, para o oponente esperar. */
 export function playSummonScene(
   def: CardDef,
@@ -556,6 +1831,10 @@ export function playSummonScene(
   target: { cx: number; cy: number } | null,
   onEnd: () => void,
 ): number {
+  const spriteCfg = getMonsterSpriteScene(def.id);
+  if (spriteCfg) {
+    return playSpriteSummonScene(def, owner, target, spriteCfg, onEnd);
+  }
   const e = entranceOf(def);
   const dir = owner === 'player' ? 1 : -1;
   const total = SUMMON_MS[e.tier];
@@ -687,7 +1966,8 @@ export function playAttackScene(
   onEnd: () => void,
 ): number {
   const e = entranceOf(def);
-  const dir = owner === 'player' ? 1 : -1;
+  const spriteCfg = getMonsterSpriteScene(def.id);
+  const dir: 1 | -1 = owner === 'player' ? 1 : -1;
   const hit = 400;
   let card: CardPiece | null = null;
   let victim: CardPiece | null = null;
@@ -720,7 +2000,129 @@ export function playAttackScene(
       const lunge = Math.sin(span(t, hit - 40, hit + 260) * Math.PI) * (e.strike === 'cortes' ? reach : 22);
       const x = homeX - dir * (1 - enter) * w * 0.6 + dir * (lunge - back);
       whole(ctx, card, x, cy, 1, dir * (lunge > 0 ? 0.1 : -0.08 * span(t, 210, hit)));
-      drawStrike(stage, e, x + (dir * card.cw) / 2, foeX, cy, t, p);
+
+      // Sprite de ataque dos monstros principais ao lado da carta
+      if (spriteCfg && !stage.calm) {
+        const bottomY = cy + tall * 0.48;
+        if (spriteCfg.kind === 'blue-eyes') {
+          const z = Math.min(1.15, (h * 0.44) / SPRITE_SHEETS.blueEyes.frameH);
+          const sx = x + dir * (card.cw * 0.35);
+          const frame = t < hit ? 10 : seqFrame([11, 12, 13, 14, 15], p);
+          if (t >= hit && p < 0.95) {
+            drawBlueEyesBeamTail(stage, sx, bottomY, z, dir, frame <= 13 ? 0 : 2);
+          }
+          drawSprite(ctx, 'blueEyes', frame, sx, bottomY, z, dir, 'bottom');
+        } else if (spriteCfg.kind === 'dark-magician') {
+          const z = Math.min(1.1, (h * 0.46) / SPRITE_SHEETS.darkMagician.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          const frame = t < hit ? 2 : seqFrame([3, 4, 5, 6, 7, 8], p);
+          drawSprite(ctx, 'darkMagician', frame, sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'dark-magician-girl') {
+          const z = Math.min(1.2, (h * 0.42) / SPRITE_SHEETS.darkMagicianGirl.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          const frame = t < hit ? 4 : seqFrame([5, 6, 7, 8], p);
+          drawSprite(ctx, 'darkMagicianGirl', frame, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            const ox = sx + (foeX - sx) * easeOut(p);
+            drawSprite(ctx, 'dmgOrb', Math.floor(t / 60) % 2, ox, cy, z * 1.1, dir, 'center');
+          }
+        } else if (spriteCfg.kind === 'summoned-skull') {
+          const z = Math.min(0.95, (h * 0.44) / SPRITE_SHEETS.summonedSkull.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'summonedSkull', t < hit ? 1 : 2, sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, x + (dir * card.cw) / 2, foeX, cy, t, p);
+          if (p > 0 && p < 1) {
+            const bz = (h * 0.92) / SPRITE_SHEETS.summonedLightning.frameH;
+            drawSprite(ctx, 'summonedLightning', seqFrame([0, 1, 2, 3, 4, 5, 6], p), foeX, h * 0.48, bz, dir, 'center');
+          }
+        } else if (spriteCfg.kind === 'blue-eyes-ultimate') {
+          const z = Math.min(1.05, (h * 0.44) / SPRITE_SHEETS.blueEyesUltimate.frameH);
+          const sx = x + dir * (card.cw * 0.34);
+          if (t >= hit && p < 0.95) {
+            drawBlueEyesBeamTail(stage, sx - dir * 18 * z, bottomY - 4 * z, z * 1.1, dir, Math.floor(t / 65) % 2);
+          }
+          drawSprite(ctx, 'blueEyesUltimate', t < hit ? 9 : 10, sx, bottomY, z, dir, 'bottom');
+        } else if (spriteCfg.kind === 'slifer') {
+          const z = Math.min(1.0, (h * 0.44) / SPRITE_SHEETS.slifer.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          drawSprite(ctx, 'slifer', t < hit ? 9 : seqFrame([10, 11, 10, 11], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'obelisk') {
+          const z = Math.min(1.1, (h * 0.44) / SPRITE_SHEETS.obelisk.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          drawSprite(ctx, 'obelisk', t < hit ? 10 : seqFrame([11, 12, 13, 14], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 28 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'ra') {
+          const z = Math.min(1.1, (h * 0.44) / SPRITE_SHEETS.ra.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          drawSprite(ctx, 'ra', t < hit ? 10 : seqFrame([12, 13, 12, 13], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 28 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'exodia') {
+          const z = Math.min(1.0, (h * 0.46) / SPRITE_SHEETS.exodia.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'exodia', t < hit ? 10 : seqFrame([11, 12, 13, 12], p), sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            drawObliterateBeam(stage, sx + dir * 20 * z, bottomY - 30 * z, dir, p, t);
+          }
+        } else if (spriteCfg.kind === 'black-chaos') {
+          const z = Math.min(0.95, (h * 0.46) / SPRITE_SHEETS.blackChaos.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'blackChaos', t < hit ? 8 : seqFrame([9, 10, 11, 12], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'dark-paladin') {
+          const z = Math.min(0.92, (h * 0.48) / SPRITE_SHEETS.darkPaladin.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'darkPaladin', t < hit ? 4 : seqFrame([5, 6, 7, 8], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 22 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'shining-dragon') {
+          const z = Math.min(0.95, (h * 0.44) / SPRITE_SHEETS.shiningDragon.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          if (p > 0 && p < 1) {
+            drawSprite(ctx, 'shiningNova', seqFrame([2, 4, 6, 8, 9], p), foeX, cy, z * 1.1, 1, 'center');
+          }
+          drawSprite(ctx, 'shiningDragon', 0, sx, cy, z, dir, 'center');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'red-eyes') {
+          const z = Math.min(0.95, (h * 0.44) / SPRITE_SHEETS.redEyes.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'redEyes', t < hit ? 1 : 2, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            const fx = sx + (foeX - sx) * easeOut(p);
+            drawSprite(ctx, 'redEyesFire', seqFrame([0, 1, 2, 3, 4, 5, 6], p), fx, cy, z * 1.05, dir, 'center');
+          }
+        } else if (spriteCfg.kind === 'buster-blader') {
+          const z = Math.min(1.1, (h * 0.44) / SPRITE_SHEETS.busterBlader.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          drawSprite(ctx, 'busterBlader', t < hit ? 2 : seqFrame([3, 4, 4, 3], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 20 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'black-luster') {
+          const z = Math.min(1.05, (h * 0.44) / SPRITE_SHEETS.blackLuster.frameH);
+          const sx = x + dir * (card.cw * 0.4);
+          drawSprite(ctx, 'blackLuster', t < hit ? 4 : seqFrame([5, 6, 7, 8], p), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'gaia') {
+          const z = Math.min(1.05, (h * 0.44) / SPRITE_SHEETS.gaia.frameH);
+          const sx = x + dir * (card.cw * 0.32);
+          drawSprite(ctx, 'gaia', t < hit ? 1 : (Math.floor(t / 90) % 2 === 0 ? 2 : 3), sx, bottomY, z, dir, 'bottom');
+          drawStrike(stage, e, sx + dir * 24 * z, foeX, cy, t, p);
+        } else if (spriteCfg.kind === 'thousand-dragon') {
+          const z = Math.min(0.85, (h * 0.46) / SPRITE_SHEETS.thousandDragon.frameH);
+          const sx = x + dir * (card.cw * 0.52);
+          drawSprite(ctx, 'thousandDragon', t < hit ? 6 : 7, sx, bottomY, z, dir, 'bottom');
+        } else if (spriteCfg.kind === 'time-wizard') {
+          const z = Math.min(0.95, (h * 0.44) / SPRITE_SHEETS.timeWizard.frameH);
+          const sx = x + dir * (card.cw * 0.3);
+          drawSprite(ctx, 'timeWizard', t < hit ? 1 : 2, sx, bottomY, z, dir, 'bottom');
+          if (p > 0 && p < 1) {
+            drawSprite(ctx, 'timeMagic', seqFrame([0, 1, 2, 3, 4, 5], p), foeX, cy, z * 1.1, 1, 'center');
+          }
+        } else {
+          drawStrike(stage, e, x + (dir * card.cw) / 2, foeX, cy, t, p);
+        }
+      } else {
+        drawStrike(stage, e, x + (dir * card.cw) / 2, foeX, cy, t, p);
+      }
     }
     if (damage > 0 && t > hit + 130) {
       const rise = easeOut(span(t, hit + 130, hit + 330));

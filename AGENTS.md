@@ -76,7 +76,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/timeData.ts`: horário do dia (dia, tarde e noite; só passa na cama ou no café) e a cor da luz; quem aparece quando está em `periods`, em `townMaps.ts`
 - `src/world/rumorData.ts`: boatos do Café Maresia, por progresso
 - `src/world/friendData.ts`: amizade com os moradores (laços lidos do save, conversa e presente)
-- `src/duel/entrances.ts` + `summonScene.ts`: entrada e golpe de cada tipo de monstro (dados) e as cenas em canvas
+- `src/duel/entrances.ts` + `summonScene.ts` + `summonSprites.ts`: entrada e golpe de cada tipo de monstro, cenas em canvas e animações em pixel art (`public/assets/sprites/`)
 - `src/game/duelBackdrop.ts`: cenário do lugar atrás do tabuleiro e rostos do placar
 - `src/world/newsData.ts`: notícias do computador de casa, por progresso
 - `src/game/duelEndScene.ts`: cena de vitória/derrota no lugar do mapa onde o duelo aconteceu
@@ -88,6 +88,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/reactionData.ts`: falas dos moradores por etapa da jornada (0 a 8 insígnias e campeão); `npm run test:mapas -- --falas` lista todas
 - `scripts/sync-lpc.ts`: baixa as peças e o cenário LPC, recusa licenças não livres e gera `public/assets/lpc/creditos.html` (manter o link de créditos no menu)
 - `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
+- `scripts/extract-sprites.py`: recorta spritesheets com transparência para `public/assets/sprites/` a partir das sheets em `public/` (requer Pillow)
 - `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, Mapa da Região `[M]` e 16 NPCs da campanha
 - `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
 - `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes estilo Millennium Duels (Fase 2)

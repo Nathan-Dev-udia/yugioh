@@ -60,6 +60,78 @@ export const BOSS_SUMMONS: Record<number, BossSummonConfig> = {
     primaryColor: '#f59e0b',
     lightColor: '#fef08a',
   },
+  23995346: {
+    cardId: 23995346,
+    tagline: 'Três dragões lendários fundidos no poder absoluto!',
+    primaryColor: '#38bdf8',
+    lightColor: '#e0f2fe',
+  },
+  10000020: {
+    cardId: 10000020,
+    tagline: 'O Deus Egípcio dos céus rasga as nuvens!',
+    primaryColor: '#ef4444',
+    lightColor: '#bae6fd',
+  },
+  10000000: {
+    cardId: 10000000,
+    tagline: 'A fúria absoluta do Deus Egípcio estremece a terra!',
+    primaryColor: '#3b82f6',
+    lightColor: '#fde047',
+  },
+  10000010: {
+    cardId: 10000010,
+    tagline: 'Das chamas solares desperta o Deus Supremo!',
+    primaryColor: '#f59e0b',
+    lightColor: '#fef08a',
+  },
+  33396948: {
+    cardId: 33396948,
+    tagline: 'As cinco peças se unem — Exodia, Obliterar!',
+    primaryColor: '#eab308',
+    lightColor: '#fef9c3',
+  },
+  30208479: {
+    cardId: 30208479,
+    tagline: 'Do ritual proibido nasce o mestre do caos!',
+    primaryColor: '#9333ea',
+    lightColor: '#e9d5ff',
+  },
+  98502113: {
+    cardId: 98502113,
+    tagline: 'Magia e lâmina fundidas no cavaleiro supremo!',
+    primaryColor: '#8b5cf6',
+    lightColor: '#ddd6fe',
+  },
+  53347303: {
+    cardId: 53347303,
+    tagline: 'A luz suprema dos dragões brilha no campo!',
+    primaryColor: '#38bdf8',
+    lightColor: '#fef08a',
+  },
+  5405694: {
+    cardId: 5405694,
+    tagline: 'A espada do caos corta as trevas em chamas!',
+    primaryColor: '#f59e0b',
+    lightColor: '#bae6fd',
+  },
+  6368038: {
+    cardId: 6368038,
+    tagline: 'A lança espiral avança sem piedade!',
+    primaryColor: '#ea580c',
+    lightColor: '#fef08a',
+  },
+  41462083: {
+    cardId: 41462083,
+    tagline: 'Mil anos de poder ardem em um só sopro!',
+    primaryColor: '#f97316',
+    lightColor: '#fef08a',
+  },
+  71625222: {
+    cardId: 71625222,
+    tagline: 'A roleta do tempo gira — Magia do Tempo!',
+    primaryColor: '#06b6d4',
+    lightColor: '#fef08a',
+  },
 };
 
 export function getBossSummonConfig(cardId: number): BossSummonConfig | null {

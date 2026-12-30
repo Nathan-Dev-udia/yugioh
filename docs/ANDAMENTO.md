@@ -235,6 +235,13 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **NPCs:** Bruno trocou o 2º Jinzo por um 3º Dragão Cibernético, e Sofia trocou a 2ª D.D. Lady por Neo. `npm run test:duel` recusa decks de NPC fora da regra.
 - **Fora da regra de propósito:** tutoriais e desafios, que têm mesa montada.
 
+## 31. Animações em pixel art dos monstros principais (29/12/2026)
+
+- **Extração (`scripts/extract-sprites.py`):** remove o fundo verde (`#006600`) das sprite sheets JUS em `public/` e gera faixas horizontais alinhadas com transparência em `public/assets/sprites/` (requer Python + Pillow).
+- **Configuração e cena (`src/duel/summonSprites.ts`, `src/duel/summonScene.ts`, `src/duel/bossSummons.ts`):** 19 monstros com animação dedicada de invocação e ataque em pixel art, com ritmo cadenciado e exibição lado a lado da carta oficial e do monstro ao final da cena.
+- **Já ativos no catálogo atual (7 cartas):** Dragão Branco de Olhos Azuis, Mago Negro, Pequena Maga Negra, Caveira Invocada, Maldição do Dragão, Dragão Negro de Olhos Vermelhos e Blader Notável.
+- **Prontos para expansão futura (12 cartas, testáveis via `/duelo.html?cena=<id>`):** Dragão Definitivo de Olhos Azuis, Slifer, Obelisco, Rá, Exodia (montagem das 5 peças oficiais no pentagrama dourado + feixe *Obliterar*), Mago do Caos Negro, Paladino Negro, Dragão Brilhante de Olhos Azuis, Soldado do Lustro Negro, Gaia, Dragão Milenar e Mago do Tempo (com cartas oficiais em `public/assets/sprites/cards/*.jpg`).
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*
