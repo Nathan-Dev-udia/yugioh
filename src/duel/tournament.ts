@@ -5,6 +5,7 @@
 import type { CardDef } from '../cards/types.ts';
 import { chooseAiAction } from './ai.ts';
 import { maxCopies, MIN_DECK_SIZE, trimCopies } from './deckRules.ts';
+import { isFusionCard } from './fusions.ts';
 import { DuelEngine } from './engine.ts';
 import type { NpcDuelistDef } from './npcs.ts';
 
@@ -143,6 +144,10 @@ export function toCupNpc(entrant: Entrant, deckCards: number[]): NpcDuelistDef {
   };
 }
 
+/** As cartas que a regra da copa aceita */
+const getAllowed = (cards: number[], cup: Pick<CupDef, 'allows'>, catalog: Catalog): number[] =>
+  cards.filter((id) => catalog[id] && cup.allows(catalog[id]));
+
 /** Cartas do deck que a regra não aceita, sem repetir. */
 export function getBannedCards(deck: number[], cup: Pick<CupDef, 'allows'>, catalog: Catalog): number[] {
   return [...new Set(deck)].filter((id) => !catalog[id] || !cup.allows(catalog[id]));
@@ -169,7 +174,7 @@ export function adaptDeck(deck: number[], cup: Pick<CupDef, 'allows'>, catalog: 
   const used = (id: number): number => cards.filter((c) => c === id).length;
   const spare = Object.keys(collection)
     .map(Number)
-    .filter((id) => catalog[id] && cup.allows(catalog[id]))
+    .filter((id) => catalog[id] && !isFusionCard(id) && cup.allows(catalog[id]))
     .sort((a, b) => (catalog[b].atk ?? 0) - (catalog[a].atk ?? 0) || a - b);
   const take = (test: (card: CardDef) => boolean, limit: number): void => {
     for (const id of spare) {
@@ -200,6 +205,8 @@ export interface TournamentRun {
   cupId: string;
   /** Deck inscrito: mudar o deck no meio não muda a copa */
   deck: number[];
+  /** Deck Adicional inscrito */
+  extra?: number[];
   /** O primeiro enfrenta o jogador; os outros dois se enfrentam */
   rivals: [string, string, string];
   otherSemi: SideResult;
@@ -240,7 +247,7 @@ function playSide(aId: string, bId: string, cup: CupDef, catalog: Catalog, seed:
   return first ? { winner: aId, loser: bId, lp: player.lp } : { winner: bId, loser: aId, lp: opponent.lp };
 }
 
-export function createRun(cup: CupDef, deck: number[], catalog: Catalog, random: () => number = Math.random): TournamentRun {
+export function createRun(cup: CupDef, deck: number[], catalog: Catalog, random: () => number = Math.random, extra: number[] = []): TournamentRun {
   const pool = ENTRANTS.map((e) => ({ id: e.id, order: random() })).sort((a, b) => a.order - b.order);
   const rivals: [string, string, string] = [pool[0].id, pool[1].id, pool[2].id];
   const seed = (): number => 1 + Math.floor(random() * 999_999);
@@ -248,6 +255,7 @@ export function createRun(cup: CupDef, deck: number[], catalog: Catalog, random:
   return {
     cupId: cup.id,
     deck: [...deck],
+    extra: getAllowed(extra, cup, catalog),
     rivals,
     otherSemi,
     otherFinal: playSide(rivals[0], otherSemi.winner, cup, catalog, seed()),

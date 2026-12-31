@@ -277,7 +277,10 @@ export const TOWN_MAPS: Record<string, TownMapDef> = {
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     ],
     spawn: { x: 15, y: 10 },
-    npcs: [{ id: 'novato-leo', x: 39, y: 5, facing: 'down', maxBadges: 7 }],
+    npcs: [
+      { id: 'novato-leo', x: 39, y: 5, facing: 'down', maxBadges: 7 },
+      { id: 'heroi-icaro', x: 20, y: 9, facing: 'down' },
+    ],
     townsfolk: [
       {
         id: 'folk-porto-1',

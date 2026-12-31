@@ -211,6 +211,16 @@ const testes: [string, (c: Cenario) => void][] = [
     assert.equal(c.lado('opponent').lp, 8000 - 100);
     assert.deepEqual(c.campo('opponent'), []);
   }],
+  ['IA: ataca um monstro mais forte contando com o Arranha-Céu', (c) => {
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', ARRANHA) });
+    c.monstro('player', 0, AVIARIO);
+    const alvo = c.monstro('opponent', 0, ELFOS);
+    c.faz({ type: 'TO_BATTLE' });
+    const ataque = chooseAiAction(c.engine, 'player');
+    assert.deepEqual(ataque, { type: 'DECLARE_ATTACK', slotIndex: 0 });
+    c.faz(ataque);
+    assert.deepEqual(chooseAiAction(c.engine, 'player'), { type: 'PROMPT_SUBMIT', optionIds: [alvo] });
+  }],
   ['Gigante do Trovão descarta 1 e destrói um mais fraco', (c) => {
     c.monstro('player', 0, GIGANTE);
     c.monstro('opponent', 0, ELFOS);

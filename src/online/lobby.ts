@@ -139,7 +139,7 @@ export function openOnline(arena: Arena): OnlineSession {
           group: `Jogo ${slot}: ${data.player?.name ?? 'sem personagem'}`,
           name: d.name,
           cards: d.cards,
-          extra: [],
+          extra: d.extra,
           pool: slot,
         })),
       ),

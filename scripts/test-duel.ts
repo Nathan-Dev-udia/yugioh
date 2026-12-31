@@ -11,7 +11,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FREE_ONLY_IDS } from '../src/cards/freeOnly.ts';
 import { PACKS } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
@@ -75,7 +74,7 @@ async function main(): Promise<void> {
   for (const npc of ALL_NPCS) {
     deckErrors.push(
       ...validateDeckAgainstCatalog(
-        { id: npc.id, name: `NPC ${npc.name}`, description: npc.title, cards: npc.deckCards },
+        { id: npc.id, name: `NPC ${npc.name}`, description: npc.title, cards: npc.deckCards, extra: npc.deckExtra },
         catalog.cards,
       ),
     );
@@ -96,7 +95,7 @@ async function main(): Promise<void> {
   }
   const missingInPacks = Object.keys(catalog.cards)
     .map(Number)
-    .filter((id) => !packCovered.has(id) && !FREE_ONLY_IDS.has(id));
+    .filter((id) => !packCovered.has(id));
   if (missingInPacks.length > 0) {
     throw new Error(`Cartas fora de todos os pacotes (${missingInPacks.length}): ${missingInPacks.join(', ')}`);
   }
@@ -183,12 +182,13 @@ async function main(): Promise<void> {
       catalog: catalog.cards,
       playerDeck: DECK_MAGO.cards,
       opponentDeck: npc.deckCards,
+      opponentExtra: npc.deckExtra,
       playerName: DECK_MAGO.name,
       opponentName: npc.name,
       seed,
       firstPlayer: i % 2 === 0 ? 'player' : 'opponent',
     });
-    const expectedCards = DECK_MAGO.cards.length + npc.deckCards.length;
+    const expectedCards = DECK_MAGO.cards.length + npc.deckCards.length + (npc.deckExtra?.length ?? 0);
     let steps = 0;
     while (!engine.state.winner && steps < MAX_STEPS_PER_GAME) {
       const actor = engine.state.pendingPrompt

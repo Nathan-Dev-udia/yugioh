@@ -1,5 +1,5 @@
 /**
- * Decks temáticos de 30 cartas para a Fase 1 (pool de 136 cartas 100% PT-BR).
+ * Decks temáticos de 30 cartas para a Fase 1 (catálogo 100% PT-BR).
  * Todos os IDs pertencem ao pool em `data/pool-fase1.json`.
  */
 
@@ -177,7 +177,7 @@ export const DECK_CONTROLE: DeckDef = {
 
 export const ALL_DECKS: DeckDef[] = [DECK_MAGO, DECK_DRAGAO, DECK_GUERREIRO, DECK_CONTROLE];
 
-/** Heróis do Elemento (Yu-Gi-Oh! GX): usa Fusão, por isso ainda não entra na história. */
+/** Heróis do Elemento (Yu-Gi-Oh! GX): o deck pronto que usa Fusão. */
 export const DECK_HEROIS: DeckDef = {
   id: 'herois',
   name: 'Heróis do Elemento',
@@ -204,7 +204,7 @@ export const DECK_HEROIS: DeckDef = {
   extra: [35809262, 35809262, 61204971, 61204971],
 };
 
-/** Decks prontos do duelo livre e do online; os da história são só `ALL_DECKS`. */
+/** Decks prontos do duelo livre e do online e modelos do editor; o deck inicial da história sai de `ALL_DECKS`. */
 export const FREE_DECKS: DeckDef[] = [...ALL_DECKS, DECK_HEROIS];
 
 export function getDeckById(id: string): DeckDef {

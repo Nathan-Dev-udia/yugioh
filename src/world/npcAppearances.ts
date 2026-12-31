@@ -16,6 +16,7 @@ export const NPC_APPEARANCES: Record<string, Appearance> = {
   // Lina
   shop: look({ body: 'female', skin: 'clara', hair: 'chanel', hairColor: 'castanho', top: 'camisa', topColor: 'branco', jacket: 'colete', jacketColor: 'azul', legs: 'saia', legsColor: 'marinho', shoesColor: 'marrom' }),
   'novato-leo': LEO,
+  'heroi-icaro': look({ skin: 'dourada', hair: 'espetado', hairColor: 'castanho', top: 'camiseta', topColor: 'amarelo', jacket: 'jaqueta', jacketColor: 'vermelho', legs: 'calca', legsColor: 'marinho', shoes: 'botas', shoesColor: 'vermelho', accessory: 'faixa', accessoryColor: 'azul' }),
   'leo-semifinal': LEO,
   'pescador-tito': look({ skin: 'morena', hair: 'dread-curto', hairColor: 'preto', top: 'camiseta', topColor: 'amarelo', jacket: 'colete', jacketColor: 'marrom', legs: 'dobrada', legsColor: 'azul', shoes: 'botas', shoesColor: 'preto' }),
   'aprendiz-nara': look({ body: 'female', skin: 'dourada', hair: 'rabo', hairColor: 'ruivo', top: 'gola-v', topColor: 'branco', legs: 'calca', legsColor: 'verde', shoes: 'botas', shoesColor: 'marrom', accessory: 'faixa', accessoryColor: 'verde' }),

@@ -22,7 +22,8 @@ import {
 } from './cards/packs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { MAX_COPIES_PER_CARD, MAX_DECK_SIZE, maxCopies, MIN_DECK_SIZE } from './duel/deckRules.ts';
-import { ALL_DECKS } from './duel/decks.ts';
+import { FREE_DECKS } from './duel/decks.ts';
+import { isFusionCard, MAX_EXTRA_DECK } from './duel/fusions.ts';
 import { isSoundMuted, toggleSoundMuted } from './duel/sound.ts';
 import { openCurtain } from './game/curtain.ts';
 import { MusicPlayer } from './game/music.ts';
@@ -39,9 +40,10 @@ import {
   saveProgress,
   setActiveDeckSlot,
   validateCustomDeck,
+  validateExtraDeck,
+  activeExtra,
   type SaveData,
 } from './game/progress.ts';
-import { FREE_ONLY_IDS } from './cards/freeOnly.ts';
 
 type Tab = 'builder' | 'shop';
 type ShopSubTab = 'packs' | 'accessories';
@@ -54,6 +56,7 @@ const PACK_COVER_CARD: Record<string, number> = {
   'furia-dragoes': 89631140,        // Dragão Branco de Olhos Azuis
   'vanguarda-guerreiros': 78193832, // Blader Notável
   'reliquias-controle': 77585513,   // Jinzo
+  'alma-herois': 35809262,          // Homem-Alado das Chamas
 };
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -65,6 +68,7 @@ let catalog: Record<number, CardDef> = {};
 let save: SaveData = loadProgress();
 let editingDeckId: string = save.activeDeckId;
 let draftDeck: number[] = [...save.customDeck];
+let draftExtra: number[] = [...activeExtra(save)];
 let activeTab: Tab = 'builder';
 let shopSubTab: ShopSubTab = 'packs';
 let trunkTab: TrunkTab = 'collection';
@@ -138,6 +142,7 @@ function switchEditingDeck(deckId: string): void {
   if (!target) return;
   editingDeckId = target.id;
   draftDeck = [...target.cards];
+  draftExtra = [...target.extra];
   renamingDeck = false;
   inspectedId = draftDeck[0] ?? inspectedId ?? 46986415;
   statusMsg = null;
@@ -146,8 +151,9 @@ function switchEditingDeck(deckId: string): void {
 
 function addCardToDeck(cardId: number): void {
   const owned = save.collection[cardId] ?? 0;
-  const counts = cardCounts(draftDeck);
-  const inDeck = counts[cardId] ?? 0;
+  const fusion = isFusionCard(cardId);
+  const pile = fusion ? draftExtra : draftDeck;
+  const inDeck = cardCounts(pile)[cardId] ?? 0;
   const name = catalog[cardId]?.name ?? String(cardId);
 
   if (owned === 0) {
@@ -155,8 +161,9 @@ function addCardToDeck(cardId: number): void {
     render();
     return;
   }
-  if (draftDeck.length >= MAX_DECK_SIZE) {
-    statusMsg = { text: `Limite máximo de ${MAX_DECK_SIZE} cartas atingido.`, kind: 'err' };
+  const room = fusion ? MAX_EXTRA_DECK : MAX_DECK_SIZE;
+  if (pile.length >= room) {
+    statusMsg = { text: `Limite máximo de ${room} cartas${fusion ? ' no Deck Adicional' : ''} atingido.`, kind: 'err' };
     render();
     return;
   }
@@ -171,16 +178,17 @@ function addCardToDeck(cardId: number): void {
     render();
     return;
   }
-  draftDeck.push(cardId);
+  pile.push(cardId);
   inspectedId = cardId;
   statusMsg = null;
   render();
 }
 
 function removeCardFromDeck(cardId: number): void {
-  const idx = draftDeck.indexOf(cardId);
+  const pile = isFusionCard(cardId) ? draftExtra : draftDeck;
+  const idx = pile.indexOf(cardId);
   if (idx !== -1) {
-    draftDeck.splice(idx, 1);
+    pile.splice(idx, 1);
     inspectedId = cardId;
     statusMsg = null;
     render();
@@ -188,7 +196,7 @@ function removeCardFromDeck(cardId: number): void {
 }
 
 function saveCurrentDeck(): void {
-  const errs = validateCustomDeck(draftDeck, catalog, save.collection);
+  const errs = [...validateCustomDeck(draftDeck, catalog, save.collection), ...validateExtraDeck(draftExtra, catalog, save.collection)];
   if (errs.length > 0) {
     statusMsg = { text: errs[0], kind: 'err' };
     render();
@@ -196,17 +204,19 @@ function saveCurrentDeck(): void {
   }
   const meta = getEditingDeckMeta();
   const sorted = sortCardIds(draftDeck);
-  save = saveDeckSlot(meta.id, meta.name, sorted);
+  const extra = sortCardIds(draftExtra);
+  save = saveDeckSlot(meta.id, meta.name, sorted, extra);
   draftDeck = [...sorted];
+  draftExtra = [...extra];
   statusMsg = {
-    text: `Deck "${meta.name}" salvo com ${sorted.length} cartas!${save.activeDeckId === meta.id ? ' (Deck ativo no duelo)' : ''}`,
+    text: `Deck "${meta.name}" salvo com ${sorted.length} cartas${extra.length ? ` e ${extra.length} de Fusão` : ''}!${save.activeDeckId === meta.id ? ' (Deck ativo no duelo)' : ''}`,
     kind: 'ok',
   };
   render();
 }
 
 function applyTemplateOwnedCards(deckPresetId: string): void {
-  const preset = ALL_DECKS.find((d) => d.id === deckPresetId);
+  const preset = FREE_DECKS.find((d) => d.id === deckPresetId);
   if (!preset) return;
   const counts: Record<number, number> = {};
   const filled: number[] = [];
@@ -219,6 +229,8 @@ function applyTemplateOwnedCards(deckPresetId: string): void {
     }
   }
   draftDeck = sortCardIds(filled);
+  const have = cardCounts(preset.extra ?? []);
+  draftExtra = Object.entries(have).flatMap(([id, n]) => Array<number>(Math.min(n, save.collection[Number(id)] ?? 0)).fill(Number(id)));
   inspectedId = draftDeck[0] ?? inspectedId;
   statusMsg = {
     text: `Modelo "${preset.name}" carregado com ${filled.length} carta(s) que você já possui. Clique em Salvar para confirmar.`,
@@ -317,8 +329,9 @@ function renderInspector(): string {
   const c = catalog[inspectedId];
   const rarity = getCardRarity(c);
   const owned = save.collection[c.id] ?? 0;
-  const inDeck = cardCounts(draftDeck)[c.id] ?? 0;
-  const canAdd = owned > inDeck && inDeck < maxCopies(c.id) && draftDeck.length < MAX_DECK_SIZE;
+  const fusion = isFusionCard(c.id);
+  const inDeck = cardCounts(fusion ? draftExtra : draftDeck)[c.id] ?? 0;
+  const canAdd = owned > inDeck && inDeck < maxCopies(c.id) && (fusion ? draftExtra.length < MAX_EXTRA_DECK : draftDeck.length < MAX_DECK_SIZE);
   const canRemove = inDeck > 0;
   const raceLine = [
     translateCardType(c.type, c.frameType, c.race),
@@ -362,20 +375,21 @@ function renderInspector(): string {
 }
 
 function renderTemplatesPane(): string {
-  const cardsHtml = ALL_DECKS.map((preset) => {
-    const neededCounts = cardCounts(preset.cards);
+  const cardsHtml = FREE_DECKS.map((preset) => {
+    const needed = [...preset.cards, ...(preset.extra ?? [])];
+    const neededCounts = cardCounts(needed);
     let ownedMatch = 0;
     for (const [idStr, needQty] of Object.entries(neededCounts)) {
       const id = Number(idStr);
       const owned = save.collection[id] ?? 0;
       ownedMatch += Math.min(needQty, owned);
     }
-    const pct = Math.round((ownedMatch / Math.max(1, preset.cards.length)) * 100);
+    const pct = Math.round((ownedMatch / Math.max(1, needed.length)) * 100);
     return `
       <article class="con-template-card">
         <div class="con-template-head">
           <strong>${escapeHtml(preset.name)}</strong>
-          <span class="con-template-own">${ownedMatch}/${preset.cards.length} (${pct}%)</span>
+          <span class="con-template-own">${ownedMatch}/${needed.length} (${pct}%)</span>
         </div>
         <p>${escapeHtml(preset.description)}</p>
         <div class="con-template-bar"><span style="width:${pct}%;"></span></div>
@@ -394,22 +408,43 @@ function renderTemplatesPane(): string {
   `;
 }
 
+/** Carta de um dos decks; clicar tira uma cópia */
+function renderDeckTile(id: number): string {
+  const c = catalog[id];
+  if (!c) return '';
+  const rarity = getCardRarity(c);
+  const over = [...draftDeck, ...draftExtra].filter((x) => x === id).length > maxCopies(id);
+  return `
+    <button
+      type="button"
+      class="deck-card-tile ${inspectedId === id ? 'selected' : ''} ${over ? 'over-limit' : ''}"
+      data-deck-remove="${id}"
+      data-inspect="${id}"
+      title="Clique para remover 1 cópia de ${escapeHtml(c.name)}"
+    >
+      <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
+      ${limitMark(id)}
+      <span class="rarity-dot rarity-${rarity}" title="${RARITY_LABEL_PT[rarity]}"></span>
+      <span class="tile-name">${escapeHtml(c.name)}</span>
+    </button>
+  `;
+}
+
 function renderBuilderTab(): string {
   const meta = getEditingDeckMeta();
   const isActiveDeck = meta.id === save.activeDeckId;
   const sortedDeck = sortCardIds(draftDeck);
-  const countsInDeck = cardCounts(draftDeck);
+  const countsInDeck = cardCounts([...draftDeck, ...draftExtra]);
 
   const normalCount = draftDeck.filter((id) => catalog[id]?.frameType === 'normal').length;
   const effectCount = draftDeck.filter((id) => catalog[id]?.frameType === 'effect').length;
   const spellCount = draftDeck.filter((id) => catalog[id]?.frameType === 'spell').length;
   const trapCount = draftDeck.filter((id) => catalog[id]?.frameType === 'trap').length;
-  const deckErrors = validateCustomDeck(draftDeck, catalog, save.collection);
+  const deckErrors = [...validateCustomDeck(draftDeck, catalog, save.collection), ...validateExtraDeck(draftExtra, catalog, save.collection)];
   const isValid = deckErrors.length === 0;
 
   const q = searchQuery.trim().toLowerCase();
-  const storyIds = Object.keys(catalog).filter((id) => !FREE_ONLY_IDS.has(Number(id)));
-  const poolIds = storyIds
+  const poolIds = Object.keys(catalog)
     .map(Number)
     .filter((id) => {
       const c = catalog[id];
@@ -425,7 +460,7 @@ function renderBuilderTab(): string {
     });
   const sortedPool = sortCardIds(poolIds);
   const uniqueOwned = countUniqueOwned(save);
-  const totalCatalog = storyIds.length;
+  const totalCatalog = Object.keys(catalog).length;
 
   const deckOptionsHtml = save.savedDecks
     .map(
@@ -469,30 +504,19 @@ function renderBuilderTab(): string {
         <div class="con-card-grid">
           ${
             sortedDeck.length > 0
-              ? sortedDeck
-                  .map((id) => {
-                    const c = catalog[id];
-                    if (!c) return '';
-                    const rarity = getCardRarity(c);
-                    return `
-                      <button
-                        type="button"
-                        class="deck-card-tile ${inspectedId === id ? 'selected' : ''} ${countsInDeck[id] > maxCopies(id) ? 'over-limit' : ''}"
-                        data-deck-remove="${id}"
-                        data-inspect="${id}"
-                        title="Clique para remover 1 cópia de ${escapeHtml(c.name)}"
-                      >
-                        <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
-                        ${limitMark(id)}
-                        <span class="rarity-dot rarity-${rarity}" title="${RARITY_LABEL_PT[rarity]}"></span>
-                        <span class="tile-name">${escapeHtml(c.name)}</span>
-                      </button>
-                    `;
-                  })
-                  .join('')
+              ? sortedDeck.map(renderDeckTile).join('')
               : '<div class="con-empty-deck">Deck vazio. Clique nas cartas da Coleção ou escolha um Modelo de Deck ao lado.</div>'
           }
         </div>
+
+        ${
+          draftExtra.length > 0
+            ? `<div class="con-extra-deck">
+                <div class="con-deck-title"><strong>Deck Adicional</strong><span class="con-deck-count ok">${draftExtra.length} / ${MAX_EXTRA_DECK}</span></div>
+                <div class="con-card-grid">${sortCardIds(draftExtra).map(renderDeckTile).join('')}</div>
+              </div>`
+            : ''
+        }
 
         <div class="con-deck-bottombar">
           <span class="con-bottom-hint ${isValid ? '' : 'warn'}">${isValid ? 'Clique em uma carta para remover 1 cópia' : escapeHtml(deckErrors[0])}</span>
@@ -536,7 +560,7 @@ function renderBuilderTab(): string {
                     <option value="WIND" ${attrFilter === 'WIND' ? 'selected' : ''}>VENTO</option>
                   </select>
                   <button type="button" class="con-mini-btn ${onlyOwned ? 'blue' : ''}" id="btn-toggle-owned">
-                    ${onlyOwned ? 'Só possuídas' : 'Todas (136)'}
+                    ${onlyOwned ? 'Só possuídas' : `Todas (${totalCatalog})`}
                   </button>
                 </div>
               </div>
@@ -745,7 +769,7 @@ function renderShopTab(): string {
       ? `
         <div class="tf-showcase-section-head">
           <span>Vitrine de Pacotes</span>
-          <small>Pacotes abertos: ${save.packsOpened} • 136 cartas PT-BR</small>
+          <small>Pacotes abertos: ${save.packsOpened} • ${Object.keys(catalog).length} cartas PT-BR</small>
         </div>
         <div class="tf-booster-grid">
           ${PACKS.map(renderPackShowcaseItem).join('')}
@@ -926,7 +950,7 @@ function bindEvents(): void {
     const input = app!.querySelector<HTMLInputElement>('#input-deck-name');
     const newName = (input?.value ?? '').trim() || getEditingDeckMeta().name;
     const meta = getEditingDeckMeta();
-    save = saveDeckSlot(meta.id, newName, meta.cards);
+    save = saveDeckSlot(meta.id, newName, meta.cards, meta.extra);
     renamingDeck = false;
     statusMsg = { text: `Deck renomeado para "${newName}".`, kind: 'ok' };
     render();
@@ -945,6 +969,7 @@ function bindEvents(): void {
     save = res.data;
     editingDeckId = res.deck.id;
     draftDeck = [];
+    draftExtra = [];
     renamingDeck = false;
     statusMsg = {
       text: `Novo deck "${res.deck.name}" criado! Adicione cartas da Coleção ou use um Modelo de Deck.`,
@@ -967,6 +992,7 @@ function bindEvents(): void {
     save = deleteDeckSlot(meta.id);
     editingDeckId = save.activeDeckId;
     draftDeck = [...save.customDeck];
+    draftExtra = [...activeExtra(save)];
     statusMsg = { text: `Deck "${meta.name}" excluído.`, kind: 'info' };
     render();
   });
@@ -978,6 +1004,7 @@ function bindEvents(): void {
   });
   app!.querySelector('#btn-clear-deck')?.addEventListener('click', () => {
     draftDeck = [];
+    draftExtra = [];
     render();
   });
 
@@ -1100,6 +1127,7 @@ async function bootstrap(): Promise<void> {
     save = loadProgress();
     editingDeckId = save.activeDeckId;
     draftDeck = [...save.customDeck];
+    draftExtra = [...activeExtra(save)];
     inspectedId = draftDeck[0] ?? 46986415;
     music.play('loja');
     const tabParam = params.get('tab');

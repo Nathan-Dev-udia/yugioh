@@ -98,9 +98,9 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/world/`: dados das regiões (`worldData.ts`), tiles pixel art (`pixelTiles.ts`), sprites (`pixelSprites.ts`), 10 cidades (`townMaps.ts`), mapa regional (`regionMapCanvas.ts`) e engine 2D (`overworldEngine.ts`)
 - `src/cards/types.ts`: contrato canônico `CardDef` e `CardCatalog`
 - `src/cards/labelsPt.ts`: tradutores PT-BR de atributos, tipos, raças, fases e posições
-- `src/cards/packs.ts`: 4 pacotes temáticos cobrindo 100% das 136 cartas + sistema de raridade
+- `src/cards/packs.ts`: 5 pacotes temáticos cobrindo 100% do catálogo + sistema de raridade
 - `src/game/progress.ts`: save em `localStorage` em 3 espaços (`DP`, coleção, deck customizado, insígnias, vitórias/derrotas); todo acesso ao save passa por aqui
-- `src/duel/fusions.ts`: receitas de Fusão; `src/cards/freeOnly.ts`: cartas que ainda não entram na história (pacotes e editor dela)
+- `src/duel/fusions.ts`: receitas de Fusão (Deck Adicional no save, no editor, nas copas e nos NPCs com `deckExtra`)
 - `src/duel/`: motor puro (`engine.ts`), tipos (`types.ts`), decks (`decks.ts`), NPCs (`npcs.ts`) e IA heurística (`ai.ts`)
 - `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D), `deck.css` (deckbuilder/pacotes) e `worldmap.css` (mapa 3D)
 - `data/pool-fase1.json`: definição do pool de 136 cartas e seus `effectId`

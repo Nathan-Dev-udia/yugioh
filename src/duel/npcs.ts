@@ -34,6 +34,10 @@ export interface NpcDuelistDef {
   /** Conversa com quem já venceu este duelista */
   quoteRematch: string;
   deckCards: number[];
+  /** Deck Adicional (Fusões) */
+  deckExtra?: number[];
+  /** Cartas entregues na primeira vitória; `label` é como aparecem na tela de vitória */
+  gift?: { label: string; cards: number[] };
 }
 
 export const ALL_NPCS: NpcDuelistDef[] = [
@@ -123,6 +127,31 @@ export const ALL_NPCS: NpcDuelistDef[] = [
       86318356, 86318356, 10012614, 32807846, 55144522, 66788016, 55713623, 65169794,
       98045062, 4206964, 56120475, 12607053, 94192409, 17814387,
     ],
+  },
+  {
+    id: 'heroi-icaro',
+    name: 'Ícaro',
+    title: 'Herói da Praça',
+    nodeId: 'porto-inicial',
+    avatarTag: 'IC',
+    isGymLeader: false,
+    rewardDpFirst: 300,
+    rewardDpRepeat: 130,
+    quoteIntro: 'Alto lá! Os meus Heróis defendem esta praça. Sozinhos eles são fortes, mas juntos viram outra coisa. Quer ver uma Fusão?',
+    quotePlayerWin: 'Derrotaram os meus Heróis… Herói de verdade sabe perder. Toma esta Polimerização e a minha dupla: ponha no seu deck e faça a sua Fusão!',
+    quotePlayerLose: 'A justiça venceu! Treine bastante e volte: todo herói merece revanche.',
+    quoteReturn: 'Já pôs as cartas no deck? A Fusão vai no Deck Adicional, e a Polimerização no deck principal.',
+    quoteRematch: 'O herói voltou mais forte! Aceita o desafio?',
+    deckCards: [
+      21844576, 21844576, 21844576, 58932615, 58932615, 58932615, 84327329, 84327329, 20721928, 20721928,
+      24094653, 24094653, 24094653, 213326, 213326, 63035430, 63035430, 40619825, 66788016, 98045062,
+      14087893, 5318639, 56120475, 56120475, 12607053, 12607053, 94192409, 29401950, 4206964, 84257639,
+    ],
+    deckExtra: [35809262, 35809262, 61204971, 61204971],
+    gift: {
+      label: 'Polimerização, Aviário, Burstinatrix e Homem-Alado',
+      cards: [24094653, 21844576, 58932615, 35809262],
+    },
   },
   {
     id: 'folk-vizinha-1',

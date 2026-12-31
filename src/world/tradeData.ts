@@ -6,6 +6,7 @@
 import { getCardRarity } from '../cards/packs.ts';
 import type { CardDef } from '../cards/types.ts';
 import { maxCopies, MIN_DECK_SIZE } from '../duel/deckRules.ts';
+import { isFusionCard } from '../duel/fusions.ts';
 import { addCardsToCollection, loadProgress, saveProgress, type SaveData } from '../game/progress.ts';
 import { roll, sparkleDay } from './sparkleData.ts';
 
@@ -131,7 +132,7 @@ const owned = (save: SaveData, id: number): number => save.collection[id] ?? 0;
 
 /** Cópias sobrando: guarda uma no álbum e todas as que algum deck usa. */
 export function getSpare(save: SaveData, id: number): number {
-  const decks = [...save.savedDecks.map((d) => d.cards), save.tournament?.deck ?? []];
+  const decks = [...save.savedDecks.map((d) => [...d.cards, ...d.extra]), [...(save.tournament?.deck ?? []), ...(save.tournament?.extra ?? [])]];
   return Math.max(0, owned(save, id) - Math.max(1, ...decks.map((d) => count(d, id))));
 }
 
@@ -175,7 +176,7 @@ export function planTrade(before: SaveData, give: number[], get: number, cards: 
     for (const out of new Set(give)) {
       while (count(deck.cards, out) > owned(save, out)) {
         const at = deck.cards.indexOf(out);
-        const fits = (id: number): boolean => id !== out && Boolean(cards[id]) && count(deck.cards, id) < Math.min(maxCopies(id), owned(save, id));
+        const fits = (id: number): boolean => id !== out && Boolean(cards[id]) && !isFusionCard(id) && count(deck.cards, id) < Math.min(maxCopies(id), owned(save, id));
         const pool = Object.keys(save.collection).map(Number).filter(fits);
         const alike = pool.filter((id) => kindOf(cards[id]) === kindOf(cards[out])).sort((a, b) => (cards[b].atk ?? 0) - (cards[a].atk ?? 0) || a - b);
         const next = fits(get) ? get : (alike[0] ?? pool[0] ?? null);
@@ -323,8 +324,8 @@ export const COLLECTIONS: CollectionDef[] = [
   {
     id: 'meio-album',
     name: 'Meio álbum',
-    hint: '68 cartas diferentes.',
-    goal: 68,
+    hint: '76 cartas diferentes.',
+    goal: 76,
     match: () => true,
     reward: { dp: 500, sleeveId: 'pagina-de-album' },
     praise: 'Metade! Eu levei onze anos para chegar aí. Toma, esta capa é só para colecionador de verdade.',

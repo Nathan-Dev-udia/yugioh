@@ -335,16 +335,18 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
         const target = oppMonsters[idx];
         if (!target) continue;
         let score = 0;
+        // O Arranha-Céu depende do alvo; de um monstro virado para baixo a IA não sabe o ATK
+        const hit = atkSlot && target.position !== 'SET' ? engine.getAttackingAtk(atkSlot, target) : atkVal;
         if (target.position === 'SET') {
           score = atkVal >= 2000 ? 60 : atkVal >= 1500 ? 35 : 5;
         } else if (target.position === 'ATK') {
           const tAtk = engine.getEffectiveAtk(target);
-          if (atkVal > tAtk) score = 100 + (atkVal - tAtk) / 100;
-          else if (atkVal === tAtk) score = -10;
+          if (hit > tAtk) score = 100 + (hit - tAtk) / 100;
+          else if (hit === tAtk) score = -10;
           else score = -200;
         } else {
           const tDef = engine.getEffectiveDef(target);
-          if (atkVal > tDef) score = 70;
+          if (hit > tDef) score = 70;
           else score = -100;
         }
         if (score > bestScore) {
@@ -699,8 +701,7 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
     }
     const canBeatSomething = engine.getAttackTargets(player).some(({ slot: om }) => {
       if (om.position === 'SET') return atkVal >= 1500;
-      if (om.position === 'ATK') return atkVal > engine.getEffectiveAtk(om);
-      return atkVal > engine.getEffectiveDef(om);
+      return engine.getAttackingAtk(m, om) > (om.position === 'ATK' ? engine.getEffectiveAtk(om) : engine.getEffectiveDef(om));
     });
     if (canBeatSomething) {
       return { type: 'DECLARE_ATTACK', slotIndex: idx };

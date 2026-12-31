@@ -38,6 +38,8 @@ import {
   markStoryFlag,
   recordDuelResult,
   recordNpcVictory,
+  activeExtra,
+  validateExtraDeck,
   recordTournamentDraw,
   recordTournamentDuel,
 } from './game/progress.ts';
@@ -127,15 +129,20 @@ function stopBotTimer(): void {
  * Deck do jogador, ou `null` se não der para usar. Um deck salvo antes da lista de limitadas
  * tem as cópias a mais trocadas só para o duelo; `note` explica a troca.
  */
-function getPlayerDeck(): { cards: number[]; note: string | null } | null {
-  const { customDeck, collection } = loadProgress();
-  if (isValidCustomDeck(customDeck, catalog)) return { cards: [...customDeck], note: null };
+function getPlayerDeck(): { cards: number[]; extra: number[]; note: string | null } | null {
+  const data = loadProgress();
+  const { customDeck, collection } = data;
+  const fusions = activeExtra(data);
+  // Um Deck Adicional com problema fica de fora, sem impedir o duelo
+  const usable = validateExtraDeck(fusions, catalog, collection).length === 0 ? fusions : [];
+  if (isValidCustomDeck(customDeck, catalog)) return { cards: [...customDeck], extra: usable, note: null };
   const extra = getOverLimit(customDeck);
   const swap = extra.length > 0 ? adaptDeck(customDeck, { allows: () => true }, catalog, collection) : null;
   if (!swap || !isValidCustomDeck(swap.cards, catalog)) return null;
   const names = (ids: number[]): string => [...new Set(ids)].map((id) => catalog[id].name).join(', ');
   return {
     cards: swap.cards,
+    extra: usable,
     note: `Seu deck passa do limite de cópias. Só neste duelo, saíram: ${names(swap.out)}.${swap.in.length > 0 ? ` Entraram: ${names(swap.in)}.` : ''} Ajuste em Editar Deck.`,
   };
 }
@@ -143,7 +150,7 @@ function getPlayerDeck(): { cards: number[]; note: string | null } | null {
 function getDeckChoice(choiceId: string): { name: string; cards: number[]; extra?: number[] } {
   if (choiceId === CUSTOM_DECK_VALUE) {
     const own = getPlayerDeck();
-    if (own) return { name: 'Meu Deck', cards: own.cards };
+    if (own) return { name: 'Meu Deck', cards: own.cards, extra: own.extra };
   }
   const def = getDeckById(choiceId);
   return { name: def.name, cards: def.cards, extra: def.extra };
@@ -174,6 +181,7 @@ function checkAndRecordReward(): void {
     const res = recordNpcVictory(activeNpc);
     lastRewardDp = res.rewardDp;
     lastEarnedBadge = res.earnedBadge;
+    lastPrize = res.isFirstClear ? (activeNpc.gift?.label ?? null) : null;
     if (res.isFirstClear) leaveDuelNote({ npcId: activeNpc.id, rewardDp: res.rewardDp, badge: res.earnedBadge });
   } else {
     const res = recordDuelResult(result);
@@ -353,9 +361,9 @@ function startNewDuel(
   rewardRecorded = false;
   lastRewardDp = null;
   lastEarnedBadge = null;
+  lastPrize = null;
 
   if (puzzle) {
-    lastPrize = null;
     engine = createPuzzleEngine(puzzle, catalog, loadProgress().player?.name ?? 'Você');
     const { player, opponent } = engine.state.players;
     const cards = [...player.hand, ...[...player.monsters, ...opponent.monsters].flatMap((m) => (m ? [m.card] : []))];
@@ -373,12 +381,12 @@ function startNewDuel(
   const pDeck: { name: string; cards: number[]; extra?: number[] } = tutMod
     ? { name: 'Aprendiz', cards: tutMod.playerDeck }
     : cupRun
-      ? { name: 'Deck da copa', cards: cupRun.deck }
+      ? { name: 'Deck da copa', cards: cupRun.deck, extra: cupRun.extra }
     : getDeckChoice(pDeckId);
   const oDeck: { name: string; cards: number[]; extra?: number[] } = tutMod
     ? { name: tutMod.instructorName, cards: tutMod.oppDeck }
     : activeNpc
-      ? { name: activeNpc.name, cards: activeNpc.deckCards }
+      ? { name: activeNpc.name, cards: activeNpc.deckCards, extra: activeNpc.deckExtra }
       : getDeckChoice(oDeckId);
 
   if (!tutMod && !cupRun && pDeckId === CUSTOM_DECK_VALUE) {

@@ -1,5 +1,5 @@
 /**
- * Definição dos 4 Pacotes de Reforço temáticos cobrindo 100% das 136 cartas PT-BR
+ * Definição dos Pacotes de Reforço temáticos, que cobrem todo o catálogo PT-BR
  * e classificação determinística de raridade.
  *
  * Puro (sem dependência de DOM) — compatível com `node --experimental-strip-types`.
@@ -44,6 +44,8 @@ const ULTRA_IDS = new Set<number>([
   44095762, // Força do Espelho
   53582587, // Tributo Torrencial
   83555666, // Anel da Destruição
+  35809262, // Homem-Alado das Chamas
+  1546123, // Dragão Final Cibernético
 ]);
 
 const SUPER_IDS = new Set<number>([
@@ -71,6 +73,9 @@ const SUPER_IDS = new Set<number>([
   62279055, // Cilindro Mágico
   29401950, // Buraco Armadilha Sem Fundo
   97077563, // Chamado dos Assombrados
+  61204971, // Gigante do Trovão
+  11901678, // Dragão Caveira Negro
+  66889139, // Gaia, o Matador de Dragões
 ]);
 
 export function getCardRarity(card: CardDef): CardRarity {
@@ -152,6 +157,18 @@ export const PACKS: BoosterPackDef[] = [
       81777047, 82999629, 72302403, 70828912, 71044499, 72892473, 4031928, 84257639,
       4206964, 97077563, 53582587, 83555666, 94192409, 60082869, 14315573, 83968380,
       44209392, 24068492,
+    ],
+  },
+  {
+    id: 'alma-herois',
+    name: 'Alma dos Heróis',
+    subtitle: 'Heróis do Elemento, Polimerização, Arranha-Céu e monstros de Fusão.',
+    accentColor: '#ffc94a',
+    priceDp: 200,
+    cardsPerPack: 5,
+    cardIds: [
+      24094653, 21844576, 58932615, 84327329, 20721928, 35809262, 61204971, 213326, 63035430,
+      11901678, 66889139, 6368038, 45231177, 34460851, 44287299, 1546123, 70095155,
     ],
   },
 ];

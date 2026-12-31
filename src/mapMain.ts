@@ -2,6 +2,7 @@ import './styles/base.css';
 import './styles/worldmap.css';
 import { getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
+import { PACKS } from './cards/packs.ts';
 import { getOverLimit, MIN_DECK_SIZE } from './duel/deckRules.ts';
 import { adaptDeck, createRun, CUP_HOST, getBannedCards, getOpenCup, titleFlag, type CupDef } from './duel/tournament.ts';
 import { PUZZLES } from './duel/puzzles.ts';
@@ -11,6 +12,7 @@ import {
   claimWorldChest,
   countUniqueOwned,
   DUEL_DISK_FLAG,
+  activeExtra,
   hasDuelDisk,
   getMapReturn,
   isNodeUnlocked,
@@ -107,6 +109,8 @@ const minimapLabel = root.querySelector<HTMLSpanElement>('#minimap-label')!;
 const minimapCard = root.querySelector<HTMLButtonElement>('#minimap-card')!;
 const minimap = new MinimapCanvas(root.querySelector<HTMLCanvasElement>('#minimap-canvas')!);
 
+/** Os pacotes cobrem o catálogo inteiro (conferido em `test:duel`) */
+const TOTAL_CARDS = new Set(PACKS.flatMap((p) => p.cardIds)).size;
 const SHOP_HREF = '/deck.html?tab=shop&from=mapa';
 
 let save: SaveData = loadProgress();
@@ -187,7 +191,7 @@ function renderHud(): void {
     <span class="badge" title="Descanse na cama ou no café para mudar">${getPeriod(save.period).label}</span>
     <span class="badge badge-warn">Relíquias: ${save.badges.length} / 8</span>
     <span class="badge badge-ok">${save.dp} DP</span>
-    <span class="badge">Cartas: ${uniqueOwned} / 136</span>
+    <span class="badge">Cartas: ${uniqueOwned} / ${TOTAL_CARDS}</span>
     <button type="button" class="btn btn-sm" id="btn-open-journal" title="Pedidos e relíquias [J]">Diário [J]</button>
     <button type="button" class="btn btn-primary btn-sm" id="btn-open-region">Mapa [M]</button>
     <button type="button" class="btn btn-sm" id="btn-map-options">Opções [O]</button>
@@ -545,7 +549,7 @@ async function enterCup(cup: CupDef): Promise<void> {
   const cards = await cardsOrExcuse('Seu Otto', 'Perdi o caderno de inscrições… Tente de novo daqui a pouco.');
   if (!cards) return;
   const start = (deck: number[]): void => {
-    save = setTournament(createRun(cup, deck, cards));
+    save = setTournament(createRun(cup, deck, cards, Math.random, activeExtra(save)));
     overworld.syncSave(save);
     renderHud();
     openBracket();

@@ -10,6 +10,7 @@ import type { CardDef } from '../cards/types.ts';
 import { normalizeProfile, type PlayerProfile } from '../character/appearance.ts';
 import { DECK_MAGO, getDeckById } from '../duel/decks.ts';
 import { MAX_DECK_SIZE, maxCopies, MIN_DECK_SIZE } from '../duel/deckRules.ts';
+import { isFusionCard, MAX_EXTRA_DECK } from '../duel/fusions.ts';
 import type { NpcDuelistDef } from '../duel/npcs.ts';
 import type { DuelResult } from '../duel/types.ts';
 import { advanceRun, CUP_DP, getCup, replayRound, titleFlag, type TournamentRun } from '../duel/tournament.ts';
@@ -30,6 +31,8 @@ export interface SavedDeckEntry {
   id: string;
   name: string;
   cards: number[];
+  /** Deck Adicional (Fusões) */
+  extra: number[];
 }
 
 export interface FishCount {
@@ -106,7 +109,7 @@ export function createDefaultSave(): SaveData {
     dp: 1200,
     collection,
     customDeck: [...DECK_MAGO.cards],
-    savedDecks: [{ id: 'deck-1', name: 'Deck Principal', cards: [...DECK_MAGO.cards] }],
+    savedDecks: [{ id: 'deck-1', name: 'Deck Principal', cards: [...DECK_MAGO.cards], extra: [] }],
     activeDeckId: 'deck-1',
     wins: 0,
     losses: 0,
@@ -213,8 +216,8 @@ function parseSave(raw: string): SaveData | null {
             (d): d is SavedDeckEntry =>
               Boolean(d) && typeof d.id === 'string' && typeof d.name === 'string' && Array.isArray(d.cards),
           )
-          .map((d) => ({ id: d.id, name: d.name.trim() || 'Sem Nome', cards: [...d.cards] }))
-      : [{ id: 'deck-1', name: 'Deck Principal', cards: [...customDeck] }];
+          .map((d) => ({ id: d.id, name: d.name.trim() || 'Sem Nome', cards: [...d.cards], extra: Array.isArray(d.extra) ? [...d.extra] : [] }))
+      : [{ id: 'deck-1', name: 'Deck Principal', cards: [...customDeck], extra: [] }];
   const activeDeckId =
     typeof parsed.activeDeckId === 'string' && savedDecks.some((d) => d.id === parsed.activeDeckId)
       ? parsed.activeDeckId
@@ -322,6 +325,7 @@ export function recordNpcVictory(npc: NpcDuelistDef): {
   data.wins += 1;
   if (isFirstClear) {
     data.defeatedNpcs.push(npc.id);
+    if (npc.gift) addCardsToCollection(data, npc.gift.cards);
   }
 
   let earnedBadge: string | null = null;
@@ -476,7 +480,7 @@ export function chooseStarterDeck(deckId: string): void {
   const deck = getDeckById(deckId);
   data.collection = starterCollection(deck.cards);
   data.customDeck = [...deck.cards];
-  data.savedDecks = [{ id: 'deck-1', name: deck.name, cards: [...deck.cards] }];
+  data.savedDecks = [{ id: 'deck-1', name: deck.name, cards: [...deck.cards], extra: [...(deck.extra ?? [])] }];
   data.activeDeckId = 'deck-1';
   saveProgress(data);
 }
@@ -538,15 +542,16 @@ export function equipAccessory(kind: 'sleeve' | 'playmat', id: string): SaveData
   return data;
 }
 
-export function saveDeckSlot(deckId: string, name: string, cards: number[]): SaveData {
+export function saveDeckSlot(deckId: string, name: string, cards: number[], extra: number[]): SaveData {
   const data = loadProgress();
   const cleanName = name.trim() || 'Deck Sem Nome';
   const existing = data.savedDecks.find((d) => d.id === deckId);
   if (existing) {
     existing.name = cleanName;
     existing.cards = [...cards];
+    existing.extra = [...extra];
   } else {
-    data.savedDecks.push({ id: deckId, name: cleanName, cards: [...cards] });
+    data.savedDecks.push({ id: deckId, name: cleanName, cards: [...cards], extra: [...extra] });
   }
   if (data.activeDeckId === deckId) {
     data.customDeck = [...cards];
@@ -565,6 +570,7 @@ export function createNewDeckSlot(
     id: newId,
     name: name.trim() || `Deck ${data.savedDecks.length + 1}`,
     cards: [...cards],
+    extra: [],
   };
   data.savedDecks.push(deck);
   saveProgress(data);
@@ -652,6 +658,24 @@ export function countTotalOwned(data: SaveData): number {
   return Object.values(data.collection).reduce((sum, qty) => sum + Math.max(0, qty), 0);
 }
 
+/** Deck Adicional do deck em uso */
+export function activeExtra(data: SaveData): number[] {
+  return data.savedDecks.find((d) => d.id === data.activeDeckId)?.extra ?? [];
+}
+
+export function validateExtraDeck(extraIds: number[], catalog: Record<number, CardDef>, collection?: Record<number, number>): string[] {
+  const errors: string[] = [];
+  if (extraIds.length > MAX_EXTRA_DECK) errors.push(`O Deck Adicional aceita até ${MAX_EXTRA_DECK} cartas (atual: ${extraIds.length}).`);
+  for (const id of new Set(extraIds)) {
+    const name = catalog[id]?.name ?? String(id);
+    const qty = extraIds.filter((c) => c === id).length;
+    if (!catalog[id] || !isFusionCard(id)) errors.push(`${name} não é um monstro de Fusão.`);
+    else if (qty > maxCopies(id)) errors.push(`${name}: máximo de ${maxCopies(id)} cópias por deck (atual: ${qty}).`);
+    else if (collection && qty > (collection[id] ?? 0)) errors.push(`${name}: você possui ${collection[id] ?? 0}, mas colocou ${qty}.`);
+  }
+  return errors;
+}
+
 export function validateCustomDeck(
   deckIds: number[],
   catalog: Record<number, CardDef>,
@@ -667,6 +691,7 @@ export function validateCustomDeck(
       errors.push(`Carta inexistente no catálogo: ${id}.`);
       continue;
     }
+    if (isFusionCard(id)) errors.push(`${catalog[id].name} vai no Deck Adicional.`);
     counts[id] = (counts[id] ?? 0) + 1;
   }
   for (const [idStr, qty] of Object.entries(counts)) {

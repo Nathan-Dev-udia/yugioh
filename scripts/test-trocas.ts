@@ -9,7 +9,8 @@ import { CARD_SLEEVES } from '../src/cards/accessories.ts';
 import { getCardRarity, PACKS } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { ALL_DECKS } from '../src/duel/decks.ts';
-import { createRun, CUPS } from '../src/duel/tournament.ts';
+import { isFusionCard } from '../src/duel/fusions.ts';
+import { adaptDeck, createRun, CUPS } from '../src/duel/tournament.ts';
 import { chooseStarterDeck, createDefaultSave, loadProgress, validateCustomDeck, type SaveData } from '../src/game/progress.ts';
 import { finishFlag, QUESTS } from '../src/world/questData.ts';
 import { TOWN_MAPS } from '../src/world/townMaps.ts';
@@ -61,8 +62,8 @@ for (const t of TRADES) {
   const deck = save.savedDecks[0].cards.filter((c) => c !== t.give);
   deck[0] = t.give;
   save.savedDecks = [
-    { id: 'deck-1', name: 'Um', cards: [...deck] },
-    { id: 'b', name: 'Dois', cards: [...deck] },
+    { id: 'deck-1', name: 'Um', cards: [...deck], extra: [] },
+    { id: 'b', name: 'Dois', cards: [...deck], extra: [] },
   ];
   while (save.savedDecks[0].cards.length < 30) save.savedDecks.forEach((d) => d.cards.push(43096270));
   save.collection[43096270] = 3;
@@ -111,6 +112,23 @@ for (const t of TRADES) {
   check(days.size > 4, 'a carta do dia quase não muda');
 }
 
+// Uma Fusão da coleção nunca completa o deck principal, nem na troca nem na copa
+{
+  const HEAL = 84257639;
+  const save = createDefaultSave();
+  const deck = [...save.customDeck.slice(0, 27), HEAL, HEAL, HEAL];
+  const out = deck.find((id) => (cards[id].level ?? 0) > 4)!;
+  Object.assign(save.collection, { [HEAL]: 3, [out]: deck.filter((id) => id === out).length, 1546123: 1, 35809262: 1 });
+  save.savedDecks[0].cards = deck;
+  const plan = planTrade(save, [out], HEAL, cards);
+  check(plan.ok && plan.swaps.length > 0, 'troca com Fusões na coleção: nada foi reposto');
+  if (plan.ok) check(!plan.save.savedDecks[0].cards.some(isFusionCard), 'troca pôs uma Fusão no deck principal');
+  // Só sobram Fusões na coleção: melhor recusar do que usá-las
+  const short = deck.slice(0, 26);
+  const owned = { ...Object.fromEntries(short.map((id) => [id, short.filter((c) => c === id).length])), 1546123: 3, 11901678: 3 };
+  check(adaptDeck(short, { allows: () => true }, cards, owned) === null, 'copa pôs uma Fusão no deck principal');
+}
+
 // Coleções
 for (const def of COLLECTIONS) {
   const empty = createDefaultSave();
@@ -131,6 +149,7 @@ for (const def of COLLECTIONS) {
 for (const deck of ALL_DECKS) {
   keep(createDefaultSave());
   chooseStarterDeck(deck.id);
+  check(JSON.stringify(loadProgress().customDeck) === JSON.stringify(deck.cards), `${deck.name}: a escolha do deck inicial não valeu`);
   const start = getCollections(loadProgress(), cards);
   console.log(`  ${deck.name}: ${start.map((c) => `${c.def.id} ${c.have}/${c.goal}`).join(', ')}`);
   check(start.every((c) => c.have < c.goal), `${deck.name}: há coleção já completa no jogo novo`);

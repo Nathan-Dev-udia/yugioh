@@ -47,7 +47,7 @@ function assertSafe(state: DuelState, view: DuelState): void {
   }
 }
 
-const decks: { cards: number[]; extra?: number[] }[] = [...FREE_DECKS, ...ALL_NPCS.map((n) => ({ cards: n.deckCards }))];
+const decks: { cards: number[]; extra?: number[] }[] = [...FREE_DECKS, ...ALL_NPCS.map((n) => ({ cards: n.deckCards, extra: n.deckExtra }))];
 let guestActions = 0;
 let wins = 0;
 for (let game = 0; game < 40; game++) {

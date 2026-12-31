@@ -2,7 +2,7 @@
  * Motor de duelo puro em TypeScript (Caminho B) — sem dependência de DOM.
  * Compatível com `node --experimental-strip-types`.
  *
- * Regras clássicas enxutas cobrindo o pool expandido de 136 cartas 100% PT-BR:
+ * Regras clássicas enxutas cobrindo o catálogo 100% PT-BR:
  * - 8000 LP, 5 zonas de Monstro, 5 zonas de Magia/Armadilha, Zona de Campo e Banidas
  * - Turno 1 sem compra extra e sem Fase de Batalha
  * - Tributos (0/1/2), Invocação-Virar, Invocação-Especial da mão (Dragão Cibernético)
@@ -340,6 +340,13 @@ export class DuelEngine implements CardLookup {
     return this.state.players[opp].spellsTraps.some(
       (st) => st !== null && st.faceUp && this.getCard(st.card.cardId).effectId === 'swords_of_revealing_light',
     );
+  }
+
+  /** ATK com que um monstro ataca este alvo, já com o Arranha-Céu: só no cálculo de dano e contra quem tem mais ATK. */
+  public getAttackingAtk(attacker: MonsterSlot, target: MonsterSlot): number {
+    const atk = this.getEffectiveAtk(attacker);
+    const boosted = this.hasSkyscraper() && this.isArchetypeMonster(attacker.card.cardId, 'Elemental HERO') && this.getEffectiveAtk(target) > atk;
+    return boosted ? atk + 1000 : atk;
   }
 
   public getEffectiveAtk(slot: MonsterSlot): number {
@@ -3103,9 +3110,9 @@ export class DuelEngine implements CardLookup {
         marshmallonHit = defDef.effectId === 'marshmallon';
       }
 
-      // Arranha-Céu: só durante o cálculo de dano, e só contra quem tem mais ATK
-      if (this.hasSkyscraper() && this.isArchetypeMonster(atkSlot.card.cardId, 'Elemental HERO') && this.getEffectiveAtk(defSlot) > atkVal) {
-        atkVal += 1000;
+      const boosted = this.getAttackingAtk(atkSlot, defSlot);
+      if (boosted !== atkVal) {
+        atkVal = boosted;
         this.addLog(`Arranha-Céu: ${atkDef.name} ataca com ${atkVal} de ATK!`, 'battle');
       }
 

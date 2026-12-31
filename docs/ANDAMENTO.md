@@ -272,6 +272,12 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **Onde jogar:** deck pronto "Heróis do Elemento" no duelo livre e no online; o editor do online monta o Deck Adicional.
 - **Falta:** levar para a história (save, editor de deck, pacotes e um NPC), animações das novas cartas, Dragão Gêmeo Cibernético (ataque duplo) e o deck Engrenagem Antiga.
 
+## 36. Fusão no modo história (31/12/2026)
+- **Ícaro, o Herói da Praça:** duelista novo na Vila Porto, com o deck de Heróis. A primeira vitória dá Polimerização, Aviário, Burstinatrix e o Homem-Alado.
+- **Pacote "Alma dos Heróis":** as cartas de Fusão e dos Heróis passam a sair na loja.
+- **Deck Adicional na história:** fica no save junto de cada deck, aparece no editor (com o modelo dos Heróis) e vale nas copas, nas regras de repetidas e no online. A lista de cartas só do duelo livre deixou de existir.
+- **Falta:** animações das novas cartas, Dragão Gêmeo Cibernético e o deck Engrenagem Antiga.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

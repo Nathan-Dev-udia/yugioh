@@ -426,7 +426,7 @@ body {
 /* Grade de boosters verticais metalizados */
 .tf-booster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.85rem;
 }
 
@@ -1360,6 +1360,18 @@ body {
   padding: 2rem 1rem;
   color: #9ec0e6;
   font-size: 0.85rem;
+}
+
+.con-extra-deck {
+  border-top: 1px solid rgba(94, 176, 255, 0.28);
+}
+
+.con-extra-deck .con-deck-title {
+  padding: 0.4rem 0.65rem 0;
+}
+
+.con-extra-deck .con-card-grid {
+  max-height: 20vh;
 }
 
 .con-deck-bottombar {
