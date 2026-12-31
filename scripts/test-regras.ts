@@ -63,6 +63,16 @@ const ESPADAS = 72302403;
 const TEMPESTADE = 19613556;
 const FORCA_ESPELHO = 44095762;
 
+const POLI = 24094653;
+const AVIARIO = 21844576;
+const BURSTI = 58932615;
+const HOMEM_ALADO = 35809262;
+const GIGANTE = 61204971;
+const PINGUIM = 93920745;
+const ARRANHA = 63035430;
+const CHAMADA = 213326;
+const CLAYMAN = 84327329;
+
 let uid = 0;
 
 class Cenario {
@@ -72,6 +82,12 @@ class Cenario {
     opponentDeck: Array<number>(30).fill(ELFOS),
     seed: 1,
   });
+
+  adicional(owner: PlayerId, cardId: number): string {
+    const card = this.carta(cardId, owner);
+    this.lado(owner).extraDeck.push(card);
+    return card.uid;
+  }
 
   constructor() {
     this.engine.state.turn = 5;
@@ -148,6 +164,83 @@ class Cenario {
 }
 
 const testes: [string, (c: Cenario) => void][] = [
+  ['Polimerização junta mão e campo e invoca do Deck Adicional', (c) => {
+    c.monstro('player', 0, AVIARIO);
+    c.mao('player', BURSTI);
+    const fusao = c.adicional('player', HOMEM_ALADO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', POLI) });
+    c.responde(fusao);
+    c.responde('ATK');
+    assert.deepEqual(c.campo('player'), [HOMEM_ALADO]);
+    assert.equal(c.lado('player').extraDeck.length, 0);
+    assert.deepEqual(c.lado('player').graveyard.map((x) => x.cardId).sort(), [AVIARIO, BURSTI, POLI].sort());
+  }],
+  ['Com matérias sobrando, o jogador escolhe e a combinação errada é recusada', (c) => {
+    const a = c.mao('player', AVIARIO);
+    const b = c.mao('player', AVIARIO);
+    const d = c.mao('player', BURSTI);
+    const fusao = c.adicional('player', HOMEM_ALADO);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', POLI) });
+    c.responde(fusao);
+    assert.equal(c.prompt(), 'FUSION_MATERIALS');
+    assert.equal(c.engine.dispatch({ type: 'PROMPT_SUBMIT', optionIds: [a, b] }).ok, false);
+    assert.equal(c.prompt(), 'FUSION_MATERIALS');
+    c.responde(b, d);
+    c.responde('DEF');
+    assert.deepEqual(c.lado('player').hand.map((x) => x.uid), [a]);
+  }],
+  ['Sem as matérias, a Polimerização não pode ser ativada', (c) => {
+    c.mao('player', AVIARIO);
+    c.adicional('player', HOMEM_ALADO);
+    c.mao('player', POLI);
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateSpellHand, []);
+  }],
+  ['Homem-Alado queima o ATK do monstro que destruir', (c) => {
+    c.monstro('player', 0, HOMEM_ALADO);
+    const alvo = c.monstro('opponent', 0, ELFOS);
+    c.ataca(0);
+    c.responde(alvo);
+    assert.equal(c.lado('opponent').lp, 8000 - 200 - 1900);
+  }],
+  ['Arranha-Céu vale só contra quem tem mais ATK', (c) => {
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', ARRANHA) });
+    c.monstro('player', 0, AVIARIO);
+    const alvo = c.monstro('opponent', 0, ELFOS);
+    c.ataca(0);
+    c.responde(alvo);
+    assert.equal(c.lado('opponent').lp, 8000 - 100);
+    assert.deepEqual(c.campo('opponent'), []);
+  }],
+  ['Gigante do Trovão descarta 1 e destrói um mais fraco', (c) => {
+    c.monstro('player', 0, GIGANTE);
+    c.monstro('opponent', 0, ELFOS);
+    const carta = c.mao('player', CLAYMAN);
+    c.faz({ type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: 0 });
+    c.responde(carta);
+    c.responde(c.lado('opponent').monsters[0]!.card.uid);
+    assert.deepEqual(c.campo('opponent'), []);
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateMonsterEffect, []);
+  }],
+  ['Fusão devolvida do campo volta ao Deck Adicional', (c) => {
+    c.monstro('opponent', 0, HOMEM_ALADO);
+    c.monstro('player', 0, PINGUIM, 'SET');
+    c.faz({ type: 'FLIP_SUMMON', slotIndex: 0 });
+    c.responde(c.lado('opponent').monsters[0]!.card.uid);
+    assert.deepEqual(c.campo('opponent'), []);
+    assert.equal(c.lado('opponent').extraDeck.length, 1);
+    assert.equal(c.lado('opponent').hand.length, 0);
+  }],
+  ['Homem-Alado no Cemitério não pode ser revivido', (c) => {
+    c.cemiterio('player', HOMEM_ALADO);
+    c.mao('player', REVIVER);
+    assert.deepEqual(c.engine.getAvailableActions('player').canActivateSpellHand, []);
+  }],
+  ['Chamada de Emergência busca um Herói no Deck', (c) => {
+    c.lado('player').deck.push({ uid: 'heroi', cardId: CLAYMAN, owner: 'player' });
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: c.mao('player', CHAMADA) });
+    c.responde('heroi');
+    assert.deepEqual(c.lado('player').hand.map((x) => x.cardId), [CLAYMAN]);
+  }],
   ['Magia de Campo baixada pode ser ativada depois', (c) => {
     c.faz({ type: 'SET_SPELL_TRAP', handUid: c.mao('player', YAMI) });
     assert.equal(c.lado('player').fieldSpell?.faceUp, false);

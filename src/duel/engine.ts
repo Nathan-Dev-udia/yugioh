@@ -35,6 +35,7 @@ import type {
   PromptOption,
   SpellTrapSlot,
 } from './types.ts';
+import { FUSIONS, isFusionCard, matchesRecipe } from './fusions.ts';
 
 interface PendingTrigger {
   type:
@@ -70,6 +71,7 @@ interface PendingBattle {
 interface PendingBattleEnd {
   attackerUid: string;
   destroyed: { uid: string; reason: string }[];
+  defenderUid: string | null;
   /** D.D. Lady Guerreira que ainda podem usar o efeito (a do atacante primeiro) */
   ladies: { selfUid: string; oppUid: string }[];
   bounceAttacker: boolean;
@@ -265,6 +267,8 @@ export class DuelEngine implements CardLookup {
     catalog: Record<number, CardDef>;
     playerDeck: number[];
     opponentDeck: number[];
+    playerExtra?: number[];
+    opponentExtra?: number[];
     playerName?: string;
     opponentName?: string;
     seed?: number;
@@ -279,6 +283,9 @@ export class DuelEngine implements CardLookup {
     const opponent = this.createPlayerState('opponent', options.opponentName ?? 'Oponente (IA)', options.opponentDeck);
 
     const firstPlayer: PlayerId = options.firstPlayer ?? 'player';
+    for (const [ps, ids] of [[player, options.playerExtra], [opponent, options.opponentExtra]] as const) {
+      ps.extraDeck = (ids ?? []).map((cardId) => ({ uid: `c${this.uidCounter++}`, cardId, owner: ps.id }));
+    }
 
     this.state = {
       seed,
@@ -634,6 +641,8 @@ export class DuelEngine implements CardLookup {
               empty.canActivateMonsterEffect.push(i);
             } else if (mDef.effectId === 'tribute_burn' && monsterCount > 0) {
               empty.canActivateMonsterEffect.push(i);
+            } else if (mDef.effectId === 'thunder_giant' && ps.hand.length > 0 && this.getThunderTargets(m).length > 0) {
+              empty.canActivateMonsterEffect.push(i);
             }
           }
         }
@@ -834,6 +843,7 @@ export class DuelEngine implements CardLookup {
       name,
       lp: 8000,
       deck,
+      extraDeck: [],
       hand: [],
       monsters: [null, null, null, null, null],
       spellsTraps: [null, null, null, null, null],
@@ -1168,8 +1178,14 @@ export class DuelEngine implements CardLookup {
     this.detachAndDestroyEquipsForMonster(slot.card.uid);
     this.clearLinkedTrapForMonster(slot, false);
 
-    this.state.players[slot.card.owner].hand.push(slot.card);
-    this.addLog(`${def.name} voltou para a mão de ${this.state.players[slot.card.owner].name} (${reason}).`, 'info');
+    const original = this.state.players[slot.card.owner];
+    if (isFusionCard(def.id)) {
+      original.extraDeck.push(slot.card);
+      this.addLog(`${def.name} voltou para o Deck Adicional de ${original.name} (${reason}).`, 'info');
+      return slot.card;
+    }
+    original.hand.push(slot.card);
+    this.addLog(`${def.name} voltou para a mão de ${original.name} (${reason}).`, 'info');
     return slot.card;
   }
 
@@ -1408,6 +1424,27 @@ export class DuelEngine implements CardLookup {
         options,
         canCancel: true,
         context: { type: 'CANNON_SOLDIER_TRIBUTE', caster: player, amount },
+      });
+      return { ok: true };
+    }
+
+    if (def.effectId === 'thunder_giant') {
+      const ps = this.state.players[player];
+      if (ps.hand.length === 0 || this.getThunderTargets(slot).length === 0) {
+        return { ok: false, error: 'Falta carta para descartar ou alvo mais fraco.' };
+      }
+      slot.effectUsedTurn = this.state.turn;
+      this.activeSource = def.id;
+      this.setPrompt({
+        kind: 'SELECT_HAND_DISCARD',
+        player,
+        title: `${def.name}: descarte 1 carta`,
+        description: 'Depois você escolhe o monstro que será destruído.',
+        minSelect: 1,
+        maxSelect: 1,
+        options: ps.hand.map((c) => ({ id: c.uid, label: this.getCard(c.cardId).name, cardId: c.cardId, uid: c.uid, owner: player })),
+        canCancel: false,
+        context: { type: 'THUNDER_DISCARD', caster: player, selfUid: slot.card.uid },
       });
       return { ok: true };
     }
@@ -1704,7 +1741,12 @@ export class DuelEngine implements CardLookup {
       case 'field_stat_mod':
       case 'swords_of_revealing_light':
       case 'banner_of_courage':
+      case 'skyscraper':
         return true;
+      case 'fusion_summon':
+        return this.getFusionTargets(player, uid).length > 0;
+      case 'search_deck_archetype':
+        return ps.deck.some((c) => this.isArchetypeMonster(c.cardId, String(def.effectParams?.archetype ?? '')));
       case 'draw_and_discard':
         return ps.deck.length >= Number(def.effectParams?.draw ?? 3);
       case 'card_destruction':
@@ -1762,8 +1804,173 @@ export class DuelEngine implements CardLookup {
     }
   }
 
+  private isArchetypeMonster(cardId: number, archetype: string): boolean {
+    const def = this.getCard(cardId);
+    return isMonsterCard(def) && def.archetype === archetype;
+  }
+
+  private hasSkyscraper(): boolean {
+    return (['player', 'opponent'] as const).some((owner) => {
+      const field = this.state.players[owner].fieldSpell;
+      return !!field && field.faceUp && this.getCard(field.card.cardId).effectId === 'skyscraper';
+    });
+  }
+
+  private getThunderTargets(giant: MonsterSlot): { owner: PlayerId; slotIndex: number; slot: MonsterSlot }[] {
+    const limit = this.getEffectiveAtk(giant);
+    return this.getAllMonsters().filter(
+      (m) => m.slot.card.uid !== giant.card.uid && m.slot.position !== 'SET' && (this.getCard(m.slot.card.cardId).atk ?? 0) < limit,
+    );
+  }
+
+  /** Homem-Alado das Chamas: queima o ATK do monstro que ele destruiu em batalha. */
+  private applyFlameWingman(end: PendingBattleEnd): void {
+    const pairs = [
+      [end.attackerUid, end.defenderUid],
+      [end.defenderUid, end.attackerUid],
+    ];
+    for (const [wingUid, foeUid] of pairs) {
+      if (!wingUid || !foeUid || !end.destroyed.some((d) => d.uid === foeUid)) continue;
+      const wing = this.findMonsterByUid(wingUid);
+      if (!wing || this.getCard(wing.slot.card.cardId).effectId !== 'flame_wingman') continue;
+      const rival = this.state.players[getOpponent(wing.owner)];
+      const dead = [...this.state.players.player.graveyard, ...this.state.players.opponent.graveyard].find((c) => c.uid === foeUid);
+      const amount = dead ? (this.getCard(dead.cardId).atk ?? 0) : 0;
+      if (amount <= 0) continue;
+      rival.lp = Math.max(0, rival.lp - amount);
+      this.addLog(`${this.getCard(wing.slot.card.cardId).name} causou ${amount} de dano em ${rival.name}! LP: ${rival.lp}`, 'damage');
+      this.checkLpWinner();
+    }
+  }
+
+  // ---------- Fusão ----------
+
+  /** Monstros que podem virar matéria: os da mão e os do próprio campo. */
+  private getFusionPool(player: PlayerId): { card: CardInstance; slotIndex: number | null }[] {
+    const ps = this.state.players[player];
+    return [
+      ...ps.monsters.flatMap((m, slotIndex) => (m ? [{ card: m.card, slotIndex }] : [])),
+      ...ps.hand.filter((c) => isMonsterCard(this.getCard(c.cardId))).map((card) => ({ card, slotIndex: null })),
+    ];
+  }
+
+  /** Fusões que dá para invocar agora. */
+  private getFusionTargets(player: PlayerId, excludeUid = ''): CardInstance[] {
+    const pool = this.getFusionPool(player).filter((p) => p.card.uid !== excludeUid);
+    const full = this.countMonsters(player) === 5;
+    return this.state.players[player].extraDeck.filter((fusion) => {
+      const left = [...pool].sort((a, b) => Number(a.slotIndex === null) - Number(b.slotIndex === null));
+      let fromField = false;
+      for (const cardId of FUSIONS[fusion.cardId]?.materials ?? [-1]) {
+        const at = left.findIndex((p) => p.card.cardId === cardId);
+        if (at === -1) return false;
+        fromField ||= left.splice(at, 1)[0].slotIndex !== null;
+      }
+      return !full || fromField;
+    });
+  }
+
+  private openFusionPrompt(caster: PlayerId, source: string): void {
+    // Uma entrada por monstro, mesmo com cópias no Deck Adicional
+    const targets = this.getFusionTargets(caster);
+    const options = targets.filter((c, i) => targets.findIndex((o) => o.cardId === c.cardId) === i).map((c) => {
+      const def = this.getCard(c.cardId);
+      const materials = FUSIONS[c.cardId].materials.map((id) => this.getCard(id).name).join(' + ');
+      return { id: c.uid, label: def.name, detail: `ATK ${def.atk ?? 0} • ${materials}`, cardId: def.id, uid: c.uid, owner: caster };
+    });
+    if (options.length === 0) {
+      this.addLog(`${source} não encontrou matérias para uma Fusão.`, 'spell');
+      return;
+    }
+    this.setPrompt({
+      kind: 'SELECT_EFFECT',
+      player: caster,
+      title: `${source}: escolha o monstro de Fusão`,
+      description: 'Ele vem do seu Deck Adicional.',
+      minSelect: 1,
+      maxSelect: 1,
+      options,
+      canCancel: false,
+      context: { type: 'FUSION_CHOOSE', caster },
+    });
+  }
+
+  /** Só pergunta quais cartas usar quando há mais de um jeito. */
+  private chooseFusionMaterials(caster: PlayerId, fusionUid: string): void {
+    const fusion = this.state.players[caster].extraDeck.find((c) => c.uid === fusionUid);
+    if (!fusion) return;
+    const recipe = FUSIONS[fusion.cardId].materials;
+    const usable = this.getFusionPool(caster).filter((p) => recipe.includes(p.card.cardId));
+    if (usable.length === recipe.length) {
+      this.openFusionPosition(caster, fusionUid, usable.map((p) => p.card.uid));
+      return;
+    }
+    const def = this.getCard(fusion.cardId);
+    this.setPrompt({
+      kind: 'SELECT_TRIBUTES',
+      player: caster,
+      title: `${def.name}: escolha as ${recipe.length} matérias`,
+      description: recipe.map((id) => this.getCard(id).name).join(' + '),
+      minSelect: recipe.length,
+      maxSelect: recipe.length,
+      options: usable.map((p) => ({
+        id: p.card.uid,
+        label: `${this.getCard(p.card.cardId).name} (${p.slotIndex === null ? 'mão' : `campo M${p.slotIndex + 1}`})`,
+        cardId: p.card.cardId,
+        uid: p.card.uid,
+        owner: caster,
+      })),
+      canCancel: false,
+      context: { type: 'FUSION_MATERIALS', caster, fusionUid },
+    });
+  }
+
+  private openFusionPosition(caster: PlayerId, fusionUid: string, materialUids: string[]): void {
+    const fusion = this.state.players[caster].extraDeck.find((c) => c.uid === fusionUid)!;
+    const def = this.getCard(fusion.cardId);
+    this.setPrompt({
+      kind: 'SELECT_SUMMON_POSITION',
+      player: caster,
+      title: `Invocar ${def.name} em qual posição?`,
+      description: `ATK ${def.atk ?? 0} / DEF ${def.def ?? 0}.`,
+      minSelect: 1,
+      maxSelect: 1,
+      options: [
+        { id: 'ATK', label: 'Posição de Ataque', detail: `ATK ${def.atk ?? 0}`, position: 'ATK' },
+        { id: 'DEF', label: 'Posição de Defesa', detail: `DEF ${def.def ?? 0}`, position: 'DEF' },
+      ],
+      canCancel: false,
+      context: { type: 'FUSION_POSITION', caster, fusionUid, materialUids },
+    });
+  }
+
+  private completeFusion(caster: PlayerId, fusionUid: string, materialUids: string[], position: 'ATK' | 'DEF'): void {
+    const ps = this.state.players[caster];
+    for (const uid of materialUids) {
+      const onField = ps.monsters.findIndex((m) => m?.card.uid === uid);
+      if (onField !== -1) {
+        this.sendMonsterToGraveyard(caster, onField, 'Matéria de Fusão');
+        continue;
+      }
+      const inHand = ps.hand.findIndex((c) => c.uid === uid);
+      if (inHand === -1) continue;
+      const [card] = ps.hand.splice(inHand, 1);
+      this.state.players[card.owner].graveyard.push(card);
+      this.addLog(`${this.getCard(card.cardId).name} foi enviado ao Cemitério (Matéria de Fusão).`, 'info');
+    }
+    const at = ps.extraDeck.findIndex((c) => c.uid === fusionUid);
+    const slotIndex = this.findEmptyMonsterSlot(caster);
+    if (at === -1 || slotIndex === -1) return;
+    const [card] = ps.extraDeck.splice(at, 1);
+    const slot = createEmptyMonsterSlot(card, position, this.state.turn);
+    ps.monsters[slotIndex] = slot;
+    const def = this.getCard(card.cardId);
+    this.addLog(`${ps.name} fez Invocação-Fusão de ${def.name} (ATK ${this.getEffectiveAtk(slot)})!`, 'summon');
+    this.maybeOpenSummonResponse(caster, slot, slotIndex, 'special');
+  }
+
   private hasMonsterInGy(player: PlayerId): boolean {
-    return this.state.players[player].graveyard.some((c) => isMonsterCard(this.getCard(c.cardId)));
+    return this.state.players[player].graveyard.some((c) => isMonsterCard(this.getCard(c.cardId)) && !FUSIONS[c.cardId]?.fusionOnly);
   }
 
   private setSpellTrapFromHand(
@@ -2128,6 +2335,30 @@ export class DuelEngine implements CardLookup {
               uid: c.uid,
               owner: caster,
             };
+          }),
+          canCancel: false,
+          context: { type: 'SEARCH_DECK_TO_HAND', caster, sourceLabel: def.name, lockCard: false },
+        });
+        break;
+      }
+      case 'fusion_summon': {
+        this.openFusionPrompt(caster, def.name);
+        break;
+      }
+      case 'search_deck_archetype': {
+        const archetype = String(def.effectParams?.archetype ?? '');
+        const matches = ps.deck.filter((c) => this.isArchetypeMonster(c.cardId, archetype));
+        if (matches.length === 0) break;
+        this.setPrompt({
+          kind: 'SELECT_DECK_CARD',
+          player: caster,
+          title: `${def.name}: escolha 1 monstro`,
+          description: 'A carta escolhida vai para a sua mão e o Deck será embaralhado.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: matches.map((c) => {
+            const mDef = this.getCard(c.cardId);
+            return { id: c.uid, label: mDef.name, detail: `NV ${mDef.level ?? 0} • ATK ${mDef.atk ?? 0} / DEF ${mDef.def ?? 0}`, cardId: mDef.id, uid: c.uid, owner: caster };
           }),
           canCancel: false,
           context: { type: 'SEARCH_DECK_TO_HAND', caster, sourceLabel: def.name, lockCard: false },
@@ -2500,7 +2731,7 @@ export class DuelEngine implements CardLookup {
     for (const owner of owners) {
       for (const c of this.state.players[owner].graveyard) {
         const def = this.getCard(c.cardId);
-        if (isMonsterCard(def)) {
+        if (isMonsterCard(def) && !FUSIONS[def.id]?.fusionOnly) {
           out.push({
             id: c.uid,
             label: `${def.name} (Cemitério: ${this.state.players[owner].name})`,
@@ -2817,7 +3048,7 @@ export class DuelEngine implements CardLookup {
 
     const atkSlot = atkFound.slot;
     const atkDef = this.getCard(atkSlot.card.cardId);
-    const atkVal = this.getEffectiveAtk(atkSlot);
+    let atkVal = this.getEffectiveAtk(atkSlot);
     const opp = getOpponent(battle.attackerOwner);
     let damageDealtToDefender = 0;
     let wasDirectAttack = false;
@@ -2826,6 +3057,7 @@ export class DuelEngine implements CardLookup {
     let defenderCard: CardInstance | null = null;
     const end: PendingBattleEnd = {
       attackerUid: battle.attackerUid,
+      defenderUid: battle.defenderUid,
       destroyed: [],
       ladies: [],
       bounceAttacker: false,
@@ -2869,6 +3101,12 @@ export class DuelEngine implements CardLookup {
           });
         }
         marshmallonHit = defDef.effectId === 'marshmallon';
+      }
+
+      // Arranha-Céu: só durante o cálculo de dano, e só contra quem tem mais ATK
+      if (this.hasSkyscraper() && this.isArchetypeMonster(atkSlot.card.cardId, 'Elemental HERO') && this.getEffectiveAtk(defSlot) > atkVal) {
+        atkVal += 1000;
+        this.addLog(`Arranha-Céu: ${atkDef.name} ataca com ${atkVal} de ATK!`, 'battle');
       }
 
       const waboku = this.state.players[defFound.owner].wabokuActive;
@@ -3005,6 +3243,8 @@ export class DuelEngine implements CardLookup {
       const found = this.findMonsterByUid(d.uid);
       if (found) this.sendMonsterToGraveyard(found.owner, found.slotIndex, d.reason, 'battle');
     }
+    this.applyFlameWingman(end);
+    if (this.state.winner) return;
 
     const atkAfter = this.findMonsterByUid(end.attackerUid);
     if (atkAfter) {
@@ -3330,6 +3570,52 @@ export class DuelEngine implements CardLookup {
         this.drainPendingTriggers();
         return { ok: true };
       }
+      case 'FUSION_CHOOSE': {
+        this.chooseFusionMaterials(ctx.caster, unique[0]);
+        return { ok: true };
+      }
+      case 'FUSION_MATERIALS': {
+        const fusion = this.state.players[ctx.caster].extraDeck.find((c) => c.uid === ctx.fusionUid);
+        const pool = this.getFusionPool(ctx.caster);
+        const chosen = unique.map((uid) => pool.find((p) => p.card.uid === uid)!);
+        const needsZone = this.countMonsters(ctx.caster) === 5 && !chosen.some((p) => p?.slotIndex !== null);
+        if (!fusion || chosen.some((p) => !p) || !matchesRecipe(fusion.cardId, chosen.map((p) => p.card.cardId)) || needsZone) {
+          this.state.pendingPrompt = prompt;
+          return { ok: false, error: needsZone ? 'Sem zona livre: use uma matéria que está no campo.' : 'Essas cartas não formam a Fusão.' };
+        }
+        this.openFusionPosition(ctx.caster, ctx.fusionUid, unique);
+        return { ok: true };
+      }
+      case 'FUSION_POSITION': {
+        this.completeFusion(ctx.caster, ctx.fusionUid, ctx.materialUids, unique[0] === 'DEF' ? 'DEF' : 'ATK');
+        this.drainPendingTriggers();
+        return { ok: true };
+      }
+      case 'THUNDER_DISCARD': {
+        const ps = this.state.players[ctx.caster];
+        const idx = ps.hand.findIndex((c) => c.uid === unique[0]);
+        const self = this.findMonsterByUid(ctx.selfUid);
+        if (idx === -1) return { ok: true };
+        const [card] = ps.hand.splice(idx, 1);
+        this.state.players[card.owner].graveyard.push(card);
+        this.addLog(`${ps.name} descartou ${this.getCard(card.cardId).name}.`, 'spell');
+        if (!self) return { ok: true };
+        const targets = this.getThunderTargets(self.slot);
+        if (targets.length === 0) return { ok: true };
+        const name = this.getCard(self.slot.card.cardId).name;
+        this.setPrompt({
+          kind: 'SELECT_MONSTER_TARGET',
+          player: ctx.caster,
+          title: `${name}: escolha 1 monstro para destruir`,
+          description: 'Monstros virados para cima com ATK original menor que o do Gigante.',
+          minSelect: 1,
+          maxSelect: 1,
+          options: targets.map((t) => this.makeMonsterOption(t.owner, t.slotIndex, ctx.caster)),
+          canCancel: false,
+          context: { type: 'DESTROY_MONSTER_TARGET', reason: 'thunder_giant', caster: ctx.caster },
+        });
+        return { ok: true };
+      }
       case 'NORMAL_SUMMON_TRIBUTE': {
         this.completeNormalSummon(prompt.player, ctx.handUid, ctx.position, unique, ctx.slotIndex);
         return { ok: true };
@@ -3399,6 +3685,7 @@ export class DuelEngine implements CardLookup {
             exiled_force: 'Força Exilada',
             zaborg: 'Zaborg o Trovão Monarca',
             newdoria: 'Newdoria',
+            thunder_giant: 'Gigante do Trovão',
           };
           this.sendMonsterToGraveyard(target.owner, target.slotIndex, reasonMap[ctx.reason]);
         }

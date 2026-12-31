@@ -259,6 +259,12 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **3 jogos salvos:** o save que já existia virou o Jogo 1, sem conversão. "Novo jogo" usa o primeiro espaço vazio e só pede para substituir um quando os três estão cheios; "Carregar jogo" abre ou apaga (com confirmação).
 - Cada aba guarda o jogo em uso, para um duelo aberto não gravar em outro save. Volumes e opções valem para todos.
 
+## 35. Fusão e Heróis do Elemento (31/12/2026)
+- **Fusão:** Deck Adicional (até 15), Polimerização, escolha das matérias na mão ou no campo, e a IA sabe fundir. Fusão devolvida do campo volta ao Deck Adicional.
+- **16 cartas novas:** quatro Heróis, Homem-Alado das Chamas, Gigante do Trovão, E - Chamada de Emergência, Arranha-Céu e as Fusões clássicas (Caveira Negro, Gaia Matador de Dragões, Espadachim das Chamas, Dragão Final Cibernético).
+- **Onde jogar:** deck pronto "Heróis do Elemento" no duelo livre e no online; o editor do online monta o Deck Adicional.
+- **Falta:** levar para a história (save, editor de deck, pacotes e um NPC), animações das novas cartas, Dragão Gêmeo Cibernético (ataque duplo) e o deck Engrenagem Antiga.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

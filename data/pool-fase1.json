@@ -142,5 +142,22 @@
   { "id": 83968380, "effectId": "draw_cards", "effectParams": { "count": 1 } },
   { "id": 17814387, "effectId": "temp_atk_boost", "effectParams": { "atk": 500 } },
   { "id": 44209392, "effectId": "temp_def_boost", "effectParams": { "def": 500 } },
-  { "id": 24068492, "effectId": "burn_per_opp_monster", "effectParams": { "amount": 500 } }
+  { "id": 24068492, "effectId": "burn_per_opp_monster", "effectParams": { "amount": 500 } },
+
+  { "id": 24094653, "effectId": "fusion_summon" },
+  { "id": 21844576, "effectId": "vanilla" },
+  { "id": 58932615, "effectId": "vanilla" },
+  { "id": 84327329, "effectId": "vanilla" },
+  { "id": 20721928, "effectId": "vanilla" },
+  { "id": 35809262, "effectId": "flame_wingman" },
+  { "id": 61204971, "effectId": "thunder_giant" },
+  { "id": 11901678, "effectId": "vanilla" },
+  { "id": 66889139, "effectId": "vanilla" },
+  { "id": 6368038, "effectId": "vanilla" },
+  { "id": 1546123, "effectId": "piercing" },
+  { "id": 213326, "effectId": "search_deck_archetype", "effectParams": { "archetype": "Elemental HERO" } },
+  { "id": 63035430, "effectId": "skyscraper" },
+  { "id": 45231177, "effectId": "vanilla" },
+  { "id": 34460851, "effectId": "vanilla" },
+  { "id": 44287299, "effectId": "vanilla" }
 ]

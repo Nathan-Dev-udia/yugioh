@@ -11,10 +11,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FREE_ONLY_IDS } from '../src/cards/freeOnly.ts';
 import { PACKS } from '../src/cards/packs.ts';
 import type { CardCatalog } from '../src/cards/types.ts';
 import { chooseAiAction } from '../src/duel/ai.ts';
-import { ALL_DECKS, DECK_MAGO, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
+import { FREE_DECKS, DECK_MAGO, validateDeckAgainstCatalog } from '../src/duel/decks.ts';
 import { DuelEngine } from '../src/duel/engine.ts';
 import { ALL_NPCS } from '../src/duel/npcs.ts';
 import type { DeckDef, DuelPromptKind } from '../src/duel/types.ts';
@@ -41,6 +42,7 @@ function assertInvariants(engine: DuelEngine, expectedCards: number, seed: numbe
     }
     const allCards = [
       ...p.deck,
+      ...p.extraDeck,
       ...p.hand,
       ...p.graveyard,
       ...p.banished,
@@ -69,7 +71,7 @@ async function main(): Promise<void> {
   const raw = await fs.readFile(CATALOG_PATH, 'utf8');
   const catalog = JSON.parse(raw) as CardCatalog;
 
-  const deckErrors = ALL_DECKS.flatMap((d) => validateDeckAgainstCatalog(d, catalog.cards));
+  const deckErrors = FREE_DECKS.flatMap((d) => validateDeckAgainstCatalog(d, catalog.cards));
   for (const npc of ALL_NPCS) {
     deckErrors.push(
       ...validateDeckAgainstCatalog(
@@ -94,19 +96,19 @@ async function main(): Promise<void> {
   }
   const missingInPacks = Object.keys(catalog.cards)
     .map(Number)
-    .filter((id) => !packCovered.has(id));
+    .filter((id) => !packCovered.has(id) && !FREE_ONLY_IDS.has(id));
   if (missingInPacks.length > 0) {
     throw new Error(`Cartas fora de todos os pacotes (${missingInPacks.length}): ${missingInPacks.join(', ')}`);
   }
 
   const winsByDeck: Record<string, number> = {};
-  for (const d of ALL_DECKS) winsByDeck[d.name] = 0;
+  for (const d of FREE_DECKS) winsByDeck[d.name] = 0;
 
   // Gera todos os pares (A vs B) para cobertura equilibrada
   const pairs: [DeckDef, DeckDef][] = [];
-  for (let i = 0; i < ALL_DECKS.length; i++) {
-    for (let j = i + 1; j < ALL_DECKS.length; j++) {
-      pairs.push([ALL_DECKS[i], ALL_DECKS[j]]);
+  for (let i = 0; i < FREE_DECKS.length; i++) {
+    for (let j = i + 1; j < FREE_DECKS.length; j++) {
+      pairs.push([FREE_DECKS[i], FREE_DECKS[j]]);
     }
   }
 
@@ -132,12 +134,14 @@ async function main(): Promise<void> {
       catalog: catalog.cards,
       playerDeck: deckA.cards,
       opponentDeck: deckB.cards,
+      playerExtra: deckA.extra,
+      opponentExtra: deckB.extra,
       playerName: deckA.name,
       opponentName: deckB.name,
       seed,
       firstPlayer,
     });
-    const expectedCards = deckA.cards.length + deckB.cards.length;
+    const expectedCards = [deckA, deckB].reduce((n, d) => n + d.cards.length + (d.extra?.length ?? 0), 0);
 
     let steps = 0;
     while (!engine.state.winner && steps < MAX_STEPS_PER_GAME) {

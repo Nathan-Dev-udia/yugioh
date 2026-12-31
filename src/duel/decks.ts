@@ -177,8 +177,38 @@ export const DECK_CONTROLE: DeckDef = {
 
 export const ALL_DECKS: DeckDef[] = [DECK_MAGO, DECK_DRAGAO, DECK_GUERREIRO, DECK_CONTROLE];
 
+/** Heróis do Elemento (Yu-Gi-Oh! GX): usa Fusão, por isso ainda não entra na história. */
+export const DECK_HEROIS: DeckDef = {
+  id: 'herois',
+  name: 'Heróis do Elemento',
+  description: 'Junte os Heróis com a Polimerização para invocar as formas de Fusão.',
+  cards: [
+    21844576, 21844576, 21844576, // Aviário
+    58932615, 58932615, 58932615, // Burstinatrix
+    84327329, 84327329, 84327329, // Clayman
+    20721928, 20721928, 20721928, // Sparkman
+    24094653, 24094653, 24094653, // Polimerização
+    213326, 213326, 213326, // E - Chamada de Emergência
+    63035430, 63035430, // Arranha-Céu
+    26202165, // Sangan
+    55144522, // Pote da Ganância
+    79571449, // Caridade Graciosa
+    53129443, // Buraco Negro
+    12580477, // Raigeki
+    83764719, // Reviver Monstro
+    5318639, // Tufão Espacial Místico
+    56120475, 56120475, // Armadura Sakuretsu
+    44095762, // Força do Espelho
+    14087893, // Livro da Lua
+  ],
+  extra: [35809262, 35809262, 61204971, 61204971],
+};
+
+/** Decks prontos do duelo livre e do online; os da história são só `ALL_DECKS`. */
+export const FREE_DECKS: DeckDef[] = [...ALL_DECKS, DECK_HEROIS];
+
 export function getDeckById(id: string): DeckDef {
-  return ALL_DECKS.find((d) => d.id === id) ?? DECK_MAGO;
+  return FREE_DECKS.find((d) => d.id === id) ?? DECK_MAGO;
 }
 
 export function validateDeckAgainstCatalog(
@@ -192,7 +222,7 @@ export function validateDeckAgainstCatalog(
   for (const id of getOverLimit(deck.cards)) {
     errors.push(`Deck "${deck.name}" passa do limite de ${maxCopies(id)} de ${catalog[id]?.name ?? id}.`);
   }
-  for (const id of deck.cards) {
+  for (const id of [...deck.cards, ...(deck.extra ?? [])]) {
     if (!catalog[id]) {
       errors.push(`Deck "${deck.name}" referencia carta ausente no catálogo: ${id}.`);
     }

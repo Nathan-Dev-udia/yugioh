@@ -62,6 +62,8 @@ export interface PlayerState {
   name: string;
   lp: number;
   deck: CardInstance[];
+  /** Monstros de Fusão, fora do Deck */
+  extraDeck: CardInstance[];
   hand: CardInstance[];
   monsters: (MonsterSlot | null)[];
   spellsTraps: (SpellTrapSlot | null)[];
@@ -125,6 +127,27 @@ export interface DuelPrompt {
 
 export type PromptContext =
   | {
+      type: 'FUSION_CHOOSE';
+      caster: PlayerId;
+    }
+  | {
+      type: 'FUSION_MATERIALS';
+      caster: PlayerId;
+      fusionUid: string;
+    }
+  | {
+      type: 'FUSION_POSITION';
+      caster: PlayerId;
+      fusionUid: string;
+      materialUids: string[];
+    }
+  | {
+      /** Gigante do Trovão: o descarte é o custo, depois vem o alvo */
+      type: 'THUNDER_DISCARD';
+      caster: PlayerId;
+      selfUid: string;
+    }
+  | {
       type: 'NORMAL_SUMMON_TRIBUTE';
       handUid: string;
       position: 'ATK' | 'SET';
@@ -143,7 +166,7 @@ export type PromptContext =
     }
   | {
       type: 'DESTROY_MONSTER_TARGET';
-      reason: 'flip_bug' | 'tribute_doomed' | 'fissure_tie' | 'smashing_tie' | 'exiled_force' | 'zaborg' | 'newdoria';
+      reason: 'flip_bug' | 'tribute_doomed' | 'fissure_tie' | 'smashing_tie' | 'exiled_force' | 'zaborg' | 'newdoria' | 'thunder_giant';
       caster: PlayerId;
     }
   | {
@@ -376,4 +399,6 @@ export interface DeckDef {
   name: string;
   description: string;
   cards: number[];
+  /** Deck Adicional (monstros de Fusão) */
+  extra?: number[];
 }

@@ -38,7 +38,7 @@ A bancada `/duelo.html` da Fase 1 existe para provar que:
 ### Decisão #1 — Motor de duelo: **Caminho B (Motor próprio em TypeScript)**
 - **100% TypeScript puro**, sem compilação C++, sem binários externos e sem servidor/ponte local — idêntico à simplicidade do `projeto-mago`.
 - **Regras clássicas/enxutas:** 8000 LP, 5 zonas de Monstro, 5 zonas de Magia/Armadilha, tributos (0/1/2), posição de batalha, Flip, Equipamento, janelas de resposta simples (armadilhas/magias rápidas/handtraps).
-- **Escopo de cartas:** ~150–250 cartas no jogo completo. A Fase 1 começa com um **pool curado de 34 cartas clássicas** que exercita todos os tipos de prompt.
+- **Escopo de cartas:** sem teto; cresce um deck por vez, porque cada efeito é programado e testado à mão. A Fase 1 começou com um **pool curado de 34 cartas clássicas** que exercita todos os tipos de prompt.
 - **IA heurística genérica (`src/duel/ai.ts`):** sabe pilotar qualquer deck (inclusive decks simples de NPCs da Rota 1), sem scripts hardcoded por deck.
 - **Por que descartamos o Caminho A (`ocgcore` + `WindBot`) agora:** evitamos cola binária C++/C#/WebSocket, compilação/binários pré-compilados em `vendor/`, complexidade de prompts modernos e a limitação do WindBot só jogar bem com decks pré-programados.
 

@@ -8,7 +8,8 @@ import {
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { chooseAiAction } from './duel/ai.ts';
 import { getOverLimit } from './duel/deckRules.ts';
-import { ALL_DECKS, getDeckById } from './duel/decks.ts';
+import { FREE_DECKS, getDeckById } from './duel/decks.ts';
+import { isFusionCard } from './duel/fusions.ts';
 import { DuelEngine, getRequiredTributes, isFieldSpell } from './duel/engine.ts';
 import { captureBoardSnapshot, playDuelStartSplash, playTransitionFx } from './duel/fx.ts';
 import { createPuzzleEngine, getPuzzle, PUZZLES, puzzleFlag, type PuzzleDef } from './duel/puzzles.ts';
@@ -134,13 +135,13 @@ function getPlayerDeck(): { cards: number[]; note: string | null } | null {
   };
 }
 
-function getDeckChoice(choiceId: string): { name: string; cards: number[] } {
+function getDeckChoice(choiceId: string): { name: string; cards: number[]; extra?: number[] } {
   if (choiceId === CUSTOM_DECK_VALUE) {
     const own = getPlayerDeck();
     if (own) return { name: 'Meu Deck', cards: own.cards };
   }
   const def = getDeckById(choiceId);
-  return { name: def.name, cards: def.cards };
+  return { name: def.name, cards: def.cards, extra: def.extra };
 }
 
 function checkAndRecordReward(): void {
@@ -341,12 +342,12 @@ function startNewDuel(
   }
 
   const tutMod = tutorialMode ? getTutorialModule(tutorialKind) : null;
-  const pDeck = tutMod
+  const pDeck: { name: string; cards: number[]; extra?: number[] } = tutMod
     ? { name: 'Aprendiz', cards: tutMod.playerDeck }
     : cupRun
       ? { name: 'Deck da copa', cards: cupRun.deck }
     : getDeckChoice(pDeckId);
-  const oDeck = tutMod
+  const oDeck: { name: string; cards: number[]; extra?: number[] } = tutMod
     ? { name: tutMod.instructorName, cards: tutMod.oppDeck }
     : activeNpc
       ? { name: activeNpc.name, cards: activeNpc.deckCards }
@@ -362,6 +363,8 @@ function startNewDuel(
     catalog,
     playerDeck: pDeck.cards,
     opponentDeck: oDeck.cards,
+    playerExtra: pDeck.extra,
+    opponentExtra: oDeck.extra,
     playerName: tutMod
       ? 'Você (Aprendiz)'
       : watch
@@ -424,6 +427,8 @@ function runBatchBotTest(games = 12): void {
       catalog,
       playerDeck: deckA.cards,
       opponentDeck: deckB.cards,
+      playerExtra: deckA.extra,
+      opponentExtra: deckB.extra,
       playerName: deckA.name,
       opponentName: deckB.name,
       seed: 100 + i,
@@ -756,12 +761,14 @@ const SVG_PLATE_SHIELD =
 
 function renderPileDeck(owner: PlayerId, count: number): string {
   const pileKey = owner === 'player' ? 'player_deck' : 'opp_deck';
-  const title = owner === 'player' ? `Seu Deck (${count})` : `Deck do oponente (${count})`;
+  const extra = engine!.state.players[owner].extraDeck.length;
+  const title = (owner === 'player' ? `Seu Deck (${count})` : `Deck do oponente (${count})`) + (extra ? ` • Deck Adicional (${extra})` : '');
   return `
     <div class="pile-box pile-deck-slot ${count === 0 ? 'empty' : ''}" data-pile="${pileKey}" title="${title}">
       <div class="pile-deck-card">
         <span class="pile-deck-count">${count}</span>
       </div>
+      ${extra ? `<span class="pile-extra">+${extra} Fusão</span>` : ''}
     </div>
   `;
 }
@@ -1010,7 +1017,7 @@ function renderInspector(): string {
           </span>
           <span class="muted" style="font-size:0.68rem;">${escapeHtml(translateRace(c.race))}</span>
         </div>
-        ${isMonster ? `${renderLevelOrbs(c.level ?? 0)}<div class="tribute-row">${renderTributePill(c.level ?? 0)}</div>` : ''}
+        ${isMonster ? `${renderLevelOrbs(c.level ?? 0)}<div class="tribute-row">${isFusionCard(c.id) ? '<span class="tribute-pill none">Fusão</span>' : renderTributePill(c.level ?? 0)}</div>` : ''}
         ${isMonster ? `<div class="md-atkdef"><span>⚔ ATK ${c.atk ?? 0}</span><span>🛡 DEF ${c.def ?? 0}</span></div>` : ''}
         <div class="md-card-name">${escapeHtml(c.name)}</div>
         <div class="md-card-type">[${escapeHtml(isMonster ? `${translateRace(c.race)} / ${translateCardType(c.type, c.frameType, c.race)}` : translateCardType(c.type, c.frameType, c.race))}]</div>
@@ -1740,7 +1747,7 @@ function render(): void {
                 ? `<span class="badge badge-warn">${escapeHtml(getCup(cupRun.cupId).name)}: ${cupRun.round === 0 ? 'semifinal' : 'final'}</span>`
               : `<select class="select" id="select-player-deck" aria-label="Seu deck">
                   ${hasValidCustom ? `<option value="${CUSTOM_DECK_VALUE}" ${playerDeckId === CUSTOM_DECK_VALUE ? 'selected' : ''}>★ Meu Deck (${save.customDeck.length})</option>` : ''}
-                  ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
+                  ${FREE_DECKS.map((d) => `<option value="${d.id}" ${d.id === playerDeckId ? 'selected' : ''}>Você: ${escapeHtml(d.name)}</option>`).join('')}
                 </select>`
           }
           ${
@@ -1751,7 +1758,7 @@ function render(): void {
               : activeNpc
                 ? `<span class="badge badge-warn">Campanha: ${escapeHtml(activeNpc.name)}</span>`
                 : `<select class="select" id="select-opp-deck" aria-label="Deck da IA">
-                    ${ALL_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
+                    ${FREE_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
                   </select>`
           }
           ${cupRun || puzzle ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}

@@ -5,6 +5,7 @@
  */
 
 import { DuelEngine, getOpponent, getRequiredTributes, isMonsterCard, isSpellCard } from './engine.ts';
+import { FUSIONS } from './fusions.ts';
 import type { DuelAction, DuelPrompt, PlayerId } from './types.ts';
 
 function pickBestMonsterFromOptions(
@@ -77,6 +78,26 @@ function choosePromptAction(engine: DuelEngine, prompt: DuelPrompt, player: Play
   const ctx = prompt.context;
 
   switch (ctx.type) {
+    case 'FUSION_CHOOSE':
+      return { type: 'PROMPT_SUBMIT', optionIds: [pickBestMonsterFromOptions(engine, prompt.options, 'highest')] };
+
+    case 'FUSION_MATERIALS': {
+      // As do campo primeiro (vêm antes na lista), o que também garante a zona livre
+      const left = [...prompt.options];
+      const fusion = engine.state.players[player].extraDeck.find((c) => c.uid === ctx.fusionUid)!;
+      const optionIds = FUSIONS[fusion.cardId].materials.map((cardId) => left.splice(left.findIndex((o) => o.cardId === cardId), 1)[0].id);
+      return { type: 'PROMPT_SUBMIT', optionIds };
+    }
+
+    case 'FUSION_POSITION': {
+      const atk = engine.state.players[player].extraDeck.find((c) => c.uid === ctx.fusionUid);
+      const def = atk ? engine.getCard(atk.cardId) : null;
+      return { type: 'PROMPT_SUBMIT', optionIds: [def && (def.def ?? 0) > (def.atk ?? 0) ? 'DEF' : 'ATK'] };
+    }
+
+    case 'THUNDER_DISCARD':
+      return { type: 'PROMPT_SUBMIT', optionIds: [chooseDiscardOrder(engine, prompt.options)[0].id] };
+
     case 'NORMAL_SUMMON_TRIBUTE': {
       const sorted = [...prompt.options].sort((a, b) => {
         const atkA = a.cardId ? (engine.getCard(a.cardId).atk ?? 0) : 0;
@@ -444,6 +465,7 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
         def.effectId === 'draw_cards' ||
         def.effectId === 'draw_and_discard' ||
         def.effectId === 'search_deck_race' ||
+        def.effectId === 'search_deck_archetype' ||
         def.effectId === 'burn_lp'
       ) {
         return { type: 'ACTIVATE_SPELL_HAND', handUid: uid };
@@ -477,10 +499,22 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
       }
     }
 
+    // Fusão antes da Invocação-Normal, para não gastar as matérias
+    for (const uid of avail.canActivateSpellHand) {
+      if (engine.getCard(ps.hand.find((c) => c.uid === uid)!.cardId).effectId === 'fusion_summon') {
+        return { type: 'ACTIVATE_SPELL_HAND', handUid: uid };
+      }
+    }
+    for (const idx of avail.canActivateSetST) {
+      if (idx !== -1 && engine.getCard(ps.spellsTraps[idx]!.card.cardId).effectId === 'fusion_summon') {
+        return { type: 'ACTIVATE_SET_ST', slotIndex: idx };
+      }
+    }
+
     // 3. Magia de Campo (somente se não tiver campo ativo igual)
     for (const uid of avail.canActivateSpellHand) {
       const def = engine.getCard(ps.hand.find((c) => c.uid === uid)!.cardId);
-      if (def.effectId === 'field_stat_mod' && (!ps.fieldSpell || ps.fieldSpell.card.cardId !== def.id)) {
+      if ((def.effectId === 'field_stat_mod' || def.effectId === 'skyscraper') && (!ps.fieldSpell || ps.fieldSpell.card.cardId !== def.id)) {
         return { type: 'ACTIVATE_SPELL_HAND', handUid: uid };
       }
     }
@@ -507,6 +541,9 @@ export function chooseAiAction(engine: DuelEngine, player: PlayerId): DuelAction
         return { type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: idx };
       }
       if (def.effectId === 'tribute_burn' && os.lp <= 500) {
+        return { type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: idx };
+      }
+      if (def.effectId === 'thunder_giant' && os.monsters.some((o) => o && o.position !== 'SET' && (engine.getCard(o.card.cardId).atk ?? 0) < engine.getEffectiveAtk(m))) {
         return { type: 'ACTIVATE_MONSTER_EFFECT', slotIndex: idx };
       }
     }

@@ -15,7 +15,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 
 ## Decisões arquiteturais fechadas
 
-- **Motor de duelo (Caminho B):** motor próprio 100% em TypeScript (`src/duel/`), regras clássicas/enxutas (~150–250 cartas no escopo total; pool inicial de 34 cartas na Fase 1) e IA heurística genérica que pilota qualquer deck de NPC.
+- **Motor de duelo (Caminho B):** motor próprio 100% em TypeScript (`src/duel/`), regras clássicas/enxutas (sem teto de cartas; cresce um deck por vez, fechando cada um antes do próximo) e IA heurística genérica que pilota qualquer deck de NPC.
 - **Idioma (100% PT-BR):** apenas cartas com tradução oficial PT-BR na YGOPRODeck API (ou override manual em `data/ptbr-overrides.json`) entram no catálogo. Todos os rótulos da interface (fases, atributos, tipos, posições, logs, prompts) ficam em português.
 - **Visual do mapa RPG (Fase 3):** **2D Pixel Art estilo Pokémon HeartGold/SoulSilver (DS)** em Canvas 2D puro (`src/world/`) + Mapa da Região 2D (`[M]`, inspirado em `arq/map.jfif`). **Não usar Three.js** no mapa.
 
@@ -99,6 +99,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `src/cards/labelsPt.ts`: tradutores PT-BR de atributos, tipos, raças, fases e posições
 - `src/cards/packs.ts`: 4 pacotes temáticos cobrindo 100% das 136 cartas + sistema de raridade
 - `src/game/progress.ts`: save em `localStorage` em 3 espaços (`DP`, coleção, deck customizado, insígnias, vitórias/derrotas); todo acesso ao save passa por aqui
+- `src/duel/fusions.ts`: receitas de Fusão; `src/cards/freeOnly.ts`: cartas que ainda não entram na história (pacotes e editor dela)
 - `src/duel/`: motor puro (`engine.ts`), tipos (`types.ts`), decks (`decks.ts`), NPCs (`npcs.ts`) e IA heurística (`ai.ts`)
 - `src/styles/`: `base.css`, `duelBoard.css` (arena 2.5D), `deck.css` (deckbuilder/pacotes) e `worldmap.css` (mapa 3D)
 - `data/pool-fase1.json`: definição do pool de 136 cartas e seus `effectId`

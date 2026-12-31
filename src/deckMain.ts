@@ -41,6 +41,7 @@ import {
   validateCustomDeck,
   type SaveData,
 } from './game/progress.ts';
+import { FREE_ONLY_IDS } from './cards/freeOnly.ts';
 
 type Tab = 'builder' | 'shop';
 type ShopSubTab = 'packs' | 'accessories';
@@ -407,7 +408,8 @@ function renderBuilderTab(): string {
   const isValid = deckErrors.length === 0;
 
   const q = searchQuery.trim().toLowerCase();
-  const poolIds = Object.keys(catalog)
+  const storyIds = Object.keys(catalog).filter((id) => !FREE_ONLY_IDS.has(Number(id)));
+  const poolIds = storyIds
     .map(Number)
     .filter((id) => {
       const c = catalog[id];
@@ -423,7 +425,7 @@ function renderBuilderTab(): string {
     });
   const sortedPool = sortCardIds(poolIds);
   const uniqueOwned = countUniqueOwned(save);
-  const totalCatalog = Object.keys(catalog).length;
+  const totalCatalog = storyIds.length;
 
   const deckOptionsHtml = save.savedDecks
     .map(

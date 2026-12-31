@@ -1,8 +1,26 @@
 {
   "version": "fase1-v2",
-  "generatedAt": "2026-12-27T04:02:30.964Z",
+  "generatedAt": "2026-12-31T11:19:17.098Z",
   "source": "ygoprodeck",
   "cards": {
+    "213326": {
+      "id": 213326,
+      "name": "E - Chamada de Emergência",
+      "originalName": "E - Emergency Call",
+      "desc": "Adicione 1 monstro \"HERÓI do Elemento\" do seu Deck à sua mão.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/213326.jpg"
+      },
+      "effectId": "search_deck_archetype",
+      "archetype": "Elemental HERO",
+      "effectParams": {
+        "archetype": "Elemental HERO"
+      }
+    },
     "549481": {
       "id": 549481,
       "name": "Rato Prevenido",
@@ -20,6 +38,24 @@
       "atk": 500,
       "def": 2000,
       "level": 4
+    },
+    "1546123": {
+      "id": 1546123,
+      "name": "Dragão Final Cibernético",
+      "originalName": "Cyber End Dragon",
+      "desc": "\"Dragão Cibernético\" + \"Dragão Cibernético\" + \"Dragão Cibernético\"\nA Invocação-Fusão deste card só pode ser feita com as Matérias de Fusão acima. Se este card atacar um monstro em Posição de Defesa, cause dano de batalha perfurante.",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Machine",
+      "images": {
+        "small": "/cards/1546123.jpg"
+      },
+      "effectId": "piercing",
+      "attribute": "LIGHT",
+      "atk": 4000,
+      "def": 2800,
+      "level": 10
     },
     "1784619": {
       "id": 1784619,
@@ -173,6 +209,25 @@
       "def": 0,
       "level": 4
     },
+    "6368038": {
+      "id": 6368038,
+      "name": "Gaia, o Cavaleiro Impetuoso",
+      "originalName": "Gaia The Fierce Knight",
+      "desc": "Um cavaleiro com um cavalo que galopa mais rápido que o vento. Sua carga em batalha é de uma força avassaladora.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/6368038.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 2300,
+      "def": 2100,
+      "level": 7,
+      "archetype": "Gaia The Fierce Knight"
+    },
     "6631034": {
       "id": 6631034,
       "name": "Gelidossauro",
@@ -317,6 +372,25 @@
       "effectParams": {
         "amount": 500
       }
+    },
+    "11901678": {
+      "id": 11901678,
+      "name": "Dragão Caveira Negro",
+      "originalName": "Black Skull Dragon",
+      "desc": "\"Caveira Invocada\" + \"Dragão Negro de Olhos Vermelhos\"\n\n(Este card deve ser sempre considerado como um card \"Arquidemônio\".)",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/11901678.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "DARK",
+      "atk": 3200,
+      "def": 2500,
+      "level": 9,
+      "archetype": "Archfiend"
     },
     "12580477": {
       "id": 12580477,
@@ -606,6 +680,44 @@
       },
       "effectId": "destroy_all_spell_traps"
     },
+    "20721928": {
+      "id": 20721928,
+      "name": "Sparkman, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Sparkman",
+      "desc": "Um HERÓI do Elemento e um guerreiro de luz que empunha proficientemente vários tipos de armamento. Sua Brilhante Onda de Relâmpagos corta o caminho dos vilões.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/20721928.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "LIGHT",
+      "atk": 1600,
+      "def": 1400,
+      "level": 4,
+      "archetype": "Elemental HERO"
+    },
+    "21844576": {
+      "id": 21844576,
+      "name": "Aviário, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Avian",
+      "desc": "Um HERÓI do Elemento alado que vaga pelo céu e manipula o vento. O seu ataque característico, o Quebra-penas, derruba vilões com golpe vindo dos céus.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/21844576.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 1000,
+      "def": 1000,
+      "level": 3,
+      "archetype": "Elemental HERO"
+    },
     "22702055": {
       "id": 22702055,
       "name": "Umi",
@@ -718,6 +830,20 @@
       "effectParams": {
         "amount": 500
       }
+    },
+    "24094653": {
+      "id": 24094653,
+      "name": "Polimerização",
+      "originalName": "Polymerization",
+      "desc": "Invoque por Invocação-Fusão 1 Monstro de Fusão do seu Deck Adicional, usando monstros da sua mão ou do campo como Matéria de Fusão.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Normal",
+      "images": {
+        "small": "/cards/24094653.jpg"
+      },
+      "effectId": "fusion_summon"
     },
     "24611934": {
       "id": 24611934,
@@ -898,6 +1024,24 @@
       "level": 2,
       "archetype": "Jinzo"
     },
+    "34460851": {
+      "id": 34460851,
+      "name": "Manipulador de Chamas",
+      "originalName": "Flame Manipulator",
+      "desc": "Este mago ataca os inimigos com magias de fogo como \"Mar de Chamas\" e \"Parede de Fogo\".",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Spellcaster",
+      "images": {
+        "small": "/cards/34460851.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "FIRE",
+      "atk": 900,
+      "def": 1000,
+      "level": 3
+    },
     "35052053": {
       "id": 35052053,
       "name": "Cavaleiro Insecto",
@@ -915,6 +1059,25 @@
       "atk": 1900,
       "def": 1500,
       "level": 4
+    },
+    "35809262": {
+      "id": 35809262,
+      "name": "Homem-Alado das Chamas, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Flame Wingman",
+      "desc": "\"Aviário, o HERÓI do Elemento\" + \"Burstinatrix, o HERÓI do Elemento\"\nDeve ser Invocado por Invocação-Fusão. Quando este card destruir um monstro em batalha e enviá-lo para o Cemitério: cause dano ao seu oponente igual ao ATK do monstro destruído no Cemitério.",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/35809262.jpg"
+      },
+      "effectId": "flame_wingman",
+      "attribute": "WIND",
+      "atk": 2100,
+      "def": 1200,
+      "level": 6,
+      "archetype": "Elemental HERO"
     },
     "37265642": {
       "id": 37265642,
@@ -1075,6 +1238,42 @@
       "effectParams": {
         "def": 500
       }
+    },
+    "44287299": {
+      "id": 44287299,
+      "name": "Masaki, o Espadachim Lendário",
+      "originalName": "Masaki the Legendary Swordsman",
+      "desc": "O lendário mestre espadachim Masaki já lutou mais de 100 batalhas.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/44287299.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 1100,
+      "def": 1100,
+      "level": 4
+    },
+    "45231177": {
+      "id": 45231177,
+      "name": "Espadachim das Chamas",
+      "originalName": "Flame Swordsman",
+      "desc": "\"Manipulador de Chamas\" + \"Masaki, o Espadachim Lendário\"",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/45231177.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "FIRE",
+      "atk": 1800,
+      "def": 1600,
+      "level": 5
     },
     "46918794": {
       "id": 46918794,
@@ -1372,6 +1571,25 @@
         "maxAtk": 1500
       }
     },
+    "58932615": {
+      "id": 58932615,
+      "name": "Burstinatrix, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Burstinatrix",
+      "desc": "Uma manipuladora das chamas que é a primeira mulher HERÓI do Elemento. Sua Explosão de Fogo queima os vilões.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/58932615.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "FIRE",
+      "atk": 1200,
+      "def": 800,
+      "level": 3,
+      "archetype": "Elemental HERO"
+    },
     "59197169": {
       "id": 59197169,
       "name": "Yami",
@@ -1430,6 +1648,25 @@
         "maxAtk": 1500
       }
     },
+    "61204971": {
+      "id": 61204971,
+      "name": "Gigante do Trovão, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Thunder Giant",
+      "desc": "\"Sparkman, o HERÓI do Elemento\" + \"Clayman, o HERÓI do Elemento\"\nDeve ser Invocado por Invocação-Fusão. Uma vez por turno: você pode descartar 1 card e, depois, escolha 1 monstro no campo com um ATK original menor que o ATK deste card; destrua o alvo.",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/61204971.jpg"
+      },
+      "effectId": "thunder_giant",
+      "attribute": "LIGHT",
+      "atk": 2400,
+      "def": 1500,
+      "level": 6,
+      "archetype": "Elemental HERO"
+    },
     "62279055": {
       "id": 62279055,
       "name": "Cilindro Mágico",
@@ -1443,6 +1680,21 @@
         "small": "/cards/62279055.jpg"
       },
       "effectId": "magic_cylinder"
+    },
+    "63035430": {
+      "id": 63035430,
+      "name": "Arranha-Céu",
+      "originalName": "Skyscraper",
+      "desc": "Se um monstro \"HERÓI do Elemento\" atacar um monstro que tenha um ATK maior, o monstro atacante ganha 1000 de ATK apenas durante o cálculo de dano.",
+      "lang": "pt",
+      "type": "Spell Card",
+      "frameType": "spell",
+      "race": "Field",
+      "images": {
+        "small": "/cards/63035430.jpg"
+      },
+      "effectId": "skyscraper",
+      "archetype": "Elemental HERO"
     },
     "64047146": {
       "id": 64047146,
@@ -1494,6 +1746,25 @@
         "small": "/cards/66788016.jpg"
       },
       "effectId": "destroy_lowest_atk_opp_monster"
+    },
+    "66889139": {
+      "id": 66889139,
+      "name": "Gaia, o Matador de Dragões",
+      "originalName": "Gaia the Dragon Champion",
+      "desc": "\"Gaia, o Cavaleiro Impetuoso\" + \"Maldição do Dragão\"",
+      "lang": "pt",
+      "type": "Fusion Monster",
+      "frameType": "fusion",
+      "race": "Dragon",
+      "images": {
+        "small": "/cards/66889139.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "WIND",
+      "atk": 2600,
+      "def": 2100,
+      "level": 7,
+      "archetype": "Gaia The Fierce Knight"
     },
     "67284908": {
       "id": 67284908,
@@ -2089,6 +2360,25 @@
       "effectParams": {
         "amount": 1000
       }
+    },
+    "84327329": {
+      "id": 84327329,
+      "name": "Clayman, o HERÓI do Elemento",
+      "originalName": "Elemental HERO Clayman",
+      "desc": "Um HERÓI do Elemento com um corpo de argila construído para durar. Ele protegerá seus colegas HERÓI do Elemento a qualquer custo.",
+      "lang": "pt",
+      "type": "Normal Monster",
+      "frameType": "normal",
+      "race": "Warrior",
+      "images": {
+        "small": "/cards/84327329.jpg"
+      },
+      "effectId": "vanilla",
+      "attribute": "EARTH",
+      "atk": 800,
+      "def": 2000,
+      "level": 4,
+      "archetype": "Elemental HERO"
     },
     "85639257": {
       "id": 85639257,
