@@ -13,12 +13,15 @@
     "test:torneio": "node --experimental-strip-types scripts/test-torneio.ts",
     "test:trocas": "node --experimental-strip-types scripts/test-trocas.ts",
     "test:desafios": "node --experimental-strip-types scripts/test-desafios.ts",
+    "test:online": "node --experimental-strip-types scripts/test-online.ts",
     "test:regras": "node --experimental-strip-types scripts/test-regras.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.2",
     "typescript": "^5.7.3",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "ws": "^8.23.4"
   }
 }

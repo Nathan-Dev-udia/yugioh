@@ -41,6 +41,9 @@ import {
   recordTournamentDraw,
   recordTournamentDuel,
 } from './game/progress.ts';
+import type { Appearance } from './character/appearance.ts';
+import { openOnline, type OnlineSession } from './online/lobby.ts';
+import { actorOf } from './online/view.ts';
 
 type Selection =
   | { kind: 'hand'; uid: string }
@@ -88,6 +91,8 @@ let endTimer: number | null = null;
 /** Rostos no placar; sem eles, ficam as iniciais */
 const faces: { player?: string; opponent?: string } = {};
 const music = new MusicPlayer();
+/** Duelo contra outra pessoa; `null` nos duelos contra o computador */
+let online: OnlineSession | null = null;
 
 // Estado dos 3 tutoriais práticos
 let tutorialMode = false;
@@ -145,7 +150,7 @@ function getDeckChoice(choiceId: string): { name: string; cards: number[]; extra
 }
 
 function checkAndRecordReward(): void {
-  if (!engine || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
+  if (!engine || online || watchMode || tutorialMode || rewardRecorded || !engine.state.winner) return;
   rewardRecorded = true;
   const result = engine.state.winner;
   const won = result === 'player';
@@ -216,6 +221,29 @@ function scheduleEndScene(): void {
     const save = loadProgress();
     const won = s.winner === 'player';
     const draw = s.winner === 'draw';
+    if (online) {
+      showDuelEnd({
+        title: draw ? 'Empate' : won ? 'Vitória!' : 'Derrota',
+        won,
+        draw,
+        reason: s.winReason ?? '',
+        npc: null,
+        nodeId: save.currentNodeId,
+        appearance: online.look(),
+        turn: s.turn,
+        lp: s.players.player.lp,
+        rewardDp: null,
+        totalDp: save.dp,
+        badge: null,
+        exit: { label: 'Sair da sala', href: '/duelo.html?online' },
+        againLabel: 'Voltar à sala',
+        onAgain: () => {
+          playClick();
+          online?.backToRoom();
+        },
+      });
+      return;
+    }
     if (puzzle) {
       const solved = puzzle;
       const { author } = solved;
@@ -484,8 +512,8 @@ function isQuietChain(): boolean {
 
 function getActorNeedingBot(): PlayerId | null {
   if (!engine || engine.state.winner || tutorialSelectOpen) return null;
-  const s = engine.state;
-  const actor = s.pendingPrompt ? s.pendingPrompt.player : s.activePlayer;
+  const actor = actorOf(engine.state);
+  if (online) return isQuietChain() ? actor : null;
   if (watchMode || isQuietChain()) return actor;
   return actor === 'opponent' ? 'opponent' : null;
 }
@@ -500,50 +528,31 @@ function scheduleBotStepIfNeeded(turnJustChanged = false, extraDelayMs = 0): voi
     if (!engine) return;
     const actorNow = getActorNeedingBot();
     if (!actorNow) return;
-    const prevTurn = engine.state.turn;
-    const prevActive = engine.state.activePlayer;
-    const snap = captureBoardSnapshot(app!, engine.state);
     const act: DuelAction = !watchMode && isQuietChain() ? { type: 'PROMPT_SUBMIT', optionIds: ['PASS'] } : chooseAiAction(engine, actorNow);
-    const res = engine.dispatch(act);
-    if (!res.ok) {
-      uiError = `Erro da IA (${actorNow}): ${res.error}`;
-      console.error(uiError, act);
-      render();
-      return;
-    }
-    selection = null;
-    pendingPlacement = null;
-    promptSelection = [];
-    checkTutorialProgress();
-    checkAndRecordReward();
-    render();
-    const fxResult = playTransitionFx(app!, snap, engine.state, catalog);
-    if (fxResult.activatedCardId && fxResult.activatedCardId !== inspectedCardId) {
-      inspectedCardId = fxResult.activatedCardId;
-      const leftCol = app!.querySelector<HTMLElement>('.md-left-col');
-      if (leftCol) leftCol.innerHTML = renderInspector();
-    }
-    const nextTurnChanged = engine.state.turn !== prevTurn || engine.state.activePlayer !== prevActive;
-    scheduleBotStepIfNeeded(nextTurnChanged, fxResult.showcaseMs);
+    if (online?.role() === 'guest') return online.sendAction(act);
+    const table = engine;
+    commitChange(() => {
+      const res = table.dispatch(act);
+      if (!res.ok) {
+        uiError = `Erro da IA (${actorNow}): ${res.error}`;
+        console.error(uiError, act);
+      }
+      return res.ok;
+    });
+    online?.broadcast();
   }, delay);
 }
 
-function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): void {
+/**
+ * Aplica uma mudança na mesa, redesenha, anima o que mudou e chama o computador se for a vez dele.
+ * `change` devolve `false` quando nada mudou.
+ */
+function commitChange(change: () => boolean | void): void {
   if (!engine) return;
-  uiError = null;
-  if (puzzle && action.type === 'END_TURN') {
-    // Não existe próximo turno: encerrar é desistir desta tentativa
-    engine.state.winner = 'opponent';
-    engine.state.winReason = `O turno acabou e ${puzzle.author.name} ainda tem ${engine.state.players.opponent.lp} LP.`;
-    render();
-    return;
-  }
   const prevTurn = engine.state.turn;
   const prevActive = engine.state.activePlayer;
   const snap = captureBoardSnapshot(app!, engine.state);
-  const res = engine.dispatch(action);
-  if (!res.ok) {
-    uiError = res.error ?? 'Ação inválida.';
+  if (change() === false) {
     render();
     return;
   }
@@ -562,6 +571,37 @@ function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): vo
   }
   const turnChanged = engine.state.turn !== prevTurn || engine.state.activePlayer !== prevActive;
   scheduleBotStepIfNeeded(turnChanged, fxResult.showcaseMs);
+}
+
+function dispatchPlayerAction(action: Parameters<DuelEngine['dispatch']>[0]): void {
+  if (!engine) return;
+  uiError = null;
+  if (online) {
+    if (engine.state.winner || actorOf(engine.state) !== 'player') return;
+    if (online.role() === 'guest') {
+      selection = null;
+      pendingPlacement = null;
+      promptSelection = [];
+      openPile = null;
+      online.sendAction(action);
+      render();
+      return;
+    }
+  }
+  if (puzzle && action.type === 'END_TURN') {
+    // Não existe próximo turno: encerrar é desistir desta tentativa
+    engine.state.winner = 'opponent';
+    engine.state.winReason = `O turno acabou e ${puzzle.author.name} ainda tem ${engine.state.players.opponent.lp} LP.`;
+    render();
+    return;
+  }
+  const table = engine;
+  commitChange(() => {
+    const res = table.dispatch(action);
+    if (!res.ok) uiError = res.error ?? 'Ação inválida.';
+    return res.ok;
+  });
+  if (!uiError) online?.broadcast();
 }
 
 interface DropZones {
@@ -1645,6 +1685,8 @@ function renderPuzzleCoach(): string {
 }
 
 function render(): void {
+  // Sem partida, quem desenha no modo online é a sala
+  if (online && !engine) return;
   if (!engine) {
     app!.innerHTML = '<div class="arena-shell"><div class="panel">Carregando arena 2.5D…</div></div>';
     return;
@@ -1739,7 +1781,9 @@ function render(): void {
       <div class="arena-toolbar">
         <div class="arena-toolbar-group">
           ${
-            tutorialMode
+            online
+              ? '<span class="badge badge-warn">Duelo online</span>'
+              : tutorialMode
               ? `<span class="badge badge-warn">Tutorial: ${escapeHtml(getTutorialModule(tutorialKind).title)}</span>`
               : puzzle
                 ? `<span class="badge badge-warn">Desafio: ${escapeHtml(puzzle.title)}</span>`
@@ -1751,7 +1795,9 @@ function render(): void {
                 </select>`
           }
           ${
-            tutorialMode
+            online
+              ? ''
+              : tutorialMode
               ? `<button type="button" class="btn btn-sm" id="btn-tut-picker-top">Tutoriais</button>`
               : cupRun || puzzle
                 ? ''
@@ -1761,15 +1807,19 @@ function render(): void {
                     ${FREE_DECKS.map((d) => `<option value="${d.id}" ${d.id === opponentDeckId ? 'selected' : ''}>IA: ${escapeHtml(d.name)}</option>`).join('')}
                   </select>`
           }
-          ${cupRun || puzzle ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}
-          ${tutorialMode || activeNpc || puzzle ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
+          ${online || cupRun || puzzle ? '' : `<button type="button" class="btn btn-primary btn-sm" id="btn-new-duel">${tutorialMode || activeNpc ? 'Reiniciar' : 'Novo Duelo'}</button>`}
+          ${online || tutorialMode || activeNpc || puzzle ? '' : `<button type="button" class="btn btn-sm ${watchMode ? 'btn-warn' : ''}" id="btn-watch">${watchMode ? 'Parar' : 'Assistir'}</button><button type="button" class="btn btn-sm" id="btn-bot-test">Bot (12)</button>`}
         </div>
         <div class="arena-toolbar-group">
           <button type="button" class="btn btn-sm" id="btn-chain-ask" title="Quando o oponente ativa uma carta, perguntar se você quer responder">Responder: ${askEveryChain ? 'sempre' : 'quando me afeta'}</button>
           <button type="button" class="btn btn-sm" id="btn-sound-toggle" title="Ativar/Desativar sons">${muted ? '🔇 Mudo' : '🔊 Som'}</button>
-          <span class="dp-pill">${save.dp} DP</span>
+          ${
+            online
+              ? '<a class="btn btn-sm" href="/duelo.html?online">Sair da partida</a>'
+              : `<span class="dp-pill">${save.dp} DP</span>
           <a class="btn btn-sm" href="/mapa.html">Mapa</a>
-          <a class="btn btn-sm" href="/">← Menu</a>
+          <a class="btn btn-sm" href="/">← Menu</a>`
+          }
         </div>
       </div>
 
@@ -2206,6 +2256,43 @@ function bindEvents(): void {
   });
 }
 
+/** Partida online: o motor chega pronto da sala. */
+function startOnlineMatch(table: DuelEngine, look: Appearance, rivalLook: Appearance): void {
+  stopBotTimer();
+  resetEndScene();
+  applyEquippedCosmetics();
+  selection = null;
+  pendingPlacement = null;
+  promptSelection = [];
+  openPile = null;
+  bannerMessage = null;
+  uiError = null;
+  engine = table;
+  const hand = table.state.players.player.hand;
+  inspectedCardId = hand[0]?.cardId ?? null;
+  preloadScenes(hand.map((c) => catalog[c.cardId]?.images.small ?? '').filter(Boolean));
+  const warn = (err: unknown): void => console.warn(err);
+  for (const [side, appearance] of [['player', look], ['opponent', rivalLook]] as const) {
+    faces[side] = undefined;
+    void drawFace(appearance)
+      .then((url) => {
+        faces[side] = url;
+        render();
+      })
+      .catch(warn);
+  }
+  render();
+  showStartSplash();
+  scheduleBotStepIfNeeded();
+}
+
+function leaveOnlineTable(): void {
+  stopBotTimer();
+  resetEndScene();
+  engine = null;
+  music.play('menu');
+}
+
 /** Cenário e rostos; se algo falhar, o duelo segue com o fundo do tapete. */
 async function prepareArena(): Promise<void> {
   const save = loadProgress();
@@ -2238,6 +2325,20 @@ async function bootstrap(): Promise<void> {
     const npcParam = params.get('npc');
     const tutParam = params.get('tutorial');
     cameFromMap = params.get('from') === 'mapa';
+
+    if (params.has('online')) {
+      online = openOnline({
+        catalog,
+        root: app!,
+        engine: () => engine,
+        start: startOnlineMatch,
+        commit: commitChange,
+        leaveTable: leaveOnlineTable,
+      });
+      music.play('menu');
+      await openCurtain(startDuelBackdrop(save.currentNodeId).catch((err: unknown) => console.warn(err)));
+      return;
+    }
 
     if (tutParam) {
       tutorialMode = true;

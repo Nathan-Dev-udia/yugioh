@@ -1,0 +1,141 @@
+@import './pixelFont.css';
+
+/* Sala do duelo online, no estilo das caixas do menu */
+.online {
+  --paper: #fff6e2;
+  --ink: #2b2440;
+  --gold: #e9a93c;
+  --wine: #9a3150;
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 32px);
+  font-family: 'Jersey 15', system-ui, sans-serif;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.online > * { max-width: 920px; margin-inline: auto; }
+
+.online header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--paper);
+}
+
+.online h1,
+.online h2 { margin: 0 0 6px; font-weight: 400; line-height: 1; }
+.online h1 { font-size: 2.8rem; color: #ffc94f; }
+.online p { margin: 6px 0; }
+
+.online button,
+.online input,
+.online select { font: inherit; color: var(--ink); }
+
+.online button {
+  padding: 8px 16px;
+  border: 0;
+  background: #e6d3ad;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.online button.main { background: var(--wine); color: #fff; }
+.online button:disabled { opacity: 0.45; cursor: default; }
+.online :is(button, input, select):focus-visible { outline: 3px solid #2f7de0; outline-offset: 2px; }
+
+.online input,
+.online select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  background: #fff;
+}
+
+.online-field { display: grid; gap: 2px; margin-block: 8px; }
+.online > .online-field { color: var(--paper); }
+
+.online-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  margin-block: 14px;
+}
+
+.online-box,
+.online-seat,
+.online-share,
+.online-notice {
+  padding: 14px 18px;
+  background: var(--paper);
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.online-notice { border-color: var(--wine); margin-block: 14px; }
+
+.online-share { margin-block: 12px; }
+.online-share button { margin: 4px 8px 4px 0; }
+.online-share span { font-size: 1rem; opacity: 0.7; }
+.online-share .hint { font-size: 1.05rem; }
+
+.online-seat { text-align: center; }
+.online-seat canvas { width: 100px; height: 130px; background: #6fa35a; image-rendering: pixelated; }
+.online-seat.ready { border-color: #3f9d55; }
+.online-seat.empty { display: grid; place-content: center; opacity: 0.75; }
+
+.online-mine,
+.editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.online-mine .online-field,
+.editor-bar .online-field { flex: 1 1 200px; margin: 0; }
+.online-mine button { margin: 0; }
+
+/* ---------- Editor ---------- */
+.online.editor { display: flex; flex-direction: column; gap: 14px; }
+.online.editor > * { width: 100%; max-width: 1100px; box-sizing: border-box; }
+.editor-bar p { flex: 1 1 220px; margin: 0; }
+
+.editor-body {
+  flex: 1;
+  min-height: 260px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+}
+
+.editor-cards,
+.editor-deck {
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  background: var(--paper);
+  border: 4px solid var(--gold);
+}
+
+.editor-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+
+.online .editor-cards button { display: grid; gap: 2px; padding: 4px; }
+.editor-cards img { width: 100%; aspect-ratio: 68 / 99; object-fit: cover; }
+
+.editor-deck { list-style: none; }
+.editor-extra { margin: 8px 0 4px; color: var(--wine); }
+.online .editor-deck button { width: 100%; text-align: left; margin-bottom: 4px; font-size: 1.1rem; }
+
+@media (max-width: 640px) {
+  .editor-body { grid-template-columns: 1fr; grid-template-rows: 340px 240px; }
+}

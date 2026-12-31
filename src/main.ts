@@ -63,6 +63,7 @@ const items: MenuItem[] = [
     ? [{ label: 'Carregar jogo', hint: `Escolha entre os jogos salvos (cabem ${SAVE_SLOTS}).`, run: () => openSlots('load') }]
     : []),
   { label: 'Duelo livre', hint: 'Uma partida avulsa contra o deck que você escolher.', run: () => leaveTo('/duelo.html') },
+  { label: 'Duelo online', hint: 'Crie uma sala ou entre na de um amigo.', run: () => leaveTo('/duelo.html?online') },
   { label: 'Meus decks', hint: 'Monte e organize seus decks com as cartas que você tem.', run: () => leaveTo('/deck.html') },
   { label: 'Aprender a jogar', hint: 'Três treinos curtos: tabuleiro, cartas e combate.', run: () => leaveTo('/duelo.html?tutorial=select') },
   {

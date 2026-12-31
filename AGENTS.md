@@ -92,6 +92,7 @@ Jogo de cartas estilo **Yu-Gi-Oh!** com progressão **RPG estilo Pokémon** (map
 - `scripts/retrato-pixel.py`: converte ilustração em retrato pixelado 96×96 para diálogos (requer Pillow)
 - `scripts/extract-sprites.py`: recorta spritesheets com transparência para `public/assets/sprites/` a partir das sheets em `public/` (requer Pillow)
 - `mapa.html` + `src/mapMain.ts`: overworld 2D Pixel Art estilo Pokémon HGSS (Canvas 2D) com 10 cidades, Mapa da Região `[M]` e 16 NPCs da campanha
+- `src/online/` + `scripts/online-server.ts`: duelo online (`duelo.html?online`): sala, mesa vista pelo convidado (`view.ts`) e repassador de mensagens; conferir com `npm run test:online` ao mexer no estado do motor ou em textos do registro
 - `duelo.html` + `src/duelMain.ts`: tabuleiro de duelo 2.5D (inspirado em `arq/`) + modo campanha (`?npc=<id>&from=mapa`)
 - `deck.html` + `src/deckMain.ts`: Deckbuilder e abertura de pacotes estilo Millennium Duels (Fase 2)
 - `src/world/`: dados das regiões (`worldData.ts`), tiles pixel art (`pixelTiles.ts`), sprites (`pixelSprites.ts`), 10 cidades (`townMaps.ts`), mapa regional (`regionMapCanvas.ts`) e engine 2D (`overworldEngine.ts`)

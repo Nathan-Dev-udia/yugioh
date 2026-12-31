@@ -259,6 +259,13 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **3 jogos salvos:** o save que já existia virou o Jogo 1, sem conversão. "Novo jogo" usa o primeiro espaço vazio e só pede para substituir um quando os três estão cheios; "Carregar jogo" abre ou apaga (com confirmação).
 - Cada aba guarda o jogo em uso, para um duelo aberto não gravar em outro save. Volumes e opções valem para todos.
 
+## 34. Duelo online (31/12/2026, issue #22)
+- **Menu → Duelo online:** quem cria a sala vira o servidor e passa o endereço, sem nome de sala nem senha. Pela internet, por enquanto, via Hamachi ou parecido.
+- **Sala:** personagem (dos jogos salvos ou avulso), deck (pronto, de um jogo salvo ou montado na hora, com as cartas de um jogo ou com todas) e "Estou pronto"; o anfitrião inicia. Tem revanche.
+- **Partida:** o motor roda no anfitrião; o convidado recebe a mesa sem a mão, as cartas viradas e a ordem dos decks. Não dá DP, cartas nem vitórias.
+- **Como funciona:** `scripts/online-server.ts` (porta 5180, só repassa mensagens) e `src/online/`. Testes em `npm run test:online`.
+- **Falta:** link por túnel (dispensar o Hamachi), reconexão se a conexão cair, tempo por jogada e instalador (Tauri ou Wails; o repassador terá de ser refeito nele).
+
 ## 35. Fusão e Heróis do Elemento (31/12/2026)
 - **Fusão:** Deck Adicional (até 15), Polimerização, escolha das matérias na mão ou no campo, e a IA sabe fundir. Fusão devolvida do campo volta ao Deck Adicional.
 - **16 cartas novas:** quatro Heróis, Homem-Alado das Chamas, Gigante do Trovão, E - Chamada de Emergência, Arranha-Céu e as Fusões clássicas (Caveira Negro, Gaia Matador de Dragões, Espadachim das Chamas, Dragão Final Cibernético).

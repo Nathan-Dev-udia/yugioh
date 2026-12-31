@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { onlineRoom } from './scripts/online-server.ts';
 
 /**
  * Cortina que já nasce fechada em todas as páginas, antes de qualquer script ou CSS (ver `src/game/curtain.ts`).
@@ -23,7 +24,7 @@ html { background: #0b0b1c; }
 };
 
 export default defineConfig({
-  plugins: [cortina],
+  plugins: [cortina, onlineRoom()],
   server: {
     port: 5173,
     open: false,
