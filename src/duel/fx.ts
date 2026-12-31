@@ -570,7 +570,7 @@ export function playTurnBanner(turn: number, activePlayer: PlayerId, opponentNam
   window.setTimeout(() => banner.remove(), 2130);
 }
 
-function spawnPhaseToast(text: string): void {
+function spawnPhaseToast(text: string, ms = 1550): void {
   const layer = getFxLayer();
   const toast = document.createElement('div');
   toast.className = 'fx-phase-toast';
@@ -584,13 +584,13 @@ function spawnPhaseToast(text: string): void {
         { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.8 },
         { opacity: 0, transform: 'translate(-50%, -58%) scale(0.96)' },
       ],
-      { duration: 1550, easing: 'ease-out', fill: 'forwards' },
+      { duration: ms, easing: 'ease-out', fill: 'forwards' },
     );
     anim.onfinish = () => toast.remove();
   } catch {
     toast.remove();
   }
-  window.setTimeout(() => toast.remove(), 1730);
+  window.setTimeout(() => toast.remove(), ms + 180);
 }
 
 export interface TransitionFxResult {
@@ -818,7 +818,7 @@ export function playTransitionFx(
       const fromRect = oldMeta?.rect ?? prev.handRects[owner] ?? fallbackCenter;
       const toRect = nextUidRects.get(m.card.uid) ?? null;
       const showFront =
-        owner === 'player' || m.position !== 'SET' ? def?.images.small ?? null : null;
+        m.position !== 'SET' ? def?.images.small ?? null : null;
       if (def && hasScene(def) && m.position !== 'SET' && !centralShowcaseShown) {
         centralShowcaseShown = true;
         activatedCardId = def.id;
@@ -858,7 +858,7 @@ export function playTransitionFx(
       const fromRect = oldMeta?.rect ?? prev.handRects[owner] ?? fallbackCenter;
       const toRect = nextUidRects.get(st.card.uid) ?? null;
       const showFront =
-        owner === 'player' || st.faceUp ? catalog[st.card.cardId]?.images.small ?? null : null;
+        st.faceUp ? catalog[st.card.cardId]?.images.small ?? null : null;
       if (toRect) {
         spawnFlyingCard(fromRect, toRect, showFront, { duration: 380 });
       }
@@ -886,7 +886,7 @@ export function playTransitionFx(
         const fromRect = oldMeta?.rect ?? prev.handRects[owner] ?? fallbackCenter;
         const toRect = nextUidRects.get(fieldSpell.card.uid) ?? null;
         if (toRect) {
-          spawnFlyingCard(fromRect, toRect, catalog[fieldSpell.card.cardId]?.images.small ?? null, {
+          spawnFlyingCard(fromRect, toRect, fieldSpell.faceUp ? catalog[fieldSpell.card.cardId]?.images.small ?? null : null, {
             duration: 420,
           });
         }
@@ -1023,6 +1023,11 @@ export function playTransitionFx(
     spawnPhaseToast(labels[nextState.phase]);
     phaseToast = true;
   }
+
+  // Efeito que ativou sem ter o que fazer: sem este aviso, parece que a carta falhou
+  const noTarget = newLogs.find((l) => l.text.includes(' ativou, mas '));
+  // Espera a cena do monstro terminar, para não ficar atrás dela
+  if (noTarget && !nextState.winner) window.setTimeout(() => spawnPhaseToast(noTarget.text, 2800), showcaseMs);
 
   // Disparo sonoro consolidado (sem empilhar ruído excessivo)
   if (nextState.winner && !prev.winner) {

@@ -317,8 +317,8 @@ function limitMark(cardId: number): string {
   return `<span class="tile-limit" title="Máximo de ${max} ${max === 1 ? 'cópia' : 'cópias'} por deck">${max}</span>`;
 }
 
-function renderInspector(): string {
-  if (inspectedId === null || !catalog[inspectedId]) {
+function renderInspector(cardId = inspectedId): string {
+  if (cardId === null || !catalog[cardId]) {
     return `
       <div class="con-inspector-card">
         <div class="con-gold-title">Inspetor de Carta</div>
@@ -326,7 +326,7 @@ function renderInspector(): string {
       </div>
     `;
   }
-  const c = catalog[inspectedId];
+  const c = catalog[cardId];
   const rarity = getCardRarity(c);
   const owned = save.collection[c.id] ?? 0;
   const fusion = isFusionCard(c.id);
@@ -420,7 +420,7 @@ function renderDeckTile(id: number): string {
       class="deck-card-tile ${inspectedId === id ? 'selected' : ''} ${over ? 'over-limit' : ''}"
       data-deck-remove="${id}"
       data-inspect="${id}"
-      title="Clique para remover 1 cópia de ${escapeHtml(c.name)}"
+      title="${escapeHtml(c.name)}: dois cliques tiram 1 cópia"
     >
       <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
       ${limitMark(id)}
@@ -505,7 +505,7 @@ function renderBuilderTab(): string {
           ${
             sortedDeck.length > 0
               ? sortedDeck.map(renderDeckTile).join('')
-              : '<div class="con-empty-deck">Deck vazio. Clique nas cartas da Coleção ou escolha um Modelo de Deck ao lado.</div>'
+              : '<div class="con-empty-deck">Deck vazio. Dê dois cliques nas cartas da Coleção ou escolha um Modelo de Deck ao lado.</div>'
           }
         </div>
 
@@ -519,7 +519,7 @@ function renderBuilderTab(): string {
         }
 
         <div class="con-deck-bottombar">
-          <span class="con-bottom-hint ${isValid ? '' : 'warn'}">${isValid ? 'Clique em uma carta para remover 1 cópia' : escapeHtml(deckErrors[0])}</span>
+          <span class="con-bottom-hint ${isValid ? '' : 'warn'}">${isValid ? 'Um clique mostra a carta; dois cliques tiram 1 cópia' : escapeHtml(deckErrors[0])}</span>
           <div class="con-bottom-btns">
             <button type="button" class="con-mini-btn" id="btn-sort-deck">Ordenar</button>
             <button type="button" class="con-mini-btn danger" id="btn-clear-deck">Limpar</button>
@@ -577,7 +577,7 @@ function renderBuilderTab(): string {
                         class="deck-card-tile ${owned === 0 ? 'unowned' : ''} ${inspectedId === id ? 'selected' : ''}"
                         data-pool-add="${id}"
                         data-inspect="${id}"
-                        title="${owned > 0 ? `Clique para adicionar ${escapeHtml(c.name)}` : 'Ainda não possuída — abra pacotes na Loja'}"
+                        title="${owned > 0 ? `${escapeHtml(c.name)}: dois cliques colocam no deck` : 'Ainda não possuída — abra pacotes na Loja'}"
                       >
                         <img src="${escapeHtml(c.images.small ?? '')}" alt="${escapeHtml(c.name)}" width="86" height="125" loading="lazy" />
                         <span class="tile-qty">${owned}</span>
@@ -1047,28 +1047,31 @@ function bindEvents(): void {
     render();
   });
 
-  app!.querySelectorAll<HTMLElement>('[data-deck-remove]').forEach((el) => {
-    el.addEventListener('click', () => removeCardFromDeck(Number(el.dataset.deckRemove)));
-  });
-  app!.querySelectorAll<HTMLElement>('[data-pool-add]').forEach((el) => {
-    el.addEventListener('click', () => addCardToDeck(Number(el.dataset.poolAdd)));
-  });
+  // Um clique escolhe a carta; o segundo muda o deck. Sem redesenhar no primeiro, a lista não sai do lugar.
+  const showInInspector = (id: number): void => {
+    const aside = app!.querySelector('.con-col-left');
+    if (!aside || activeTab !== 'builder') return;
+    aside.innerHTML = renderInspector(id);
+    aside.querySelector<HTMLButtonElement>('[data-insp-add]')?.addEventListener('click', () => addCardToDeck(id));
+    aside.querySelector<HTMLButtonElement>('[data-insp-rem]')?.addEventListener('click', () => removeCardFromDeck(id));
+  };
   app!.querySelectorAll<HTMLElement>('[data-inspect]').forEach((el) => {
-    el.addEventListener('mouseenter', () => {
-      const id = Number(el.dataset.inspect);
-      if (id && inspectedId !== id && activeTab === 'builder') {
-        inspectedId = id;
-        const aside = app!.querySelector('.con-col-left');
-        if (aside) {
-          aside.innerHTML = renderInspector();
-          aside.querySelector<HTMLButtonElement>('[data-insp-add]')?.addEventListener('click', () => {
-            addCardToDeck(id);
-          });
-          aside.querySelector<HTMLButtonElement>('[data-insp-rem]')?.addEventListener('click', () => {
-            removeCardFromDeck(id);
-          });
-        }
+    const id = Number(el.dataset.inspect);
+    if (!id) return;
+    el.addEventListener('mouseenter', () => showInInspector(id));
+    // Saiu de cima: o painel volta para a carta escolhida, para dar tempo de chegar aos botões
+    el.addEventListener('mouseleave', () => {
+      if (inspectedId !== null && inspectedId !== id) showInInspector(inspectedId);
+    });
+    el.addEventListener('click', (e) => {
+      if (e.detail > 0 && e.detail % 2 === 0) {
+        if (el.dataset.deckRemove) removeCardFromDeck(id);
+        else if (el.dataset.poolAdd) addCardToDeck(id);
+        return;
       }
+      inspectedId = id;
+      app!.querySelectorAll<HTMLElement>('.deck-card-tile').forEach((t) => t.classList.toggle('selected', t.dataset.inspect === String(id)));
+      showInInspector(id);
     });
   });
 

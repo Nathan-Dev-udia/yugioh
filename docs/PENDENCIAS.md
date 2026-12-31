@@ -2,6 +2,8 @@
 
 Lista de bugs, ajustes de UX e melhorias levantados durante os testes do jogo pelo Nathan.
 
+> **Situação em 31/12/2026:** resolvidos os itens 1, 2, 3, 5, 6, 7, 8, 10, 11, 12 e 13. No 4, falta só o interior das lojas das outras cidades (#3). Em aberto: 9 (cartas dos Mestres na loja, #17). Os textos abaixo ficam como registro do relato original.
+
 ---
 
 ## 1. Equipamento: *Poder de Mago* em monstro baixado + cancelamento de alvo

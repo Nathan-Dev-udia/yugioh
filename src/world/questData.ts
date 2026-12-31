@@ -3,6 +3,7 @@
  * O andamento fica em `storyFlags`, com o prefixo `pedido/`. Para criar outro, basta incluir em `QUESTS`.
  */
 import { hasDuelDisk, type SaveData } from '../game/progress.ts';
+import { ROD_FLAG } from './fishData.ts';
 import type { Period } from './timeData.ts';
 
 export interface QuestLine {
@@ -31,6 +32,8 @@ interface QuestTask {
   talk?: { personId: string; lines: QuestLine[] };
   /** Vencer um duelista (vale também se já foi vencido antes) */
   defeat?: string;
+  /** Ter no balde um peixe de cada tipo; são entregues no fim */
+  fish?: string[];
   /** `period`: só aparece neste horário */
   find?: { itemName: string; spots: QuestSpot[]; period?: Period; look?: QuestPickup['look'] };
 }
@@ -279,6 +282,23 @@ export const QUESTS: QuestDef[] = [
     reward: { dp: 250, cardId: 85639257, text: 'Você recebeu Aqua Madoor e 250 DP.' },
     afterQuote: 'De noite, às vezes, eu também olho para lá. Nunca vi nada. Mas olho.',
   },
+  {
+    id: 'ensopado-da-cida',
+    title: 'O ensopado da Dona Cida',
+    giverId: 'folk-vizinha-1',
+    giverName: 'Dona Cida',
+    needs: ROD_FLAG,
+    offer: 'Essa vara aí é do Nilo, não é? Então me faz um favor. A Duda anda enjoada da minha sopa, e eu queria fazer o ensopado de peixe da minha mãe. Você pesca para mim?',
+    accepted: 'Preciso de uma corvina e de uma tainha. Se pescar mais, pode vender, que o Nilo separa os meus. E não deixe ele te empurrar sardinha!',
+    waiting: 'Uma corvina e uma tainha, lembra? As duas nadam aqui no mar da vila. A panela já está separada.',
+    tasks: [{ id: 'peixes', todo: 'Pesque uma corvina e uma tainha no mar da vila', fish: ['corvina', 'tainha'] }],
+    finish: [
+      { speaker: 'Dona Cida', text: 'Que beleza de peixe! O segredo é pôr o coentro só no fim. Minha mãe dizia que quem tem pressa come peixe triste.' },
+      { speaker: 'Dona Cida', text: 'Separei um pote para você e outro para o Nilo, que nunca vai admitir que gosta. E leve esta carta: ele nada melhor que nós dois.' },
+    ],
+    reward: { dp: 120, cardId: 49003308, text: 'Você recebeu Gagagigo e 120 DP.' },
+    afterQuote: 'A Duda repetiu três vezes o ensopado. Três! Agora ela quer aprender a pescar. Olha o que você foi arrumar.',
+  },
 ];
 
 const base = (q: QuestDef): string => `pedido/${q.id}`;
@@ -294,6 +314,8 @@ const taskFlag = (q: QuestDef, t: QuestTask, spot?: QuestSpot): string => `${bas
 function isTaskDone(q: QuestDef, t: QuestTask, save: SaveData): boolean {
   if (t.defeat) return save.defeatedNpcs.includes(t.defeat);
   if (t.find) return t.find.spots.every((s) => has(save, taskFlag(q, t, s)));
+  // Os peixes saem do balde na entrega
+  if (t.fish) return isFinished(q, save) || t.fish.every((id) => (save.fish[id]?.held ?? 0) > 0);
   return has(save, taskFlag(q, t));
 }
 
@@ -321,6 +343,9 @@ export function getQuestTalk(personId: string, save: SaveData): QuestTalk | null
   const fresh = QUESTS.find((q) => q.giverId === personId && !isStarted(q, save) && (!q.needs || has(save, q.needs)));
   return fresh ? { kind: 'offer', quest: fresh } : null;
 }
+
+/** Peixes que os pedidos abertos esperam: não são vendidos. */
+export const getWantedFish = (save: SaveData): string[] => QUESTS.filter((q) => isRunning(q, save)).flatMap((q) => q.tasks.flatMap((t) => t.fish ?? []));
 
 /** Quem pediu ainda espera a ajuda. */
 export const isQuestRunning = (personId: string, save: SaveData): boolean => QUESTS.some((q) => q.giverId === personId && isRunning(q, save));
@@ -380,6 +405,8 @@ export function getQuestLog(save: SaveData): QuestEntry[] {
       const shown = q.tasks.filter((t) => isTaskDone(q, t, save) || isTaskOpen(q, t, save));
       const steps = shown.map((t) => {
         const found = t.find?.spots.filter((s) => has(save, taskFlag(q, t, s))).length;
+        const inBucket = t.fish?.filter((id) => (save.fish[id]?.held ?? 0) > 0).length;
+        if (t.fish && !finished) return { text: `${t.todo} (${inBucket} de ${t.fish.length})`, done: isTaskDone(q, t, save) };
         return { text: t.find && t.find.spots.length > 1 ? `${t.todo} (${found} de ${t.find.spots.length})` : t.todo, done: isTaskDone(q, t, save) };
       });
       if (q.tasks.every((t) => isTaskDone(q, t, save))) steps.push({ text: `Volte a falar com ${q.giverName}`, done: finished });

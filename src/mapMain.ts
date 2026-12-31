@@ -1,6 +1,8 @@
 import './styles/base.css';
 import './styles/worldmap.css';
-import { getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
+import { ALL_NPCS, getNpcById, getResidentDuel, isDuelLocked } from './duel/npcs.ts';
+import { drawFace } from './game/duelBackdrop.ts';
+import { NPC_APPEARANCES } from './world/npcAppearances.ts';
 import type { CardCatalog, CardDef } from './cards/types.ts';
 import { PACKS } from './cards/packs.ts';
 import { getOverLimit, MIN_DECK_SIZE } from './duel/deckRules.ts';
@@ -23,6 +25,7 @@ import {
   takeSparkle,
   recordCatch,
   setPeriod,
+  giveFish,
   sellFish,
   setCurrentNode,
   setMapReturn,
@@ -70,11 +73,11 @@ import {
   type StoryEventDef,
 } from './world/storyData.ts';
 import { drawFish } from './world/fishArt.ts';
-import { BOTTLE_FLAG, FISH, getBucket, getWater, hasRod, RARITY, rollBottle, rollFish } from './world/fishData.ts';
+import { BOTTLE_FLAG, CHEST_FLAG, FISH, getBucket, getWater, hasRod, RARITY, rollBottle, rollChest, rollFish, SEA_CHEST } from './world/fishData.ts';
 import { getPersonQuote, getReaction } from './world/reactionData.ts';
 import { getLoreTalk, getRecords } from './world/loreData.ts';
-import { finishFlag, getQuestLog, getQuestTalk, isQuestRunning, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
-import { getDirectionalSpawn, getTownMap } from './world/townMaps.ts';
+import { finishFlag, getQuestLog, getQuestTalk, getWantedFish, isQuestRunning, LINA_ID, startFlag, type QuestTalk } from './world/questData.ts';
+import { getDirectionalSpawn, getTownMap, TOWN_MAPS } from './world/townMaps.ts';
 import { getNodeById, WORLD_NODES, type WorldNodeDef } from './world/worldData.ts';
 
 const root = document.querySelector<HTMLDivElement>('#map-root');
@@ -221,8 +224,30 @@ function portraitHtml(speaker: string): string {
   if (speaker === 'Lina') return '<img class="ds-dialog-portrait" src="/assets/retratos/lina.png" alt="" />';
   if (speaker === 'Kuriboh') return `<img class="ds-dialog-portrait kuriboh" src="${getKuribohSprite(0).toDataURL()}" alt="" />`;
   if (speaker === 'Disco de Duelo') return `<img class="ds-dialog-portrait" src="${drawDuelDiskItem().toDataURL()}" alt="" />`;
-  return '';
+  // "Léo — Novato da Vila": só o nome interessa
+  const name = speaker.split(' — ')[0];
+  const look = LOOK_BY_NAME.get(name);
+  if (!look) return '';
+  const ready = faceUrls.get(name);
+  if (!ready) {
+    void drawFace(look, 24, false)
+      .then((url) => {
+        faceUrls.set(name, url);
+        dialogLayer.querySelectorAll<HTMLImageElement>('[data-face]').forEach((img) => {
+          if (img.dataset.face === name) img.src = url;
+        });
+      })
+      .catch((err: unknown) => console.warn(err));
+  }
+  return `<img class="ds-dialog-portrait face" data-face="${escapeHtml(name)}" ${ready ? `src="${ready}"` : ''} alt="" />`;
 }
+
+/** Rostos já desenhados, por nome */
+const faceUrls = new Map<string, string>();
+/** Quem fala nas conversas é citado pelo nome; o visual vem do boneco do mapa. */
+const LOOK_BY_NAME = new Map(
+  [...ALL_NPCS, ...Object.values(TOWN_MAPS).flatMap((t) => t.townsfolk ?? [])].flatMap((p) => (NPC_APPEARANCES[p.id] ? [[p.name, NPC_APPEARANCES[p.id]] as const] : [])),
+);
 
 /** A Lina entrega o disco; só depois disso a loja abre a compra. */
 function receiveDuelDisk(): void {
@@ -392,6 +417,8 @@ function runQuestTalk(talk: QuestTalk): void {
     return;
   }
   const { dp, cardId, text } = quest.reward;
+  const fish = quest.tasks.flatMap((t) => t.fish ?? []);
+  if (fish.length > 0) save = giveFish(fish);
   keep(finishFlag(quest), { dp, cardIds: cardId ? [cardId] : [] });
   playLines(quest.finish, () => {
     playItemGet();
@@ -637,8 +664,9 @@ function goFishing(): void {
     showDialog({ title: 'Mar', text: 'Dá para ver uns peixes passando. Com uma vara de pesca, quem sabe…' });
     return;
   }
-  const { fish, size } = rollFish(water);
+  const { fish, size } = rollFish(water, Math.random, getWantedFish(save));
   const bottle = rollBottle(save);
+  const chest = !bottle && rollChest(save);
   const again = { label: 'Pescar de novo', main: true, onClick: goFishing };
   overworld.setPaused(true);
   startFishing({
@@ -673,6 +701,18 @@ function goFishing(): void {
         });
         return;
       }
+      if (chest) {
+        save = markStoryFlag(CHEST_FLAG, { dp: SEA_CHEST.dp, cardIds: [SEA_CHEST.cardId] });
+        overworld.syncSave(save);
+        renderHud();
+        playItemGet();
+        showDialog({ title: 'Baú do mar', text: SEA_CHEST.text, secondaryLabel: 'Abrir →' });
+        afterDialog = () => {
+          playItemGet();
+          showDialog({ title: 'Baú do mar', tag: 'Carta recebida', text: SEA_CHEST.reward, cardId: SEA_CHEST.cardId, extras: [again] });
+        };
+        return;
+      }
       const before = save.fish[fish.id];
       save = recordCatch(fish.id, size);
       overworld.syncSave(save);
@@ -690,8 +730,9 @@ function goFishing(): void {
 }
 
 function sellBucket(): void {
-  const { count, dp } = getBucket(save);
-  save = sellFish(dp);
+  const reserved = getWantedFish(save);
+  const { count, dp } = getBucket(save, reserved);
+  save = sellFish(dp, reserved);
   overworld.syncSave(save);
   renderHud();
   playItemGet();
@@ -843,7 +884,7 @@ function handleInteraction(event: InteractionEvent): void {
       const duel = getResidentDuel(event.person.id, save);
       const beaten = duel !== null && save.defeatedNpcs.includes(duel.id);
       const placeQuote = event.person.placeQuote && !isQuestRunning(event.person.id, save) ? event.person.quote : null;
-      const bucket = getBucket(save);
+      const bucket = getBucket(save, getWantedFish(save));
       const sells = event.person.id === 'folk-porto-4' && bucket.count > 0;
       showDialog({
         title: event.person.name,

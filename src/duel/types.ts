@@ -161,6 +161,8 @@ export type PromptContext =
   | {
       type: 'EQUIP_TARGET';
       spellSlotIndex: number;
+      /** Lugar que a carta ocupava na mão, para voltar a ele se a escolha for cancelada; sem isso, ela estava baixada */
+      handIndex?: number;
       spellUid: string;
       caster: PlayerId;
     }

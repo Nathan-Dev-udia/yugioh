@@ -189,6 +189,12 @@
   image-rendering: pixelated;
 }
 
+.ds-dialog-portrait.face {
+  /* 24 pixels do boneco, 8 vezes maiores: por isso a borda fica fora da conta */
+  box-sizing: content-box;
+  background: #bfe3e6;
+}
+
 .ds-dialog-portrait.kuriboh {
   background: #f3c777;
 }

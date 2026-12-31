@@ -6,6 +6,15 @@ import type { SaveData } from '../game/progress.ts';
 
 export const ROD_FLAG = 'vara-de-pesca';
 export const BOTTLE_FLAG = 'historia/garrafa';
+export const CHEST_FLAG = 'pesca/bau';
+
+/** O baú que vem no anzol, uma vez só. */
+export const SEA_CHEST = {
+  dp: 250,
+  cardId: 6631034,
+  text: 'A linha pesou, pesou… e subiu um baú pequeno, coberto de mariscos! Na tampa, riscadas a faca, duas letras: J e N.',
+  reward: 'Dentro havia 250 DP e, seca num pano encerado, a carta Gelidossauro.',
+};
 
 export type FishRarity = 'comum' | 'incomum' | 'raro' | 'lendario';
 export type Water = 'mar';
@@ -46,8 +55,10 @@ export const getWater = (zone: string): Water | null => WATERS[zone] ?? null;
 export const hasRod = (save: SaveData): boolean => save.storyFlags.includes(ROD_FLAG);
 export const getFish = (id: string): FishDef | undefined => FISH.find((f) => f.id === id);
 
-export function rollFish(water: Water, random: () => number = Math.random): { fish: FishDef; size: number } {
-  const here = FISH.filter((f) => f.water === water);
+/** `wanted`: peixes de um pedido aberto, que mordem mais, para a encomenda não virar espera. */
+export function rollFish(water: Water, random: () => number = Math.random, wanted: string[] = []): { fish: FishDef; size: number } {
+  const asked = FISH.filter((f) => f.water === water && wanted.includes(f.id));
+  const here = asked.length > 0 && random() < 0.35 ? asked : FISH.filter((f) => f.water === water);
   // Sorteia a raridade e, dentro dela, o peixe
   const rarities = (Object.keys(RARITY) as FishRarity[]).filter((r) => here.some((f) => f.rarity === r));
   let left = random() * rarities.reduce((sum, r) => sum + RARITY[r].weight, 0);
@@ -66,12 +77,18 @@ export function rollBottle(save: SaveData, random: () => number = Math.random): 
   return !save.storyFlags.includes(BOTTLE_FLAG) && caught >= 3 && random() < (caught - 2) * 0.1;
 }
 
-/** O que está no balde e quanto vale. */
-export function getBucket(save: SaveData): { count: number; dp: number } {
+/** O baú só vem para quem já pescou bastante; a chance também cresce. */
+export function rollChest(save: SaveData, random: () => number = Math.random): boolean {
+  const caught = countCaught(save);
+  return !save.storyFlags.includes(CHEST_FLAG) && caught >= 8 && random() < (caught - 7) * 0.06;
+}
+
+/** O que está no balde e quanto vale; `reserved` são os peixes guardados para um pedido. */
+export function getBucket(save: SaveData, reserved: string[] = []): { count: number; dp: number } {
   let count = 0;
   let dp = 0;
   for (const f of FISH) {
-    const held = save.fish[f.id]?.held ?? 0;
+    const held = Math.max(0, (save.fish[f.id]?.held ?? 0) - (reserved.includes(f.id) ? 1 : 0));
     count += held;
     dp += held * RARITY[f.rarity].price;
   }

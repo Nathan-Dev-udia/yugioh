@@ -27,6 +27,8 @@ export const RUMORS: RumorDef[] = [
   { id: 'desafios', text: 'A mesa do canto tem uns duelos já montados. O último foi aquele freguês da noite que arrumou. Ninguém terminou até hoje.' },
   { id: 'viajante', text: 'Tem um freguês que só vem de noite. Paga certinho, não diz o nome e senta sempre olhando para o mar.' },
   { id: 'conchas', when: lacks('pedido/conchas-da-lua/fim'), text: 'De noite, tem concha que brilha na nossa praia. De dia, você passa por cima e nem vê. Pergunte para a Ana.' },
+  { id: 'icaro', when: (s) => !s.defeatedNpcs.includes('heroi-icaro'), text: 'Aquele rapaz de jaqueta vermelha, o Ícaro, junta dois monstros e tira um terceiro sabe-se lá de onde. Dizem que ele ensina o truque a quem ganha dele.' },
+  { id: 'bau', when: (s) => s.storyFlags.includes('vara-de-pesca') && !s.storyFlags.includes('pesca/bau'), text: 'O Nilo e o avô do Juca tinham um baú no barco. Sumiu no mar faz anos. Se a sua linha pesar demais, não solte.' },
   { id: 'garrafa', when: lacks('historia/garrafa'), text: 'O Nilo jura que já pescou uma garrafa com carta dentro. Eu ria, até o dia em que ele me mostrou a rolha.' },
   { id: 'cida', when: (s) => !s.defeatedNpcs.includes('folk-vizinha-1'), text: 'Sabe a Dona Cida, tão calminha? Já foi campeã daqui. Dizem que ela só volta à quadra por quem já tiver uma insígnia.' },
   { id: 'nico', text: 'O Nico, lá da loja, dá prêmio para quem completa coleção. E troca repetida também, uma vez por dia.' },

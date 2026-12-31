@@ -278,6 +278,13 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **Deck Adicional na história:** fica no save junto de cada deck, aparece no editor (com o modelo dos Heróis) e vale nas copas, nas regras de repetidas e no online. A lista de cartas só do duelo livre deixou de existir.
 - **Falta:** animações das novas cartas, Dragão Gêmeo Cibernético e o deck Engrenagem Antiga.
 
+## 37. Fechamento da Vila Porto (31/12/2026)
+- **Rostos nas conversas:** todo morador e duelista aparece ao falar, com o rosto do próprio boneco (`drawFace` em `duelBackdrop.ts`). Vale para todas as cidades; retratos ilustrados (#16) podem substituir depois.
+- **Pesca:** pedido "O ensopado da Dona Cida" (uma corvina e uma tainha; o Seu Nilo não compra os peixes do pedido) e o baú do mar, que vem no anzol uma vez. Pedidos aceitam `fish` nas etapas de `questData.ts`.
+- **Ícaro na vila:** boato do Bento, fala do Juca e notícia na Gazeta.
+- **Duelo:** carta baixada fica de verso para os dois lados; escolher o alvo de um Equipamento pode ser cancelado, e a carta volta para onde estava; saiu o aviso repetido no ataque; aparece um aviso quando um efeito de Virar não tem o que fazer.
+- **Editor de deck:** um clique mostra a carta, dois cliques colocam ou tiram uma cópia.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*

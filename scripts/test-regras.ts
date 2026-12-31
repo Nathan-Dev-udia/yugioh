@@ -933,6 +933,21 @@ const testes: [string, (c: Cenario) => void][] = [
     c.faz({ type: 'DECLARE_ATTACK', slotIndex: 0 });
     assert.equal(c.lado('opponent').lp, 8000 - 2600);
   }],
+  ['Equipamento: cancelar o alvo devolve a carta para a mão ou para o campo, baixada', (c) => {
+    c.monstro('opponent', 0, ELFOS);
+    const pote = c.mao('player', POTE);
+    const daMao = c.mao('player', MACHADO);
+    const mao = c.lado('player').hand.map((x) => x.uid);
+    c.faz({ type: 'ACTIVATE_SPELL_HAND', handUid: daMao });
+    c.faz({ type: 'PROMPT_CANCEL' });
+    assert.deepEqual(c.lado('player').hand.map((x) => x.uid), mao);
+    assert.ok(mao.includes(pote) && c.lado('player').spellsTraps.every((x) => x === null));
+    c.baixada('player', 0, MACHADO);
+    c.faz({ type: 'ACTIVATE_SET_ST', slotIndex: 0 });
+    c.faz({ type: 'PROMPT_CANCEL' });
+    assert.equal(c.lado('player').spellsTraps[0]?.faceUp, false);
+    assert.ok(c.engine.getAvailableActions('player').canActivateSetST.includes(0));
+  }],
   ['IA: gasta a carta que vai ser destruída, e só ela', (c) => {
     const jarra = c.baixada('opponent', 0, JARRA);
     const cilindro = c.baixada('opponent', 1, CILINDRO);

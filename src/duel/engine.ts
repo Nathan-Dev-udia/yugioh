@@ -2041,7 +2041,7 @@ export class DuelEngine implements CardLookup {
       faceUp: true,
       setTurn: this.state.turn,
     };
-    this.resolveSpellOrTrapEffect(player, slotIndex, false);
+    this.resolveSpellOrTrapEffect(player, slotIndex, false, handIdx);
     return { ok: true };
   }
 
@@ -2064,7 +2064,7 @@ export class DuelEngine implements CardLookup {
     return { ok: true };
   }
 
-  private resolveSpellOrTrapEffect(caster: PlayerId, slotIndex: number, resumeBattle: boolean): void {
+  private resolveSpellOrTrapEffect(caster: PlayerId, slotIndex: number, resumeBattle: boolean, handIndex?: number): void {
     const ps = this.state.players[caster];
     const slot = ps.spellsTraps[slotIndex];
     if (!slot) return;
@@ -2135,15 +2135,16 @@ export class DuelEngine implements CardLookup {
       this.setPrompt({
         kind: 'SELECT_MONSTER_TARGET',
         player: caster,
-        title: `Equipar ${def.name} em qual monstro?`,
+        title: `Equipar ${def.name} em qual monstro?${ps.monsters.some((m) => m?.position === 'SET') ? ' Os virados para baixo não contam' : ''}`,
         description: def.desc,
         minSelect: 1,
         maxSelect: 1,
         options,
-        canCancel: false,
+        canCancel: true,
         context: {
           type: 'EQUIP_TARGET',
           spellSlotIndex: slotIndex,
+          handIndex,
           spellUid: slot.card.uid,
           caster,
         },
@@ -3521,6 +3522,19 @@ export class DuelEngine implements CardLookup {
       if (ctx.resumeBattle) {
         this.resumePendingBattleIfAny();
       }
+    } else if (ctx.type === 'EQUIP_TARGET') {
+      // Ainda sem alvo, a carta não foi usada: volta para onde estava
+      const ps = this.state.players[ctx.caster];
+      const st = ps.spellsTraps[ctx.spellSlotIndex];
+      if (st && st.card.uid === ctx.spellUid) {
+        if (ctx.handIndex === undefined) {
+          st.faceUp = false;
+        } else {
+          ps.spellsTraps[ctx.spellSlotIndex] = null;
+          ps.hand.splice(ctx.handIndex, 0, st.card);
+        }
+      }
+      this.addLog(`${ps.name} desistiu do Equipamento, e a carta voltou para ${ctx.handIndex === undefined ? 'a posição baixada' : 'a mão'}.`, 'info');
     } else {
       this.addLog(`Ação cancelada por ${this.state.players[prompt.player].name}.`, 'info');
     }

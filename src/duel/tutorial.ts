@@ -454,7 +454,7 @@ function evaluateCombatTutorial(state: DuelState, ctx: TutorialEvalContext): Tut
       totalSteps: total,
       title: 'Ataque vs Defesa na Batalha',
       body: 'Monstros em pé (vertical) estão em Modo de Ataque (ATK). Monstros deitados (horizontal) estão em Modo de Defesa (DEF): protegem seus LP contra dano!',
-      tip: 'Se você baixar uma carta em DEF virada para baixo, o oponente não vê qual monstro é até atacar.',
+      tip: 'Baixada em DEF, a carta fica de verso e o oponente não sabe qual é. Efeitos de VIRE só acontecem quando ela é revelada: por um ataque ou pela Invocação-Virar. E Equipamento só vai em monstro com a face para cima.',
       highlightSelector: '.mat-plane',
       isWelcome: true,
     };

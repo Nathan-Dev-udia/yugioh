@@ -70,11 +70,11 @@ export async function startDuelBackdrop(nodeId: string, npcId?: string): Promise
   }, 1000 / FPS);
 }
 
-/** Rosto do boneco, 22 × 22, para o placar. */
-export async function drawFace(appearance: Appearance): Promise<string> {
-  const sheet = await composeSheet(appearance, true);
+/** Rosto do boneco, num quadrado de `size` pixels: 22 no placar, 24 nas conversas. */
+export async function drawFace(appearance: Appearance, size = 22, duelDisk = true): Promise<string> {
+  const sheet = await composeSheet(appearance, duelDisk);
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 22;
-  drawFrame(canvas.getContext('2d')!, sheet, 'down', null, -21, -13, 64);
+  canvas.width = canvas.height = size;
+  drawFrame(canvas.getContext('2d')!, sheet, 'down', null, size / 2 - 32, size > 22 ? -11 : -13, 64);
   return canvas.toDataURL();
 }

@@ -637,10 +637,18 @@ export function recordCatch(fishId: string, size: number): SaveData {
   return data;
 }
 
-/** Esvazia o balde; o Diário continua lembrando de tudo o que foi pescado. */
-export function sellFish(dp: number): SaveData {
+/** Entrega um peixe de cada tipo da lista. */
+export function giveFish(ids: string[]): SaveData {
   const data = loadProgress();
-  for (const f of Object.values(data.fish)) f.held = 0;
+  for (const id of ids) if (data.fish[id]?.held) data.fish[id].held -= 1;
+  saveProgress(data);
+  return data;
+}
+
+/** Esvazia o balde, menos um de cada tipo em `reserved`; o Diário continua lembrando de tudo o que foi pescado. */
+export function sellFish(dp: number, reserved: string[] = []): SaveData {
+  const data = loadProgress();
+  for (const [id, f] of Object.entries(data.fish)) f.held = reserved.includes(id) ? Math.min(1, f.held) : 0;
   data.dp += dp;
   saveProgress(data);
   return data;

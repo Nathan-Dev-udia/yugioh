@@ -5,7 +5,7 @@
  * Uso: npm run test:mapas
  */
 import { LORE_TALKS, RECORDS, RELICS } from '../src/world/loreData.ts';
-import { BOTTLE_FLAG, FISH, getWater, rollFish } from '../src/world/fishData.ts';
+import { BOTTLE_FLAG, FISH, getBucket, getWater, rollFish, SEA_CHEST } from '../src/world/fishData.ts';
 import { ALL_NPCS } from '../src/duel/npcs.ts';
 import { STORY_EVENTS } from '../src/world/storyData.ts';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ import { getSparkleReward, getSparkles, SPARKLE_CARDS, SPARKLES } from '../src/w
 import { FRIENDS, friendFlag, getFriendLog, getFriendTalk } from '../src/world/friendData.ts';
 import { BENTO_ID, countRumors, getRumor, rumorFlag, RUMORS } from '../src/world/rumorData.ts';
 import { PERIODS } from '../src/world/timeData.ts';
-import { finishFlag, getPickups, startFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
+import { finishFlag, getPickups, getQuestLog, getQuestTalk, getWantedFish, startFlag, LINA_ID, QUESTS } from '../src/world/questData.ts';
 import { AREA_COLS, AREA_PLACES, AREA_ROWS, AREA_ZONES, composeArea, locate, placeRect } from '../src/world/areaData.ts';
 import { getDirectionalSpawn, isCounterAt, isOpenDoor, isPropAt, isSolidTile, isWalkable, TOWN_MAPS } from '../src/world/townMaps.ts';
 
@@ -131,6 +131,19 @@ const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const caught = new Set(Array.from({ length: 5000 }, () => rollFish('mar', random).fish.id));
 for (const f of FISH) if (!caught.has(f.id)) problems.push(`peixe ${f.id} nunca aparece`);
 
+// Pedido com peixe: só termina com os peixes no balde, eles não são vendidos e o Diário continua marcado depois da entrega
+for (const q of QUESTS.filter((x) => x.tasks.some((t) => t.fish))) {
+  const ids = q.tasks.flatMap((t) => t.fish ?? []);
+  for (const id of ids) if (!caught.has(id)) problems.push(`pedido ${q.id}: peixe ${id} não existe`);
+  const open: SaveData = { ...createDefaultSave(), storyFlags: ['disco-duelo', startFlag(q)] };
+  if (getQuestTalk(q.giverId, open)?.kind === 'finish') problems.push(`pedido ${q.id}: termina sem os peixes`);
+  const full: SaveData = { ...open, fish: Object.fromEntries(ids.map((id) => [id, { caught: 2, held: 2, best: 30 }])) };
+  if (getQuestTalk(q.giverId, full)?.kind !== 'finish') problems.push(`pedido ${q.id}: não termina com os peixes`);
+  if (getBucket(full, getWantedFish(full)).count !== ids.length) problems.push(`pedido ${q.id}: o peixe do pedido seria vendido`);
+  const after: SaveData = { ...open, storyFlags: [...open.storyFlags, finishFlag(q)] };
+  if (getQuestLog(after)[0]?.steps.some((s) => !s.done)) problems.push(`pedido ${q.id}: o Diário desmarca depois da entrega`);
+}
+
 // Brilhos: mudam de um dia para o outro e só dão cartas comuns
 const catalog = JSON.parse(fs.readFileSync(new URL('../public/data/cards-fase1.json', import.meta.url), 'utf8')) as CardCatalog;
 for (const { id, name } of SPARKLE_CARDS) {
@@ -138,6 +151,7 @@ for (const { id, name } of SPARKLE_CARDS) {
   if (card?.name !== name) problems.push(`brilho: carta ${id} não se chama ${name}`);
   else if (getCardRarity(card) !== 'comum') problems.push(`brilho: ${name} não é comum`);
 }
+if (!SEA_CHEST.reward.includes(catalog.cards[SEA_CHEST.cardId]?.name)) problems.push('baú do mar: o texto não cita a carta certa');
 const empty = createDefaultSave();
 for (const [zone, { perDay }] of Object.entries(SPARKLES)) {
   if (!TOWN_MAPS[zone]) problems.push(`brilho: mapa ${zone} não existe`);
@@ -226,7 +240,7 @@ for (const q of QUESTS) {
 // Boatos: todos circulam em algum momento, sem repetir enquanto houver novidade
 const heard = new Set<string>();
 for (let stage = 0; stage <= CHAMPION_STAGE; stage++) {
-  for (const extra of [[], ['historia/porta-da-gruta']]) {
+  for (const extra of [[], ['historia/porta-da-gruta', 'vara-de-pesca']]) {
     const s = { ...saveAt(stage), storyFlags: [...extra] };
     const now = RUMORS.filter((r) => !r.when || r.when(s)).length;
     const told = Array.from({ length: now }, (_, i) => {

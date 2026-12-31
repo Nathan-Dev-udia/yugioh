@@ -1241,6 +1241,8 @@ function renderMonsterSlot(
           : '';
   const lv = def.level ?? 0;
 
+  // Carta baixada mostra o verso; o nome fica na dica e a carta inteira no inspetor, ao clicar.
+  const faceDown = slot.position === 'SET';
   const isAtkPos = slot.position === 'ATK';
   const atkCls = [isAtkPos ? 'active' : 'dim', statClass].filter(Boolean).join(' ');
   const defCls = !isAtkPos ? 'active' : 'dim';
@@ -1260,11 +1262,11 @@ function renderMonsterSlot(
       <span class="mat-slot-tag">M${idx + 1}</span>
       ${corner ? `<span class="mat-corner-tag">${corner}</span>` : ''}
       ${
-        slot.position === 'SET' && owner === 'player'
-          ? `<img class="mat-card-img ${rotClass}" width="54" height="78" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" style="opacity:0.74;" />`
+        faceDown
+          ? '<div class="mat-card-back mat-card-rot"></div>'
           : `<img class="mat-card-img ${rotClass}" width="54" height="78" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
       }
-      <span class="mat-stat-plate">
+      ${faceDown ? '' : `<span class="mat-stat-plate">
         ${lv > 0 ? `<span class="plate-lv">${lv}</span>` : '<span class="plate-lv-spacer"></span>'}
         <span class="plate-nums">
           <span class="plate-line ${atkCls}">${effAtk}</span>
@@ -1274,7 +1276,7 @@ function renderMonsterSlot(
           ${SVG_PLATE_AXE}
           ${SVG_PLATE_SHIELD}
         </span>
-      </span>
+      </span>`}
     </button>
   `;
 }
@@ -1346,9 +1348,7 @@ function renderSTSlot(
         ? 'EQ'
         : slot.linkedMonsterUid
           ? 'LN'
-          : !slot.faceUp
-            ? 'SET'
-            : '';
+          : '';
 
   return `
     <button
@@ -1363,14 +1363,11 @@ function renderSTSlot(
     >
       <span class="mat-slot-tag">S${idx + 1}</span>
       ${badge ? `<span class="mat-corner-tag">${badge}</span>` : ''}
-      <img
-        class="mat-card-img"
-        width="54"
-        height="78"
-        src="${escapeHtml(def.images.small ?? '')}"
-        alt="${escapeHtml(def.name)}"
-        style="${slot.faceUp ? '' : 'opacity:0.72;'}"
-      />
+      ${
+        slot.faceUp
+          ? `<img class="mat-card-img" width="54" height="78" src="${escapeHtml(def.images.small ?? '')}" alt="${escapeHtml(def.name)}" />`
+          : '<div class="mat-card-back"></div>'
+      }
     </button>
   `;
 }
@@ -1428,7 +1425,11 @@ function renderFieldSlot(
       ${targetAttrs}
       title="${escapeHtml(fDef.name)}"
     >
-      <img class="mat-card-img" width="48" height="70" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:48px;height:70px;${f.faceUp ? '' : 'opacity:0.72;'}" />
+      ${
+        f.faceUp
+          ? `<img class="mat-card-img" width="48" height="70" src="${escapeHtml(fDef.images.small ?? '')}" alt="${escapeHtml(fDef.name)}" style="width:48px;height:70px;" />`
+          : '<div class="mat-card-back" style="width:48px;height:70px;"></div>'
+      }
     </button>
   `;
 }
@@ -1777,9 +1778,10 @@ function render(): void {
   const targetMap = getBoardTargetMap(s.pendingPrompt);
   const directAttackOptId = targetMap?.directAttackOptId ?? null;
   const targetingBanner =
-    targetMap && s.pendingPrompt
+    // No ataque, os alvos acesos já dizem tudo; sobra só o botão de desistir
+    targetMap && s.pendingPrompt && (targetMap.kind !== 'attack' || s.pendingPrompt.canCancel)
       ? `<div class="targeting-banner ${targetMap.kind}">
-          <span>${targetMap.kind === 'attack' ? '⚔' : '✨'} ${escapeHtml(s.pendingPrompt.title)} — clique em um alvo iluminado${directAttackOptId ? ' ou no painel vermelho de LP' : ''}!</span>
+          ${targetMap.kind === 'attack' ? '' : `<span>✨ ${escapeHtml(s.pendingPrompt.title)} — clique em um alvo iluminado${directAttackOptId ? ' ou no painel vermelho de LP' : ''}!</span>`}
           ${s.pendingPrompt.canCancel ? '<button type="button" class="btn btn-sm" id="btn-prompt-cancel">Cancelar (ESC)</button>' : ''}
         </div>`
       : '';

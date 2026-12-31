@@ -30,6 +30,7 @@ const NEWS: NewsRule[] = [
   { section: 'Vila', title: 'Dona Cida volta à quadra depois de trinta anos', text: 'A campeã do antigo torneio da vila perdeu para {nome} e saiu rindo. “Quero revanche antes do inverno.”', when: beat('folk-vizinha-1') },
   { section: 'Vila', title: 'Trilha do Mirante reabre com corrimão novo', text: 'O barranco cedeu no mês passado. Faltavam os ganchos de ferro, que chegaram do Bosque da Lâmina. O caminho começa na ponta leste da praia.', when: (s) => s.badges.length >= 1 },
   { section: 'Liga', title: 'Mestre Renan entrega a Insígnia da Lâmina a {nome}', text: '“Técnica limpa”, resumiu o Mestre. É a primeira insígnia da temporada para a Vila Porto.', when: beat('mestre-renan') },
+  { section: 'Vila', title: 'Herói da Praça perde e promete voltar mais forte', text: 'Ícaro entregou a {nome} a carta que usa para juntar os seus Heróis. “Herói também divide”, declarou, de braços cruzados.', when: beat('heroi-icaro') },
   { section: 'Vila', title: 'Léo garante: “Eu estava só aquecendo”', text: 'Depois de perder para {nome}, ele ficou treinando sozinho na quadra até escurecer.', when: beat('novato-leo') },
   { section: 'Vila', title: 'Café Maresia serve boato quente e bolo frio', text: 'O café do Bento fica na rua da praia. Tem mesa para duelo, sofá e gente que só aparece de noite.' },
   { section: 'Vila', title: 'Loja da Lina ganha mesa de duelo', text: 'O tapete é novo e a disputa pelas cadeiras já começou. Os pacotes ficam nas estantes da entrada.' },

@@ -4,7 +4,7 @@
  * O andamento fica em `storyFlags`, com o prefixo `historia/`. História completa em `docs/HISTORIA.md`.
  */
 import type { SaveData } from '../game/progress.ts';
-import { BOTTLE_FLAG, ROD_FLAG } from './fishData.ts';
+import { BOTTLE_FLAG, CHEST_FLAG, ROD_FLAG } from './fishData.ts';
 import type { QuestLine, QuestPickup, QuestSpot } from './questData.ts';
 
 const AUREL = 'professor-aurel';
@@ -122,9 +122,11 @@ const QUOTES: { personId: string; when: (save: SaveData) => boolean; text: strin
   { personId: 'folk-vizinha-2', when: (s) => has(s, 'torneio/iniciantes'), text: 'Você ganhou a copa! Ano que vem eu treino com você e ganho de você. Combinado?' },
   { personId: 'folk-porto-3', when: (s) => has(s, 'torneio/iniciantes'), text: 'Eu vi a final da copa em pé no banco! Quase derrubei a barraca de flores.' },
   { personId: 'folk-porto-6', when: (s) => has(s, 'historia/porta-da-gruta'), text: 'A porta abriu?! Eu ouvi o barulho daqui! Vou ter que pedir desculpas para o meu irmão.' },
+  { personId: 'folk-porto-2', when: (s) => s.defeatedNpcs.includes('heroi-icaro'), text: 'Você ganhou do Ícaro?! Ele treina a pose de herói no espelho da loja. Eu vi. Duas vezes.' },
   { personId: 'folk-porto-1', when: (s) => s.defeatedNpcs.includes('novato-leo'), text: 'Viu um brilhinho no chão? Pode pegar! Todo dia aparece alguma coisa nova pelos cantos.' },
   { personId: AUREL, when: (s) => has(s, PIECE_SHOWN), text: 'Já virei a noite comparando o seu desenho com os meus livros. Nada! Não é maravilhoso?' },
   { personId: AUREL, when: (s) => has(s, MET_AUREL), text: 'Vou ficar mais uns dias. Na maré baixa, esta praia vive mostrando coisas novas.' },
+  { personId: 'folk-porto-4', when: (s) => has(s, CHEST_FLAG), text: 'J e N? Juca e Nilo! O velho jurava que tinha perdido o nosso baú no mar. Fica com o que tinha dentro. Só me deixa olhar a tampa de vez em quando.' },
   { personId: 'folk-porto-4', when: (s) => has(s, ROD_FLAG), text: 'E aí, o mar está de bom humor hoje? Se o balde pesar, traz para cá que eu compro.' },
   { personId: 'folk-torre-1', when: (s) => s.defeatedNpcs.includes('cacador-vulto'), text: 'Os documentos voltaram para a estante, em ordem alfabética! Se quiser ler, é só lavar as mãos antes.' },
   { personId: 'folk-santuario-1', when: (s) => s.defeatedNpcs.includes('aurel-santuario'), text: 'Agora a gente sabe para que servem as oito marcas. E vai escrever bem grande, para ninguém esquecer de novo.' },
