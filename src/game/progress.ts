@@ -17,6 +17,10 @@ import type { Facing } from '../world/pixelSprites.ts';
 import type { WorldNodeDef } from '../world/worldData.ts';
 
 export const SAVE_STORAGE_KEY = 'projeto-yugi-save-v1';
+/** Quantos jogos salvos cabem. O primeiro usa a chave antiga, então o save de antes vira o Jogo 1. */
+export const SAVE_SLOTS = 3;
+const SLOT_KEY = 'projeto-yugi-save-slot';
+const slotKey = (slot: number): string => (slot === 1 ? SAVE_STORAGE_KEY : `${SAVE_STORAGE_KEY}-${slot}`);
 
 export const REWARD_DP_WIN = 300;
 export const REWARD_DP_LOSS = 100;
@@ -66,6 +70,8 @@ export interface SaveData {
   tournament: TournamentRun | null;
   /** Nome e aparência definidos na abertura; `null` até o jogador passar por ela */
   player: PlayerProfile | null;
+  /** Quando foi gravado pela última vez (ms); 0 em saves anteriores aos espaços */
+  savedAt: number;
 }
 
 const STARTER_EXTRA_CARDS: number[] = [
@@ -121,78 +127,138 @@ export function createDefaultSave(): SaveData {
     period: 'dia',
     tournament: null,
     player: null,
+    savedAt: 0,
   };
+}
+
+/**
+ * Jogo em uso. Cada aba guarda o seu (`sessionStorage`), para um duelo aberto não gravar em outro
+ * save quando o menu de outra aba troca de jogo; uma aba nova começa pelo último escolhido.
+ */
+export function getActiveSlot(): number {
+  try {
+    const own = window.sessionStorage.getItem(SLOT_KEY);
+    const stored = Number(own ?? window.localStorage.getItem(SLOT_KEY) ?? 1);
+    const slot = Number.isInteger(stored) && stored >= 1 && stored <= SAVE_SLOTS ? stored : 1;
+    if (own === null) window.sessionStorage.setItem(SLOT_KEY, String(slot));
+    return slot;
+  } catch {
+    return 1;
+  }
+}
+
+/** Esquece o que ficou anotado desta visita (lugar no mapa e recado do último duelo). */
+function clearVisitNotes(): void {
+  try {
+    window.sessionStorage.removeItem(MAP_RETURN_KEY);
+    window.sessionStorage.removeItem(DUEL_NOTE_KEY);
+  } catch {
+    // sem sessionStorage não há o que limpar
+  }
+}
+
+export function setActiveSlot(slot: number): void {
+  if (slot !== getActiveSlot()) clearVisitNotes();
+  try {
+    window.sessionStorage.setItem(SLOT_KEY, String(slot));
+    window.localStorage.setItem(SLOT_KEY, String(slot));
+  } catch {
+    // sem storage, fica no Jogo 1
+  }
+}
+
+/** O jogo guardado num espaço, sem criar nada; `null` se o espaço está vazio. */
+export function readSlot(slot: number): SaveData | null {
+  try {
+    const raw = window.localStorage.getItem(slotKey(slot));
+    const data = raw ? parseSave(raw) : null;
+    const used = data && (data.player || data.wins + data.losses + data.draws > 0 || data.packsOpened > 0);
+    return used ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function deleteSlot(slot: number): void {
+  try {
+    window.localStorage.removeItem(slotKey(slot));
+  } catch {
+    // sem storage não há o que apagar
+  }
+  if (slot === getActiveSlot()) clearVisitNotes();
 }
 
 export function loadProgress(): SaveData {
   try {
-    const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) {
-      const initial = createDefaultSave();
-      saveProgress(initial);
-      return initial;
-    }
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-    if (parsed.version !== 1 || typeof parsed.dp !== 'number' || !parsed.collection) {
-      const initial = createDefaultSave();
-      saveProgress(initial);
-      return initial;
-    }
-    const customDeck = Array.isArray(parsed.customDeck) ? parsed.customDeck : [...DECK_MAGO.cards];
-    const savedDecks: SavedDeckEntry[] =
-      Array.isArray(parsed.savedDecks) && parsed.savedDecks.length > 0
-        ? parsed.savedDecks
-            .filter(
-              (d): d is SavedDeckEntry =>
-                Boolean(d) && typeof d.id === 'string' && typeof d.name === 'string' && Array.isArray(d.cards),
-            )
-            .map((d) => ({ id: d.id, name: d.name.trim() || 'Sem Nome', cards: [...d.cards] }))
-        : [{ id: 'deck-1', name: 'Deck Principal', cards: [...customDeck] }];
-    const activeDeckId =
-      typeof parsed.activeDeckId === 'string' && savedDecks.some((d) => d.id === parsed.activeDeckId)
-        ? parsed.activeDeckId
-        : savedDecks[0].id;
-    const activeDeck = savedDecks.find((d) => d.id === activeDeckId) ?? savedDecks[0];
-
-    return {
-      version: 1,
-      dp: Math.max(0, Math.floor(parsed.dp)),
-      collection: parsed.collection,
-      customDeck: [...activeDeck.cards],
-      savedDecks,
-      activeDeckId,
-      wins: Number(parsed.wins ?? 0),
-      losses: Number(parsed.losses ?? 0),
-      draws: Number(parsed.draws ?? 0),
-      packsOpened: Number(parsed.packsOpened ?? 0),
-      defeatedNpcs: Array.isArray(parsed.defeatedNpcs) ? parsed.defeatedNpcs : [],
-      badges: Array.isArray(parsed.badges) ? parsed.badges : [],
-      currentNodeId: typeof parsed.currentNodeId === 'string' ? parsed.currentNodeId : 'porto-inicial',
-      openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
-      ownedSleeves: Array.isArray(parsed.ownedSleeves) && parsed.ownedSleeves.length > 0
-        ? Array.from(new Set(['classic', ...parsed.ownedSleeves]))
-        : ['classic'],
-      ownedPlaymats: Array.isArray(parsed.ownedPlaymats) && parsed.ownedPlaymats.length > 0
-        ? Array.from(new Set(['cyber-teal', ...parsed.ownedPlaymats]))
-        : ['cyber-teal'],
-      equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
-      equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
-      storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
-      sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
-      spareTradeDay: typeof parsed.spareTradeDay === 'string' ? parsed.spareTradeDay : '',
-      period: isPeriod(parsed.period) ? parsed.period : 'dia',
-      tournament: parsed.tournament && Array.isArray(parsed.tournament.deck) ? parsed.tournament : null,
-      fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
-      player: normalizeProfile(parsed.player),
-    };
+    const raw = window.localStorage.getItem(slotKey(getActiveSlot()));
+    const saved = raw ? parseSave(raw) : null;
+    if (saved) return saved;
+    const initial = createDefaultSave();
+    saveProgress(initial);
+    return initial;
   } catch {
     return createDefaultSave();
   }
 }
 
+/** `null` se o texto não é um save; lança erro se não é JSON. */
+function parseSave(raw: string): SaveData | null {
+  const parsed = JSON.parse(raw) as Partial<SaveData>;
+  if (parsed.version !== 1 || typeof parsed.dp !== 'number' || !parsed.collection) return null;
+  const customDeck = Array.isArray(parsed.customDeck) ? parsed.customDeck : [...DECK_MAGO.cards];
+  const savedDecks: SavedDeckEntry[] =
+    Array.isArray(parsed.savedDecks) && parsed.savedDecks.length > 0
+      ? parsed.savedDecks
+          .filter(
+            (d): d is SavedDeckEntry =>
+              Boolean(d) && typeof d.id === 'string' && typeof d.name === 'string' && Array.isArray(d.cards),
+          )
+          .map((d) => ({ id: d.id, name: d.name.trim() || 'Sem Nome', cards: [...d.cards] }))
+      : [{ id: 'deck-1', name: 'Deck Principal', cards: [...customDeck] }];
+  const activeDeckId =
+    typeof parsed.activeDeckId === 'string' && savedDecks.some((d) => d.id === parsed.activeDeckId)
+      ? parsed.activeDeckId
+      : savedDecks[0].id;
+  const activeDeck = savedDecks.find((d) => d.id === activeDeckId) ?? savedDecks[0];
+
+  return {
+    version: 1,
+    dp: Math.max(0, Math.floor(parsed.dp)),
+    collection: parsed.collection,
+    customDeck: [...activeDeck.cards],
+    savedDecks,
+    activeDeckId,
+    wins: Number(parsed.wins ?? 0),
+    losses: Number(parsed.losses ?? 0),
+    draws: Number(parsed.draws ?? 0),
+    packsOpened: Number(parsed.packsOpened ?? 0),
+    defeatedNpcs: Array.isArray(parsed.defeatedNpcs) ? parsed.defeatedNpcs : [],
+    badges: Array.isArray(parsed.badges) ? parsed.badges : [],
+    currentNodeId: typeof parsed.currentNodeId === 'string' ? parsed.currentNodeId : 'porto-inicial',
+    openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
+    ownedSleeves: Array.isArray(parsed.ownedSleeves) && parsed.ownedSleeves.length > 0
+      ? Array.from(new Set(['classic', ...parsed.ownedSleeves]))
+      : ['classic'],
+    ownedPlaymats: Array.isArray(parsed.ownedPlaymats) && parsed.ownedPlaymats.length > 0
+      ? Array.from(new Set(['cyber-teal', ...parsed.ownedPlaymats]))
+      : ['cyber-teal'],
+    equippedSleeve: typeof parsed.equippedSleeve === 'string' ? parsed.equippedSleeve : 'classic',
+    equippedPlaymat: typeof parsed.equippedPlaymat === 'string' ? parsed.equippedPlaymat : 'cyber-teal',
+    storyFlags: Array.isArray(parsed.storyFlags) ? parsed.storyFlags : [],
+    sparkles: Array.isArray(parsed.sparkles?.taken) ? parsed.sparkles : { day: '', taken: [] },
+    spareTradeDay: typeof parsed.spareTradeDay === 'string' ? parsed.spareTradeDay : '',
+    period: isPeriod(parsed.period) ? parsed.period : 'dia',
+    tournament: parsed.tournament && Array.isArray(parsed.tournament.deck) ? parsed.tournament : null,
+    fish: parsed.fish && typeof parsed.fish === 'object' ? parsed.fish : {},
+    player: normalizeProfile(parsed.player),
+    savedAt: Number(parsed.savedAt ?? 0),
+  };
+}
+
 export function saveProgress(data: SaveData): void {
+  data.savedAt = Date.now();
   try {
-    window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
+    window.localStorage.setItem(slotKey(getActiveSlot()), JSON.stringify(data));
   } catch {
     // Silencioso caso o navegador bloqueie storage
   }
@@ -204,15 +270,10 @@ export function resetProgress(): SaveData {
   return initial;
 }
 
-/** Apaga o progresso e o que ficou anotado desta visita; volumes e opções continuam. */
+/** Recomeça o jogo em uso; volumes, opções e os outros espaços continuam. */
 export function startNewGame(): void {
   resetProgress();
-  try {
-    window.sessionStorage.removeItem(MAP_RETURN_KEY);
-    window.sessionStorage.removeItem(DUEL_NOTE_KEY);
-  } catch {
-    // sem sessionStorage não há o que limpar
-  }
+  clearVisitNotes();
 }
 
 export const DUEL_DISK_FLAG = 'disco-duelo';

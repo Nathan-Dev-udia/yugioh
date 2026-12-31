@@ -9,7 +9,18 @@ import { playGameStart, playMenuBack, playMenuMove, playMenuSelect } from './due
 import { leaveTo, openCurtain } from './game/curtain.ts';
 import { MusicPlayer } from './game/music.ts';
 import { isOptionsOpen, openOptions } from './game/options.ts';
-import { countUniqueOwned, hasDuelDisk, loadProgress, startNewGame } from './game/progress.ts';
+import {
+  countUniqueOwned,
+  deleteSlot,
+  getActiveSlot,
+  hasDuelDisk,
+  loadProgress,
+  readSlot,
+  SAVE_SLOTS,
+  setActiveSlot,
+  startNewGame,
+  type SaveData,
+} from './game/progress.ts';
 import { startTitleScene } from './game/titleScene.ts';
 import { getNodeById } from './world/worldData.ts';
 
@@ -18,6 +29,13 @@ if (!app) {
   throw new Error('Elemento #app não encontrado em index.html');
 }
 document.body.classList.add('menu-body');
+
+const slots = Array.from({ length: SAVE_SLOTS }, (_, i) => ({ slot: i + 1, save: readSlot(i + 1) }));
+const usedSlots = slots.filter((s): s is { slot: number; save: SaveData } => s.save !== null);
+// Espaço em uso vazio (jogo apagado, ou criação abandonada): volta para o jogado mais recentemente
+if (usedSlots.length > 0 && !slots[getActiveSlot() - 1].save) {
+  setActiveSlot([...usedSlots].sort((a, b) => b.save.savedAt - a.save.savedAt)[0].slot);
+}
 
 const save = loadProgress();
 const player = save.player;
@@ -32,19 +50,21 @@ interface MenuItem {
   sound?: () => void;
 }
 
-const newGame: MenuItem = {
-  label: 'Novo jogo',
-  hint: 'Crie seu personagem, escolha um deck e comece na Vila Porto.',
-  run: () => (player || save.wins + save.losses + save.draws > 0 ? confirmNewGame() : beginNewGame()),
-};
 const items: MenuItem[] = [
   ...(player
     ? [{ label: 'Continuar', hint: `Volte à aventura de ${player.name}.`, run: () => leaveTo('/mapa.html'), sound: playGameStart }]
-    : [newGame]),
+    : []),
+  {
+    label: 'Novo jogo',
+    hint: 'Crie seu personagem, escolha um deck e comece na Vila Porto.',
+    run: () => startInFreeSlot(),
+  },
+  ...(usedSlots.length > 0
+    ? [{ label: 'Carregar jogo', hint: `Escolha entre os jogos salvos (cabem ${SAVE_SLOTS}).`, run: () => openSlots('load') }]
+    : []),
   { label: 'Duelo livre', hint: 'Uma partida avulsa contra o deck que você escolher.', run: () => leaveTo('/duelo.html') },
   { label: 'Meus decks', hint: 'Monte e organize seus decks com as cartas que você tem.', run: () => leaveTo('/deck.html') },
   { label: 'Aprender a jogar', hint: 'Três treinos curtos: tabuleiro, cartas e combate.', run: () => leaveTo('/duelo.html?tutorial=select') },
-  ...(player ? [newGame] : []),
   {
     label: 'Opções',
     hint: 'Volumes, controles e visual do personagem.',
@@ -78,6 +98,7 @@ app.innerHTML = `
               <p>${escapeHtml(getNodeById(save.currentNodeId)?.name ?? 'Vila Porto das Cartas')}</p>
               <p>${save.badges.length} de 8 relíquias</p>
               <p>${save.dp.toLocaleString('pt-BR')} DP, ${countUniqueOwned(save)} cartas</p>
+              ${usedSlots.length > 1 ? `<p>Jogo ${getActiveSlot()}</p>` : ''}
             </div>
           </aside>`
         : ''
@@ -119,31 +140,113 @@ function beginNewGame(): void {
   leaveTo('/inicio.html');
 }
 
-function confirmNewGame(): void {
-  confirmLayer.innerHTML = `
-    <div class="title-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Começar do zero?</h2>
-      <p>${player ? `O jogo de ${escapeHtml(player.name)}` : 'Seu progresso atual'} será apagado: ${save.badges.length} relíquias, ${save.dp.toLocaleString('pt-BR')} DP, ${countUniqueOwned(save)} cartas e ${save.savedDecks.length === 1 ? '1 deck' : `${save.savedDecks.length} decks`}. Não dá para desfazer.</p>
-      <div>
-        <button type="button" id="confirm-no">Manter meu jogo</button>
-        <button type="button" class="danger" id="confirm-yes">Apagar e começar</button>
-      </div>
-    </div>
-  `;
-  const choices = [...confirmLayer.querySelectorAll('button')];
+/** O que Esc e o botão de voltar fazem no diálogo aberto */
+let dialogBack = closeDialog;
+
+/** Abre um diálogo sobre o menu; o primeiro botão, sempre o mais seguro, começa escolhido. */
+function showDialog(html: string, back: () => void): HTMLButtonElement[] {
+  confirmLayer.innerHTML = html;
+  dialogBack = back;
+  const choices = [...confirmLayer.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
   choices.forEach((b) => {
     b.addEventListener('pointerenter', () => b.focus());
     b.addEventListener('focus', playMenuMove);
   });
-  choices[0].addEventListener('click', closeConfirm);
-  choices[1].addEventListener('click', beginNewGame);
   choices[0].focus();
+  return choices;
 }
 
-function closeConfirm(): void {
+function closeDialog(): void {
   playMenuBack();
   confirmLayer.innerHTML = '';
   select(selected, true);
+}
+
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+function describeSave(data: SaveData): string {
+  const place = getNodeById(data.currentNodeId)?.name ?? 'Vila Porto das Cartas';
+  return `${place} · ${data.badges.length} de 8 relíquias · ${data.dp.toLocaleString('pt-BR')} DP · ${count(countUniqueOwned(data), 'carta', 'cartas')}`;
+}
+
+const saveTitle = (slot: number, data: SaveData): string => `Jogo ${slot}: ${escapeHtml(data.player?.name ?? 'sem personagem')}`;
+
+function startInFreeSlot(): void {
+  const free = slots.find((s) => !s.save);
+  if (!free) return openSlots('replace');
+  setActiveSlot(free.slot);
+  beginNewGame();
+}
+
+/** `load` escolhe qual jogo abrir; `replace` escolhe qual apagar quando não há espaço livre. */
+function openSlots(mode: 'load' | 'replace'): void {
+  const rows = slots
+    .map(({ slot, save: data }) => {
+      if (!data) return `<li><button type="button" class="slot" disabled><strong>Jogo ${slot}</strong><span>Vazio</span></button></li>`;
+      return `<li>
+        <button type="button" class="slot" data-slot="${slot}">
+          <strong>${saveTitle(slot, data)}${slot === getActiveSlot() ? ' <em>em uso</em>' : ''}</strong>
+          <span>${escapeHtml(describeSave(data))}</span>
+        </button>
+        ${mode === 'load' ? `<button type="button" class="erase" data-erase="${slot}" aria-label="Apagar o Jogo ${slot}">Apagar</button>` : ''}
+      </li>`;
+    })
+    .join('');
+  const choices = showDialog(
+    `<div class="title-dialog" role="dialog" aria-modal="true" aria-labelledby="slots-title">
+      <h2 id="slots-title">${mode === 'load' ? 'Carregar jogo' : 'Qual jogo substituir?'}</h2>
+      ${mode === 'replace' ? '<p>Os espaços estão cheios. Escolha o jogo que vai dar lugar ao novo.</p>' : ''}
+      <ul class="title-slots">${rows}</ul>
+      <div><button type="button" data-back>Voltar</button></div>
+    </div>`,
+    closeDialog,
+  );
+  for (const button of choices) {
+    const { slot, erase } = button.dataset;
+    button.addEventListener('click', () => {
+      if (erase) confirmLoss(Number(erase), 'erase');
+      else if (!slot) closeDialog();
+      else if (mode === 'replace') confirmLoss(Number(slot), 'replace');
+      else loadSlot(Number(slot));
+    });
+  }
+}
+
+function loadSlot(slot: number): void {
+  setActiveSlot(slot);
+  // Sem personagem (só duelos avulsos): o menu passa a usar esse jogo
+  if (!slots[slot - 1].save?.player) return window.location.reload();
+  playGameStart();
+  leaveTo('/mapa.html');
+}
+
+function confirmLoss(slot: number, mode: 'erase' | 'replace'): void {
+  const data = slots[slot - 1].save!;
+  const back = (): void => {
+    playMenuBack();
+    openSlots(mode === 'erase' ? 'load' : 'replace');
+  };
+  const [no, yes] = showDialog(
+    `<div class="title-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">${mode === 'erase' ? `Apagar o Jogo ${slot}?` : 'Começar do zero?'}</h2>
+      <p>${data.player ? `O jogo de ${escapeHtml(data.player.name)}` : `O Jogo ${slot}`} será apagado: ${count(data.badges.length, 'relíquia', 'relíquias')}, ${data.dp.toLocaleString('pt-BR')} DP, ${count(countUniqueOwned(data), 'carta', 'cartas')} e ${count(data.savedDecks.length, 'deck', 'decks')}. Não dá para desfazer.</p>
+      <div>
+        <button type="button">Manter este jogo</button>
+        <button type="button" class="danger">${mode === 'erase' ? 'Apagar' : 'Apagar e começar'}</button>
+      </div>
+    </div>`,
+    back,
+  );
+  no.addEventListener('click', back);
+  yes.addEventListener('click', () => {
+    if (mode === 'erase') {
+      deleteSlot(slot);
+      window.location.reload();
+    } else {
+      setActiveSlot(slot);
+      beginNewGame();
+    }
+  });
 }
 
 buttons.forEach((button, i) => {
@@ -175,9 +278,11 @@ window.addEventListener('keydown', (e) => {
   const back = ['arrowup', 'w', 'arrowleft', 'a'].includes(key);
   const forward = ['arrowdown', 's', 'arrowright', 'd'].includes(key);
   if (confirmLayer.childElementCount > 0) {
-    const choices = [...confirmLayer.querySelectorAll('button')];
-    if (key === 'escape') closeConfirm();
-    else if (back || forward || key === 'tab') choices[choices[0] === document.activeElement ? 1 : 0].focus();
+    const choices = [...confirmLayer.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const step = back || (key === 'tab' && e.shiftKey) ? -1 : 1;
+    const at = choices.indexOf(document.activeElement as HTMLButtonElement);
+    if (key === 'escape') dialogBack();
+    else if (back || forward || key === 'tab') choices[(at + step + choices.length) % choices.length].focus();
     else if (key === 'e' && !e.repeat) (document.activeElement as HTMLElement).click();
     else return;
     e.preventDefault();

@@ -254,6 +254,11 @@ Issue #10. As regras ficam em `src/duel/deckRules.ts`, usadas pelo editor, duelo
 - **Minimapa:** aro de latão com o chão real em volta do jogador, moradores (verde = pedido, vermelho = desafio), portas, direção do objetivo e sol/lua do horário. Some durante os diálogos e, na gruta, só mostra o que a luz alcança.
 - **Aba "Região":** continente em pixel art com o bioma e o marco de cada cidade (`regionArt.ts`), viagem rápida no painel, névoa e cadeado nas cidades bloqueadas e o jogador andando pela rota em que está.
 
+## 33. Ordem do menu e vários jogos salvos (30/12/2026)
+- **Ordem do menu:** Continuar, Novo jogo, Carregar jogo, Duelo livre, Meus decks, Aprender a jogar, Opções e Créditos.
+- **3 jogos salvos:** o save que já existia virou o Jogo 1, sem conversão. "Novo jogo" usa o primeiro espaço vazio e só pede para substituir um quando os três estão cheios; "Carregar jogo" abre ou apaga (com confirmação).
+- Cada aba guarda o jogo em uso, para um duelo aberto não gravar em outro save. Volumes e opções valem para todos.
+
 ## Issues no GitHub (Roadmap)
 - ✅ **#1** Loja estilo Tag Force GX + Aba de Acessórios (Capas e Tapetes) *(fechada)*
 - ✅ **#2** Mundo Aberto: Rotas caminháveis restantes (Rota 3 até a Ilha da Liga) *(fechada)*
